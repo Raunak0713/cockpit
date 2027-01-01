@@ -31,6 +31,12 @@ const config: MutationConfig = {
       test: "packages/daemon/test/util/jsonl.test.ts",
       threshold: 80,
     },
+    {
+      name: "daemon/util-ring",
+      file: "packages/daemon/src/util/ring.ts",
+      test: "packages/daemon/test/util/ring.test.ts",
+      threshold: 80,
+    },
   ],
 };
 
