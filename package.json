@@ -8,7 +8,7 @@
     "apps/*"
   ],
   "scripts": {
-    "typecheck": "tsc -p packages/protocol --noEmit && tsc -p packages/daemon --noEmit",
+    "typecheck": "tsc -p packages/protocol --noEmit && tsc -p packages/daemon --noEmit && tsc -p apps/mobile --noEmit",
     "lint": "biome check packages scripts mutation.config.ts",
     "format": "biome format --write packages scripts mutation.config.ts",
     "test": "bun test packages scripts",
@@ -22,7 +22,8 @@
     "gate:full": "bash scripts/gate.sh --full",
     "hooks:install": "git config core.hooksPath .githooks && chmod +x .githooks/*",
     "scrub:check": "bun run scripts/scrub-fixtures.ts --check",
-    "scrub:fixtures": "bun run scripts/scrub-fixtures.ts --write"
+    "scrub:fixtures": "bun run scripts/scrub-fixtures.ts --write",
+    "mobile": "bun run --cwd apps/mobile start"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

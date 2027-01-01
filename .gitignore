@@ -4,3 +4,6 @@ coverage/
 *.log
 .DS_Store
 dist/
+.expo/
+apps/mobile/.expo/
+apps/mobile/web-build/

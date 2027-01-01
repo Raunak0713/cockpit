@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "Cockpit",
+    "slug": "cockpit",
+    "scheme": "cockpit",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#070709"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "dev.raunak.cockpit"
+    },
+    "android": {
+      "package": "dev.raunak.cockpit"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
