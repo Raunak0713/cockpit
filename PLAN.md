@@ -57,7 +57,7 @@ review and one commit, or a few small commits. Every milestone ends with somethi
 **Which document wins when they disagree:**
 
 1. This file, for order, scope and the technical rules in section 7.
-2. `AGENTS.md`, for the testing rules. Nothing here relaxes them.
+2. `AGENTS.md`, for the testing and commit rules. Nothing here relaxes them.
 3. `docs/PROTOCOL.md`, for what each agent's protocol really sends.
 4. `docs/DESIGN_RESEARCH.md` and `apps/mobile/src/theme/tokens.ts`, for how the app looks.
 5. `docs/COCKPIT_PLAN.md`, as the detailed reference for everything else. Where it conflicts with
@@ -2552,7 +2552,7 @@ Do task <M1-03> only.
 ### 24.3 Review checklist for each task
 
 - [ ] Does it do only what the task says?
-- [ ] Was any existing test changed? If so, stop and ask why.
+- [ ] Was any existing test changed? If so, is the reason a changed requirement, and is it in the report?
 - [ ] For anything about approvals: what happens if this line fails? Is the answer "nothing runs"?
 - [ ] Is there any real path, name or address in the diff?
 - [ ] Is the box in section 25 updated in the same commit?

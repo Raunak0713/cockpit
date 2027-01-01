@@ -4,10 +4,11 @@ The current plan is [`PLAN.md`](./PLAN.md). Work on one task at a time and tick 
 
 ## Testing Covenant (owner directive; non-negotiable)
 
-1. NEVER commit unless `bun run gate` passes. The pre-commit hook runs it. `--no-verify` is forbidden.
-2. NEVER change, skip, delete, relax, or re-snapshot an existing test to make it pass.
-   - You may add tests freely (encouraged).
-   - If a committed test is genuinely wrong: separate `Test (<Scope>) :` commit, with evidence, plus replacement test.
+1. NEVER commit if even one test fails, or unless `bun run gate` passes. The pre-commit hook runs it. `--no-verify` is forbidden.
+2. NEVER remove, skip or weaken a test to get a pass.
+   - You may update an existing test when the requirement it checks has changed, or the test is wrong.
+     Say which tests changed and why when you report the work.
+   - All new code comes with tests that cover it. More tests are always welcome.
 3. Bug fixes: add a failing regression test first (named `regression: <bug>`), then fix.
 4. Write tests first (TDD red → green → refactor); adapters are fixture-first.
 5. Forbidden in test files: `.skip`/`.only`/todo, `expect(true)`, empty catch, `@ts-ignore`, `as any`,
@@ -24,9 +25,9 @@ The current plan is [`PLAN.md`](./PLAN.md). Work on one task at a time and tick 
 
 ```
 <Type> (<Scope>) : <Imperative summary>
-
-<optional body — why>
 ```
+
+One title line only. No description, no trailers, no credit to an AI tool.
 
 Example: `Feat (App) : Add pairing screen`
 
