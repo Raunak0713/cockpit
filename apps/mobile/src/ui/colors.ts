@@ -1,15 +1,22 @@
 import type { AgentKind, SessionStatus } from "@cockpit/protocol";
 import { tokens, type ColorTokens } from "../theme/tokens.ts";
 
-export function withAlpha(hex: string, alpha: number): string {
-  const match = /^#([0-9a-fA-F]{6})$/.exec(hex.trim());
-  if (!match?.[1]) throw new Error(`withAlpha expects #RRGGBB, got ${hex}`);
-  const value = match[1];
-  const r = Number.parseInt(value.slice(0, 2), 16);
-  const g = Number.parseInt(value.slice(2, 4), 16);
-  const b = Number.parseInt(value.slice(4, 6), 16);
+export function withAlpha(color: string, alpha: number): string {
   const clamped = Math.max(0, Math.min(1, alpha));
-  return `rgba(${r},${g},${b},${clamped})`;
+  const trimmed = color.trim();
+  const hex = /^#([0-9a-fA-F]{6})$/.exec(trimmed);
+  if (hex?.[1]) {
+    const value = hex[1];
+    const r = Number.parseInt(value.slice(0, 2), 16);
+    const g = Number.parseInt(value.slice(2, 4), 16);
+    const b = Number.parseInt(value.slice(4, 6), 16);
+    return `rgba(${r},${g},${b},${clamped})`;
+  }
+  const rgba = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*[0-9.]+\s*\)$/.exec(trimmed);
+  if (rgba?.[1] && rgba[2] && rgba[3]) {
+    return `rgba(${Number.parseInt(rgba[1], 10)},${Number.parseInt(rgba[2], 10)},${Number.parseInt(rgba[3], 10)},${clamped})`;
+  }
+  throw new Error(`withAlpha expects #RRGGBB or rgba(...), got ${color}`);
 }
 
 export interface AgentMeta {

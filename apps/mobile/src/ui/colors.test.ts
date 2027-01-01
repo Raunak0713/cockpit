@@ -6,8 +6,10 @@ describe("ui colour helpers", () => {
     expect(withAlpha("#F5B759", 0.16)).toBe("rgba(245,183,89,0.16)");
     expect(withAlpha("#0E0F12", 1.5)).toBe("rgba(14,15,18,1)");
     expect(withAlpha("#FFFFFF", -1)).toBe("rgba(255,255,255,0)");
-    expect(() => withAlpha("rgba(1,2,3,1)", 0.5)).toThrow("withAlpha expects #RRGGBB");
-    expect(() => withAlpha("#FFF", 0.5)).toThrow("withAlpha expects #RRGGBB");
+    expect(withAlpha("rgba(255,255,255,0.94)", 0.14)).toBe("rgba(255,255,255,0.14)");
+    expect(withAlpha("rgba(17, 18, 20, 0.62)", 2)).toBe("rgba(17,18,20,1)");
+    expect(() => withAlpha("blue", 0.5)).toThrow("withAlpha expects #RRGGBB or rgba(...)");
+    expect(() => withAlpha("#FFF", 0.5)).toThrow("withAlpha expects #RRGGBB or rgba(...)");
   });
 
   test("agent meta covers the three agents with distinct glyphs/accents", () => {
