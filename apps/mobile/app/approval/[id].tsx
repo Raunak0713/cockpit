@@ -20,7 +20,7 @@ export default function ApprovalRoute() {
         onPress={() => router.back()}
       />
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={styles.sheet}
       >
         <ApprovalSheet approval={approval} onResolve={() => router.back()} />

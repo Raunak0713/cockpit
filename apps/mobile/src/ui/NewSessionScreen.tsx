@@ -1,6 +1,7 @@
 import type { AgentKind } from "@cockpit/protocol";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { ScrollViewInstance } from "react-native";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -39,11 +40,12 @@ export function NewSessionScreen() {
   const router = useRouter();
   const colors = palette("dark");
   const [agent, setAgent] = useState<AgentKind>("pi");
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const lime = colors["status.needsYou"];
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors["bg.canvas"] }]}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <AmbientBackground />
       <View style={styles.header}>
@@ -61,6 +63,7 @@ export function NewSessionScreen() {
         </Pressable>
       </View>
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -137,6 +140,10 @@ export function NewSessionScreen() {
           placeholder="Describe the task…"
           placeholderTextColor={colors["text.tertiary"]}
           accessibilityLabel="Initial prompt"
+          onFocus={() => {
+            setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
+            setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 380);
+          }}
           style={[
             styles.prompt,
             {

@@ -48,19 +48,31 @@ export function SessionScreen({ id }: { id: string }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrollTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+  const scrollToLatest = (animated = true) => {
+    scrollRef.current?.scrollToEnd({ animated });
+  };
+  const scheduleScroll = () => {
+    for (const timer of scrollTimers.current) clearTimeout(timer);
+    scrollTimers.current = [0, 80, 200, 380, 520].map((ms) =>
+      setTimeout(() => scrollToLatest(ms > 0), ms),
+    );
+  };
   useEffect(() => {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
     const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
     const showSub = Keyboard.addListener(showEvent, () => {
       setKeyboardOpen(true);
-      setTimeout(() => {
-        scrollRef.current?.scrollToEnd({ animated: true });
-      }, 140);
+      scheduleScroll();
     });
-    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardOpen(false));
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardOpen(false);
+      for (const timer of scrollTimers.current) clearTimeout(timer);
+    });
     return () => {
       showSub.remove();
       hideSub.remove();
+      for (const timer of scrollTimers.current) clearTimeout(timer);
     };
   }, []);
   const session = state.sessions[id] ?? state.sessions.s_pi_migrate;
@@ -125,7 +137,7 @@ export function SessionScreen({ id }: { id: string }) {
   return (
     <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: colors["bg.canvas"] }]}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <AmbientBackground />
       <View style={styles.header}>
@@ -171,8 +183,14 @@ export function SessionScreen({ id }: { id: string }) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        onLayout={() => {
+          if (keyboardOpen) {
+            requestAnimationFrame(() => scrollToLatest(false));
+            setTimeout(() => scrollToLatest(true), 120);
+          }
+        }}
         onContentSizeChange={() => {
-          if (keyboardOpen) scrollRef.current?.scrollToEnd({ animated: false });
+          if (keyboardOpen) scrollToLatest(false);
         }}
       >
         {items.map((item, index) => {
@@ -280,7 +298,15 @@ export function SessionScreen({ id }: { id: string }) {
         )
       ) : null}
 
-      <Composer agent={session.agent} running={running} compact={keyboardOpen} />
+      <Composer
+        agent={session.agent}
+        running={running}
+        compact={keyboardOpen}
+        onFocus={() => {
+          setKeyboardOpen(true);
+          scheduleScroll();
+        }}
+      />
 
       {sheetOpen && approval ? (
         <View style={styles.sheetOverlay}>
@@ -291,7 +317,7 @@ export function SessionScreen({ id }: { id: string }) {
             onPress={() => setSheetOpen(false)}
           />
           <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
             style={styles.sheetHolder}
           >
             <ApprovalSheet approval={approval} onResolve={resolve} />
