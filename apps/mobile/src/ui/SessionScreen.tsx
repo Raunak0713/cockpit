@@ -47,7 +47,9 @@ export function SessionScreen({ id }: { id: string }) {
   const [state, setState] = useState(initial);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [inputFocused, setInputFocused] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const lastHeight = useRef(0);
   const scrollTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const scrollToLatest = (animated = true) => {
     scrollRef.current?.scrollToEnd({ animated });
@@ -183,14 +185,17 @@ export function SessionScreen({ id }: { id: string }) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        onLayout={() => {
-          if (keyboardOpen) {
+        onLayout={(event) => {
+          const height = event.nativeEvent.layout.height;
+          const shrank = lastHeight.current > 0 && height < lastHeight.current - 20;
+          lastHeight.current = height;
+          if (shrank || keyboardOpen || inputFocused) {
             requestAnimationFrame(() => scrollToLatest(false));
-            setTimeout(() => scrollToLatest(true), 120);
+            scheduleScroll();
           }
         }}
         onContentSizeChange={() => {
-          if (keyboardOpen) scrollToLatest(false);
+          if (keyboardOpen || inputFocused) scrollToLatest(false);
         }}
       >
         {items.map((item, index) => {
@@ -304,8 +309,10 @@ export function SessionScreen({ id }: { id: string }) {
         compact={keyboardOpen}
         onFocus={() => {
           setKeyboardOpen(true);
+          setInputFocused(true);
           scheduleScroll();
         }}
+        onBlur={() => setInputFocused(false)}
       />
 
       {sheetOpen && approval ? (

@@ -13,6 +13,7 @@ export interface ComposerProps {
   onSend?: () => void;
   onStop?: () => void;
   onFocus?: () => void;
+  onBlur?: () => void;
 }
 
 export function Composer({
@@ -23,6 +24,7 @@ export function Composer({
   onSend,
   onStop,
   onFocus,
+  onBlur,
 }: ComposerProps) {
   const colors = palette(mode);
   const [sendMode, setSendMode] = useState<"steer" | "follow_up">("steer");
@@ -76,6 +78,7 @@ export function Composer({
           placeholderTextColor={colors["text.tertiary"]}
           accessibilityLabel={`Message ${agent}`}
           onFocus={onFocus}
+          onBlur={onBlur}
           multiline
           style={[styles.input, typography("code"), { color: colors["text.primary"] }]}
         />
