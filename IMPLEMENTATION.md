@@ -50,8 +50,8 @@ critical path is shorter and each adapter is started with fresh, real captures.
 protocol package exists with tests, and pi's RPC protocol is captured as scrubbed fixtures.
 
 ### 0.1 Repo scaffold
-- [ ] `cd ~/Documents/Code/cockpit && git init`
-- [ ] Create the workspace layout exactly as §9.1 of the plan:
+- [x] `cd ~/Documents/Code/cockpit && git init`
+- [x] Create the workspace layout exactly as §9.1 of the plan:
   ```
   package.json            # bun workspaces ["packages/*","apps/*"], scripts (§14.19)
   .gitignore              # node_modules, .gate/, /tmp build dirs, *.log, .DS_Store
@@ -66,45 +66,45 @@ protocol package exists with tests, and pi's RPC protocol is captured as scrubbe
   docs/{COCKPIT_PLAN.md,PORTCOL.md later}
   AGENTS.md               # Appendix P.5 text
   ```
-- [ ] Copy `COCKPIT_PLAN.md` → `docs/COCKPIT_PLAN.md` (and keep the root copy or symlink).
-- [ ] Root `package.json` scripts per plan §14.19 (`typecheck`, `lint`, `test`, `coverage`,
+- [x] Copy `COCKPIT_PLAN.md` → `docs/COCKPIT_PLAN.md` (and keep the root copy or symlink).
+- [x] Root `package.json` scripts per plan §14.19 (`typecheck`, `lint`, `test`, `coverage`,
       `coverage:check`, `mutate:check`, `scan:tests`, `build:check`, `gate`, `gate:full`,
       `hooks:install`). Add stub scripts so the gate can run from commit #1.
-- [ ] Install dev deps: `typescript@7.1.2` (or current), `@biomejs/biome@2.6.12`,
+- [x] Install dev deps: `typescript@7.1.2` (or current), `@biomejs/biome@2.6.12`,
       `fast-check@5.0.1`; add `biome.json`.
-- [ ] `bun install && bun run hooks:install` → `git config core.hooksPath .githooks`.
+- [x] `bun install && bun run hooks:install` → `git config core.hooksPath .githooks`.
 
 ### 0.2 Gate tooling (implement before any feature code)
-- [ ] `scripts/gate.sh` per Appendix P.3 (fast by default, `--full` adds chaos/perf/live smoke).
-- [ ] `scripts/scan-tests.ts` per Appendix P.4 — forbidden patterns table from §14.20; must exit 1
+- [x] `scripts/gate.sh` per Appendix P.3 (fast by default, `--full` adds chaos/perf/live smoke).
+- [x] `scripts/scan-tests.ts` per Appendix P.4 — forbidden patterns table from §14.20; must exit 1
       on any finding and print file + reason. Include a **self-test** (`scripts/scan-tests.test.ts`
       or fixture folder) so the scanner is itself tested with both a clean and a dirty file.
-- [ ] `scripts/coverage-check.ts` per Appendix P.6 — thresholds table from §14.10; missing data =
+- [x] `scripts/coverage-check.ts` per Appendix P.6 — thresholds table from §14.10; missing data =
       fail.
-- [ ] `packages/daemon/scripts/mutate.ts` skeleton per §14.14 + `mutation.config.ts`; deterministic
+- [x] `packages/daemon/scripts/mutate.ts` skeleton per §14.14 + `mutation.config.ts`; deterministic
       seeded operators, writes `.gate/mutation.json`. Start with one trivial target so it can pass.
-- [ ] Verify: `bun run gate` passes on the empty scaffold (with placeholder tests) and a commit
+- [x] Verify: `bun run gate` passes on the empty scaffold (with placeholder tests) and a commit
       is allowed; `git commit --no-verify` is documented as forbidden in `AGENTS.md`.
 
 ### 0.3 Protocol package (`packages/protocol`)
-- [ ] `src/types.ts` — copy the **exact** types from plan §7.1 (`AgentKind`, `SessionStatus`,
+- [x] `src/types.ts` — copy the **exact** types from plan §7.1 (`AgentKind`, `SessionStatus`,
       `TurnStatus`, `Repo`, `Session`, `Approval`, `ApprovalResolution`, `ItemKind`,
       `TimelineItem`, `DiffHunk`, `DaemonEvent`, `AgentHealth`, `CreateSessionInput`,
       `SendMessageInput`).
-- [ ] `src/ids.ts` — `newSessionId` (`s_`), `newItemId` (`i_`), `newApprovalId` (`a_`),
+- [x] `src/ids.ts` — `newSessionId` (`s_`), `newItemId` (`i_`), `newApprovalId` (`a_`),
       `newDeviceId` (`d_`), `newClientMsgId`; URL-safe, unique over 100k.
-- [ ] `src/guards.ts` — runtime guards for every `DaemonEvent` variant, `Approval`,
+- [x] `src/guards.ts` — runtime guards for every `DaemonEvent` variant, `Approval`,
       `CreateSessionInput`, `SendMessageInput`, `ApprovalResolution`; unknown `type` never throws.
-- [ ] Tests (`packages/protocol/test/guards.test.ts`, `ids.test.ts`): implement **all of O.1
+- [x] Tests (`packages/protocol/test/guards.test.ts`, `ids.test.ts`): implement **all of O.1
       P01–P25** including the fast-check property test P25.
-- [ ] `bun run typecheck && bun test packages/protocol` green; gate green; commit.
+- [x] `bun run typecheck && bun test packages/protocol` green; gate green; commit.
 
 ### 0.4 pi protocol capture (Spike A — pi only)
-- [ ] `packages/daemon/scripts/capture-pi.ts`: spawn `pi --mode rpc --no-session --offline`
+- [x] `packages/daemon/scripts/capture-pi.ts`: spawn `pi --mode rpc --no-session --offline`
       (and a session-mode run) and send, in order: `get_state`, `get_available_models`,
       `get_available_thinking_levels`, `get_commands`, `get_session_stats`, `new_session`,
       `get_messages`, `set_session_name`, `abort`. Record **every stdout line verbatim**.
-- [ ] Capture into `packages/daemon/test/fixtures/pi/`:
+- [x] Capture into `packages/daemon/test/fixtures/pi/`:
       - `state.json`, `models.json`, `thinking.json` (from the live smoke already verified)
       - `session-basic.jsonl` — new session → prompt → text deltas → tool exec → `agent_settled`
       - `session-approval.jsonl` — write a tiny dev pi extension that calls
@@ -113,14 +113,14 @@ protocol package exists with tests, and pi's RPC protocol is captured as scrubbe
       - `session-steer.jsonl` — prompt while running + `steer`/`follow_up` + `queue_update`
       - `session-error.jsonl` — provider error path / `auto_retry_*` if reproducible
       - `README.md` in the folder: pi version `1.2.0`, how it was captured, re-capture command.
-- [ ] `scripts/scrub-fixtures.ts` — redact keys/tokens/home paths to `<HOME>`/`<TOKEN>`;
+- [x] `scripts/scrub-fixtures.ts` — redact keys/tokens/home paths to `<HOME>`/`<TOKEN>`;
       `bun run scrub:check` fails if any secret pattern remains. Add tests for it.
 - [ ] Freeze exact field names learned into a `docs/pi-capture-notes.md` (session header fields,
       dialog shapes, fork/clone payloads, error event shapes).
 - [ ] Commit capture script + scrubbed fixtures + scrub tests. Gate green.
 
 ### 0.5 Docs
-- [ ] `docs/PROTOCOL.md` — start it with the pi section filled from real captures (commands,
+- [x] `docs/PROTOCOL.md` — start it with the pi section filled from real captures (commands,
       events, dialogs, mapping table §10.1.4/§10.1.6). Codex and Claude sections are added in
       their phases.
 
