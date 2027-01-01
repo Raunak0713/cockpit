@@ -18,6 +18,9 @@ bun run lint
 step "scan:tests" "forbidden bypass patterns"
 bun run scan:tests
 
+step "scan:private" "personal details in tracked files"
+bun run scan:private
+
 step "scrub" "fixture secret scan"
 bun run scrub:check
 

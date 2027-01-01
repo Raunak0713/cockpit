@@ -317,7 +317,6 @@ Three things to know:
 | Programs started by macOS at login don't see keys from your shell setup | M5-01 |
 | macOS protects `~/Documents`, which is the default repo folder, from background programs | M5-01 |
 | Process IDs get reused, so killing a saved ID can hit the wrong program | M1-08 |
-| The log redactor misses Expo push tokens, device tokens and the pairing code | M0-06 |
 
 ---
 
@@ -2568,7 +2567,7 @@ Tick a task in the same commit that finishes it.
 - [x] M0-03 Extend the protocol
 - [x] M0-04 Handle the new fields in the reducer
 - [x] M0-05 Strengthen the risk labels
-- [ ] M0-06 Close the redaction gaps and protect the public repo
+- [x] M0-06 Close the redaction gaps and protect the public repo
 - [ ] M0-07 Record real pi conversations (your Mac)
 
 **M1 Daemon core**
