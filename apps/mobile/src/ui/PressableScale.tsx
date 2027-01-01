@@ -13,6 +13,7 @@ export interface PressableScaleProps {
   onPress?: () => void;
   onLongPress?: () => void;
   style?: StyleProp<ViewStyle>;
+  outerStyle?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
   accessibilityRole?: AccessibilityRole;
   disabled?: boolean;
@@ -23,6 +24,7 @@ export function PressableScale({
   onPress,
   onLongPress,
   style,
+  outerStyle,
   accessibilityLabel,
   accessibilityRole = "button",
   disabled = false,
@@ -46,6 +48,7 @@ export function PressableScale({
       onPressIn={() => animate(0.97)}
       onPressOut={() => animate(1)}
       disabled={disabled}
+      style={outerStyle}
     >
       <Animated.View style={[style, { transform: [{ scale }], opacity: disabled ? 0.5 : 1 }]}>
         {children}

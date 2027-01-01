@@ -26,10 +26,6 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
       ]}
     >
       <View style={[styles.grabber, { backgroundColor: colors["border.strong"] }]} />
-      <View
-        pointerEvents="none"
-        style={[styles.topGlow, { backgroundColor: withAlpha(amber, 0.1) }]}
-      />
       <View style={styles.header}>
         <View
           style={[
@@ -113,7 +109,14 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
         <PressableScale
           onPress={() => onResolve?.("allow_always")}
           accessibilityLabel="Always allow in this repo"
-          style={[styles.secondary, { backgroundColor: colors["secondary.bg"] }]}
+          outerStyle={styles.secondaryOuter}
+          style={[
+            styles.secondary,
+            {
+              backgroundColor: colors["bg.surface2"],
+              borderColor: colors["border.strong"],
+            },
+          ]}
         >
           <Text style={[typography("button"), { color: colors["secondary.fg"] }]}>
             Always in repo
@@ -122,6 +125,7 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
         <PressableScale
           onPress={() => onResolve?.("deny")}
           accessibilityLabel="Deny"
+          outerStyle={styles.secondaryOuter}
           style={[
             styles.secondary,
             {
@@ -268,8 +272,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
   },
-  secondary: {
+  secondaryOuter: {
     flex: 1,
+  },
+  secondary: {
     height: 46,
     borderRadius: 14,
     alignItems: "center",

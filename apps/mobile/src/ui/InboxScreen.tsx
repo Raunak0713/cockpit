@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 16,
-    paddingBottom: 120,
+    paddingBottom: 24,
   },
   summaryStrip: {
     flexDirection: "row",
@@ -348,10 +348,9 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   bottomDock: {
-    position: "absolute",
-    left: 16,
-    right: 16,
-    bottom: 30,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 26,
   },
   newSessionBar: {
     flexDirection: "row",

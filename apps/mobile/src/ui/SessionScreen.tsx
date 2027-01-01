@@ -280,6 +280,7 @@ export function SessionScreen({ id }: { id: string }) {
             <PressableScale
               onPress={() => resolve("allow_once")}
               accessibilityLabel="Allow once"
+              outerStyle={styles.stickyAllowOuter}
               style={[styles.stickyAllow, { backgroundColor: colors["primary.bg"] }]}
             >
               <Text style={[typography("chip"), { color: colors["primary.fg"] }]}>Allow once</Text>
@@ -430,8 +431,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
-  stickyAllow: {
+  stickyAllowOuter: {
     flex: 1,
+  },
+  stickyAllow: {
     height: 40,
     borderRadius: 12,
     alignItems: "center",

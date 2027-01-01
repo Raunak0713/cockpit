@@ -31,10 +31,6 @@ export function NeedsYouCard({
   const amber = colors["status.needsYou"];
   return (
     <Card accentColor={amber} mode={mode} style={styles.card}>
-      <View
-        pointerEvents="none"
-        style={[styles.cornerGlow, { backgroundColor: withAlpha(amber, 0.14) }]}
-      />
       <View style={styles.topRow}>
         <AgentBadge agent={approval.agent} size={28} mode={mode} live />
         <View style={styles.topMeta}>
@@ -90,6 +86,7 @@ export function NeedsYouCard({
         <PressableScale
           onPress={onAllow}
           accessibilityLabel="Allow once"
+          outerStyle={styles.allowOuter}
           style={[styles.allow, { backgroundColor: colors["primary.bg"] }]}
         >
           <Text style={[typography("button"), { color: colors["primary.fg"] }]}>✓ Allow once</Text>
@@ -114,14 +111,6 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 16,
     borderRadius: 22,
-  },
-  cornerGlow: {
-    position: "absolute",
-    right: -40,
-    top: -60,
-    width: 180,
-    height: 180,
-    borderRadius: 999,
   },
   topRow: {
     flexDirection: "row",
@@ -173,8 +162,10 @@ const styles = StyleSheet.create({
     gap: 10,
     marginTop: 2,
   },
-  allow: {
+  allowOuter: {
     flex: 1,
+  },
+  allow: {
     height: 46,
     borderRadius: 14,
     alignItems: "center",

@@ -32,12 +32,7 @@ export function Card({
   const inner = (
     <>
       {accentColor ? (
-        <>
-          <View style={[styles.accentRail, { backgroundColor: accentColor }]} />
-          <View
-            style={[styles.accentGlow, { backgroundColor: withAlpha(accentColor, 0.08) }]}
-          />
-        </>
+        <View style={[styles.accentRail, { backgroundColor: accentColor }]} />
       ) : null}
       <View
         pointerEvents="none"
@@ -74,14 +69,6 @@ const styles = StyleSheet.create({
     width: 3,
     borderTopRightRadius: 3,
     borderBottomRightRadius: 3,
-  },
-  accentGlow: {
-    position: "absolute",
-    left: -50,
-    top: -30,
-    width: 180,
-    height: 180,
-    borderRadius: 999,
   },
   highlight: {
     position: "absolute",

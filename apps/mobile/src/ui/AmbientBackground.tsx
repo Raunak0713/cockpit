@@ -19,45 +19,39 @@ function Glow({
   bottom?: number;
   intensity: number;
 }) {
+  const layers: Array<[number, number]> = [
+    [1, 0.04],
+    [0.88, 0.06],
+    [0.76, 0.09],
+    [0.64, 0.13],
+    [0.52, 0.18],
+    [0.4, 0.25],
+    [0.28, 0.35],
+    [0.17, 0.5],
+  ];
   return (
     <View style={[styles.glowWrap, { left, top, right, bottom, width: size, height: size }]}>
-      <View
-        style={[
-          styles.glowRing,
-          { width: size, height: size, borderRadius: size, backgroundColor: withAlpha(color, intensity * 0.35) },
-        ]}
-      />
-      <View
-        style={[
-          styles.glowRing,
-          styles.centered,
-          {
-            width: size * 0.62,
-            height: size * 0.62,
-            borderRadius: size,
-            backgroundColor: withAlpha(color, intensity * 0.55),
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.glowRing,
-          styles.centered,
-          {
-            width: size * 0.3,
-            height: size * 0.3,
-            borderRadius: size,
-            backgroundColor: withAlpha(color, intensity),
-          },
-        ]}
-      />
+      {layers.map(([scale, alpha]) => (
+        <View
+          key={scale}
+          style={[
+            styles.glowRing,
+            {
+              width: size * scale,
+              height: size * scale,
+              borderRadius: size,
+              backgroundColor: withAlpha(color, intensity * alpha),
+            },
+          ]}
+        />
+      ))}
     </View>
   );
 }
 
 export function AmbientBackground({ mode = "dark" }: { mode?: "dark" | "light" }) {
   const colors = palette(mode);
-  const strength = mode === "dark" ? 0.1 : 0.05;
+  const strength = mode === "dark" ? 0.03 : 0.02;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Glow color={colors["accent.pi"]} size={340} left={-140} top={-120} intensity={strength} />
