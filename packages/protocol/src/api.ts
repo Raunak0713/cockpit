@@ -75,6 +75,11 @@ export interface SendMessageResponse {
   status: "sent" | "maybe_sent";
 }
 
+/** `POST /v1/sessions/:id/stop`. The messages that were still queued, so the text isn't lost. */
+export interface StopResponse {
+  clearedQueue: string[];
+}
+
 /** `GET /v1/approvals/:id`, `POST /v1/approvals/:id/resolve` */
 export interface ApprovalResponse {
   approval: Approval;

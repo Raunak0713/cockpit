@@ -55,6 +55,14 @@ export interface AuditEntry {
   detail?: string;
 }
 
+/** A phone that was paired. */
+export interface Device {
+  id: string;
+  name: string;
+  createdAt: number;
+  lastSeenAt?: number;
+}
+
 /** What is known about a request that came in before. */
 export interface SeenRequest {
   /** `started`: the daemon stopped before it could save the response. */
@@ -311,6 +319,39 @@ export class Store {
       key,
       response: JSON.stringify(response ?? null),
     });
+  }
+
+  /** For a request that did nothing, so that it may be tried again. */
+  forgetRequest(key: string): void {
+    this.write("DELETE FROM requests WHERE key = $key", { key });
+  }
+
+  addDevice(device: Device, tokenHash: string): void {
+    const { id, name, createdAt } = device;
+    this.write(
+      `INSERT INTO devices (id, name, token_hash, created_at)
+       VALUES ($id, $name, $tokenHash, $createdAt)`,
+      { id, name, tokenHash, createdAt },
+    );
+  }
+
+  /** Also finds a device that was removed. */
+  getDevice(id: string): { device: Device; tokenHash: string; revoked: boolean } | null {
+    const row = this.read("SELECT * FROM devices WHERE id = $id", { id })[0];
+    if (!row) return null;
+    const device: Device = { id, name: String(row.name), createdAt: Number(row.created_at) };
+    if (row.last_seen_at !== null) device.lastSeenAt = Number(row.last_seen_at);
+    return { device, tokenHash: String(row.token_hash), revoked: row.revoked_at !== null };
+  }
+
+  touchDevice(id: string, now: number): void {
+    this.write("UPDATE devices SET last_seen_at = $now WHERE id = $id", { id, now });
+  }
+
+  /** Its token stops working. Returns false if there is no such device, or it was removed before. */
+  revokeDevice(id: string, now: number): boolean {
+    const sql = "UPDATE devices SET revoked_at = $now WHERE id = $id AND revoked_at IS NULL";
+    return this.write(sql, { id, now }) > 0;
   }
 
   /** Run at start and then once a day. */

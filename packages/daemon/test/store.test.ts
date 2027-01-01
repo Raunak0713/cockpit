@@ -303,6 +303,33 @@ describe("small tables", () => {
   });
 });
 
+describe("devices", () => {
+  test("keeps a device, its last visit and its removal", () => {
+    const { store, reopen } = open();
+    store.addDevice({ id: "d_1", name: "My iPhone", createdAt: 3 }, "hash");
+    const device = { id: "d_1", name: "My iPhone", createdAt: 3 };
+    expect(store.getDevice("d_1")).toEqual({ device, tokenHash: "hash", revoked: false });
+    store.touchDevice("d_1", 7);
+    expect(store.revokeDevice("d_1", 8)).toBe(true);
+    expect(store.revokeDevice("d_1", 9)).toBe(false);
+    expect(store.getDevice("d_2")).toBeNull();
+    expect(reopen().store.getDevice("d_1")).toEqual({
+      device: { ...device, lastSeenAt: 7 },
+      tokenHash: "hash",
+      revoked: true,
+    });
+  });
+
+  test("a forgotten request counts as new", () => {
+    const { store } = open();
+    store.rememberRequest("k", 1);
+    store.rememberRequest("other", 1);
+    store.forgetRequest("k");
+    expect(store.rememberRequest("k", 2)).toBeNull();
+    expect(store.rememberRequest("other", 2)).toEqual({ state: "started" });
+  });
+});
+
 describe("writing", () => {
   test("a transaction writes everything or nothing", () => {
     const { store } = open();

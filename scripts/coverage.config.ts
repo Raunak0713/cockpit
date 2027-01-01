@@ -29,6 +29,9 @@ const DAEMON_CORE_FILES = [
   "packages/daemon/src/store.ts",
   "packages/daemon/src/approvals.ts",
   "packages/daemon/src/sessions.ts",
+  "packages/daemon/src/auth.ts",
+  "packages/daemon/src/body.ts",
+  "packages/daemon/src/requests.ts",
   "packages/daemon/src/pairing.ts",
   "packages/daemon/src/notify.ts",
 ];

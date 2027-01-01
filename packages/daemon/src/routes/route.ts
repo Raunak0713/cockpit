@@ -1,0 +1,36 @@
+import type { ApprovalManager } from "../approvals.ts";
+import type { Hub } from "../hub.ts";
+import type { Requests } from "../requests.ts";
+import type { SessionManager } from "../sessions.ts";
+import type { Device, Store } from "../store.ts";
+import type { Logger } from "../util/log.ts";
+
+/** What the routes work with. */
+export interface Services {
+  hub: Hub;
+  store: Store;
+  sessions: SessionManager;
+  approvals: ApprovalManager;
+  log: Logger;
+  /** What the phone shows for this Mac. */
+  name: string;
+  version: string;
+}
+
+export interface RouteContext extends Services {
+  requests: Requests;
+  device: Device;
+  query: URLSearchParams;
+  /** The part of the path that `:id` stands for. */
+  id: string;
+  /** The parsed body. Check it with a guard: it can be anything. */
+  body: unknown;
+}
+
+export interface Route {
+  method: "GET" | "POST";
+  /** With `:id` for the part that changes. */
+  path: string;
+  /** Returns the JSON to send, or nothing for an empty reply. */
+  handle: (context: RouteContext) => unknown;
+}

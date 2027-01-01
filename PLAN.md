@@ -413,6 +413,7 @@ packages/
       hub.ts                            M1   events, seq, live state, snapshots
       approvals.ts                      M1   approval lifecycle
       auth.ts  pairing.ts               M1/2 devices, tokens, pairing
+      requests.ts  body.ts  errors.ts   M1   safe repeats, size limits, errors the phone may see
       server.ts  routes/*.ts  ws.ts     M1   HTTP and WebSocket
       sessions.ts                       M1   create, attach, send, stop, detach
       process.ts                        M1   child processes, cleanup
@@ -2579,7 +2580,7 @@ Tick a task in the same commit that finishes it.
 - [x] M1-03 The hub
 - [x] M1-04 Approval manager
 - [x] M1-05 Adapter interface and fake agent
-- [ ] M1-06 HTTP server and login
+- [x] M1-06 HTTP server and login
 - [ ] M1-07 WebSocket
 - [ ] M1-08 Startup, shutdown and crash recovery
 - [ ] M1-09 Command line tool
