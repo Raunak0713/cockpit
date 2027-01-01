@@ -151,7 +151,9 @@ describe("jsonl (O.2 U01–U12)", () => {
         const text = encodeJsonlLines(values);
         const { records, issues } = parseJsonl(text);
         expect(issues).toEqual([]);
-        expect(records.map((r) => r.value)).toEqual(values);
+        // JSON.stringify normalizes values such as -0 to 0; compare against that normalization.
+        const normalized = JSON.parse(JSON.stringify(values)) as unknown[];
+        expect(records.map((r) => r.value)).toEqual(normalized);
       }),
       { numRuns: 100 },
     );
