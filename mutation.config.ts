@@ -43,6 +43,12 @@ const config: MutationConfig = {
       test: "packages/daemon/test/util/redact.test.ts",
       threshold: 80,
     },
+    {
+      name: "daemon/util-risk",
+      file: "packages/daemon/src/util/risk.ts",
+      test: "packages/daemon/test/util/risk.test.ts",
+      threshold: 80,
+    },
   ],
 };
 

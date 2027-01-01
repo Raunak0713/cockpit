@@ -77,6 +77,50 @@ export function hashContent(...parts: string[]): string {
   return h.digest("hex").slice(0, 16);
 }
 
+/** Best-effort spans of regex literals on one line, so regex data isn't mutated. */
+export function regexLiteralSpans(line: string): Array<[number, number]> {
+  const spans: Array<[number, number]> = [];
+  let inString: string | null = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inString) {
+      if (ch === "\\") i++;
+      else if (ch === inString) inString = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      inString = ch;
+      continue;
+    }
+    if (ch === "/" && line[i + 1] === "/") break;
+    if (ch === "/") {
+      let prev = i - 1;
+      while (prev >= 0 && (line[prev] === " " || line[prev] === "\t")) prev--;
+      const prevCh = prev >= 0 ? (line[prev] ?? "") : "";
+      const canStart =
+        prev < 0 ||
+        "([,{=:;!&|?+-*%<>".includes(prevCh) ||
+        line.slice(Math.max(0, i - 6), i).endsWith("return ");
+      if (!canStart) continue;
+      let j = i + 1;
+      let closed = false;
+      while (j < line.length) {
+        if (line[j] === "\\") j += 2;
+        else if (line[j] === "/") {
+          closed = true;
+          break;
+        } else j++;
+      }
+      if (!closed) continue;
+      let end = j + 1;
+      while (end < line.length && /[a-z]/i.test(line[end] ?? "")) end++;
+      spans.push([i, end]);
+      i = end - 1;
+    }
+  }
+  return spans;
+}
+
 function overlaps(a: Mutant, b: Mutant): boolean {
   return a.start < b.end && b.start < a.end;
 }
@@ -94,6 +138,7 @@ export function generateMutants(source: string, maxMutants = 60): Mutant[] {
     const t = line.trim();
     return (
       t.startsWith("pattern:") ||
+      t.startsWith("/") ||
       t.startsWith("import ") ||
       t.startsWith("} from ") ||
       t.includes(' from "') ||
