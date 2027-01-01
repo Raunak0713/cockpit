@@ -1,4 +1,5 @@
-// Daemon configuration loader + validator. Spec: docs/COCKPIT_PLAN.md §9.2.
+// Daemon configuration loader + validator. Spec: docs/COCKPIT_PLAN.md §9.2, with the defaults from
+// PLAN.md section 5 (P8 localhost only, P9 ntfy, P10 Agent SDK).
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -43,17 +44,17 @@ export class ConfigError extends Error {
 export function defaultConfig(): DaemonConfig {
   return {
     version: 1,
-    bind: { port: 4318, hosts: ["127.0.0.1", "auto:overlay"] },
+    bind: { port: 4318, hosts: ["127.0.0.1"] },
     pairing: { ttlSeconds: 300, requireLocalConfirm: true },
     repos: { roots: ["~/Documents/Code"], pinned: [] },
     agents: {
       pi: { binary: "pi", defaultThinking: "high", extraArgs: [] },
       codex: { binary: "codex", home: "~/.codex", extraArgs: [] },
-      claude: { binary: "claude", extraArgs: [], adapter: "stream-json" },
+      claude: { binary: "claude", extraArgs: [], adapter: "agent-sdk" },
     },
     idleDetachMinutes: 360,
     limits: { maxAttachedSessions: 8, maxOutputBytes: 65536, ringEvents: 5000 },
-    push: { provider: "expo", quietHours: null, perAgentMute: [] },
+    push: { provider: "ntfy", quietHours: null, perAgentMute: [] },
     security: { biometricForDestructive: true, allowPlainHttp: false },
     log: { level: "info", redact: true },
   };

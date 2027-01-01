@@ -31,14 +31,21 @@ describe("defaultConfig", () => {
   test("matches the documented defaults and returns fresh objects", () => {
     const a = defaultConfig();
     const b = defaultConfig();
-    expect(a.bind).toEqual({ port: 4318, hosts: ["127.0.0.1", "auto:overlay"] });
+    expect(a.bind).toEqual({ port: 4318, hosts: ["127.0.0.1"] });
     expect(a.pairing).toEqual({ ttlSeconds: 300, requireLocalConfirm: true });
     expect(a.limits).toEqual({ maxAttachedSessions: 8, maxOutputBytes: 65536, ringEvents: 5000 });
     expect(a.agents.pi).toEqual({ binary: "pi", defaultThinking: "high", extraArgs: [] });
-    expect(a.agents.claude.adapter).toBe("stream-json");
+    expect(a.agents.claude.adapter).toBe("agent-sdk");
     expect(a).not.toBe(b);
     a.bind.hosts.push("x");
-    expect(b.bind.hosts.length).toBe(2);
+    expect(b.bind.hosts.length).toBe(1);
+  });
+
+  test("is reachable from this Mac only and notifies through ntfy", () => {
+    const cfg = defaultConfig();
+    expect(cfg.bind.hosts).toEqual(["127.0.0.1"]);
+    expect(cfg.push).toEqual({ provider: "ntfy", quietHours: null, perAgentMute: [] });
+    expect(cfg.security).toEqual({ biometricForDestructive: true, allowPlainHttp: false });
   });
 });
 
@@ -71,12 +78,27 @@ describe("loadConfig", () => {
       });
       const cfg = loadConfig({ configPath: path, home: dir });
       expect(cfg.bind.port).toBe(5555);
-      expect(cfg.bind.hosts).toEqual(["127.0.0.1", "auto:overlay"]);
+      expect(cfg.bind.hosts).toEqual(["127.0.0.1"]);
       expect(cfg.agents.pi.binary).toBe("pi");
       expect(cfg.agents.pi.defaultThinking).toBe("low");
       expect(cfg.push.provider).toBe("ntfy");
       expect(cfg.push.quietHours).toEqual({ start: "22:00", end: "07:00" });
+      expect(cfg.agents.claude.adapter).toBe("agent-sdk");
+    });
+  });
+
+  test("a config file can still choose another host, provider and adapter", () => {
+    withTempDir((dir) => {
+      const path = writeConfig(dir, {
+        bind: { hosts: ["127.0.0.1", "::1"] },
+        push: { provider: "expo" },
+        agents: { claude: { adapter: "stream-json" } },
+      });
+      const cfg = loadConfig({ configPath: path, home: dir });
+      expect(cfg.bind.hosts).toEqual(["127.0.0.1", "::1"]);
+      expect(cfg.push.provider).toBe("expo");
       expect(cfg.agents.claude.adapter).toBe("stream-json");
+      expect(cfg.agents.claude.binary).toBe("claude");
     });
   });
 

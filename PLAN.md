@@ -131,7 +131,6 @@ mutation target above its 80% floor.
 | Item | Detail | Fixed in |
 |---|---|---|
 | No way to run the daemon | The root `package.json` has no `daemon` script | M1-09 |
-| Config defaults | They point at the old design: overlay addresses, Expo push, and Claude's raw stream | M0-02 |
 
 ---
 
@@ -2565,7 +2564,7 @@ Tick a task in the same commit that finishes it.
 
 **M0 Foundations**
 - [x] M0-01 Tidy the documents
-- [ ] M0-02 Make the gate honest
+- [x] M0-02 Make the gate honest
 - [ ] M0-03 Extend the protocol
 - [ ] M0-04 Handle the new fields in the reducer
 - [ ] M0-05 Strengthen the risk labels
