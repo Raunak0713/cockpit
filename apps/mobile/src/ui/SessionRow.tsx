@@ -1,8 +1,7 @@
 import type { Session } from "@cockpit/protocol";
 import { StyleSheet, Text, View } from "react-native";
-import { palette, tokens } from "../theme/tokens.ts";
+import { palette } from "../theme/tokens.ts";
 import { AgentBadge } from "./AgentBadge.tsx";
-import { Card } from "./Card.tsx";
 import { agentMeta, typography } from "./colors.ts";
 import { PressableScale } from "./PressableScale.tsx";
 import { StatusChip } from "./StatusChip.tsx";
@@ -10,11 +9,13 @@ import { StatusChip } from "./StatusChip.tsx";
 export interface SessionRowProps {
   session: Session;
   timeLabel: string;
+  index?: string;
   onPress?: () => void;
   mode?: "dark" | "light";
 }
 
-export function SessionRow({ session, timeLabel, onPress, mode = "dark" }: SessionRowProps) {
+/** Rule-separated queue row with mono index/code tags. */
+export function SessionRow({ session, timeLabel, index, onPress, mode = "dark" }: SessionRowProps) {
   const colors = palette(mode);
   const accent = colors[agentMeta(session.agent).accentKey];
   const statusLine = session.pendingApprovalId
@@ -24,97 +25,68 @@ export function SessionRow({ session, timeLabel, onPress, mode = "dark" }: Sessi
     <PressableScale
       onPress={onPress}
       accessibilityLabel={`${session.agent} session in ${session.repo?.name ?? session.cwd}, ${statusLine}`}
+      style={[styles.row, { borderBottomColor: colors["border.hairline"] }]}
     >
-      <Card accentColor={accent} mode={mode} style={styles.card}>
-        <View style={styles.row}>
-          <AgentBadge
-            agent={session.agent}
-            size={28}
-            mode={mode}
-            live={session.status === "running" || session.status === "needs_you"}
-          />
-          <View style={styles.body}>
-            <Text
-              style={[styles.title, typography("bodyStrong"), { color: colors["text.primary"] }]}
-              numberOfLines={1}
-            >
-              {session.title || "Untitled session"}
-            </Text>
-            <Text
-              style={[styles.status, typography("caption"), { color: colors["text.secondary"] }]}
-              numberOfLines={1}
-            >
-              {statusLine}
-            </Text>
-            <View style={styles.metaRow}>
-              <View
-                style={[
-                  styles.repoPill,
-                  { backgroundColor: colors["bg.surface2"], borderColor: colors["border.hairline"] },
-                ]}
-              >
-                <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
-                  {session.repo?.name ?? "repo"}
-                </Text>
-              </View>
-              <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
-                {timeLabel}
-              </Text>
-              {typeof session.costUsd === "number" ? (
-                <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
-                  ${session.costUsd.toFixed(2)}
-                </Text>
-              ) : null}
-            </View>
-          </View>
-          <View style={styles.right}>
-            <StatusChip status={session.status} mode={mode} />
-            <Text style={[typography("title2"), styles.chevron, { color: colors["text.tertiary"] }]}>
-              ›
-            </Text>
-          </View>
+      <Text style={[styles.index, typography("chip"), { color: colors["text.tertiary"] }]}>
+        {index ?? ""}
+      </Text>
+      <AgentBadge
+        agent={session.agent}
+        size={28}
+        mode={mode}
+        live={session.status === "running" || session.status === "needs_you"}
+      />
+      <View style={styles.body}>
+        <Text numberOfLines={1} style={[styles.title, typography("bodyStrong"), { color: colors["text.primary"] }]}>
+          {session.title || "Untitled session"}
+        </Text>
+        <Text numberOfLines={1} style={[styles.sub, typography("caption"), { color: colors["text.secondary"] }]}>
+          {statusLine}
+        </Text>
+        <View style={styles.metaRow}>
+          <Text style={[typography("chip"), { color: accent }]}>
+            [{session.agent.toUpperCase()}]
+          </Text>
+          <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+            {session.repo?.name ?? "repo"} / {timeLabel}
+            {typeof session.costUsd === "number" ? ` / $${session.costUsd.toFixed(2)}` : ""}
+          </Text>
         </View>
-      </Card>
+      </View>
+      <View style={styles.right}>
+        <StatusChip status={session.status} mode={mode} />
+        <Text style={[typography("body"), { color: colors["text.tertiary"] }]}>›</Text>
+      </View>
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    paddingVertical: 14,
-    borderRadius: tokens.radius.card,
-  },
   row: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 2,
+    borderBottomWidth: 1,
+  },
+  index: {
+    width: 18,
   },
   body: {
     flex: 1,
-    gap: 3,
+    gap: 2,
   },
-  title: {
-    marginBottom: 1,
-  },
-  status: {
-    marginBottom: 2,
-  },
+  title: {},
+  sub: {},
   metaRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-  },
-  repoPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    marginTop: 2,
   },
   right: {
     alignItems: "flex-end",
     gap: 6,
-  },
-  chevron: {
-    marginTop: -2,
   },
 });

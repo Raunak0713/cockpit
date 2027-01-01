@@ -13,22 +13,32 @@ export interface StatusChipProps {
 export function StatusChip({ status, label, mode = "dark" }: StatusChipProps) {
   const colors = palette(mode);
   const meta = statusMeta(status);
-  const color = colors[meta.colorKey];
-  const text = label ?? meta.label;
+  const text = (label ?? meta.label).toUpperCase();
   const muted = status === "idle" || status === "closed";
+  const urgent = status === "needs_you";
+  const color = urgent
+    ? colors["primary.fg"]
+    : muted
+      ? colors["text.tertiary"]
+      : colors[meta.colorKey];
+  const border = urgent
+    ? colors["status.needsYou"]
+    : muted
+      ? colors["border.hairline"]
+      : withAlpha(colors[meta.colorKey].startsWith("#") ? colors[meta.colorKey] : "#F5F2E8", 0.45);
   return (
     <View
       accessibilityLabel={`Status: ${text}`}
       style={[
         styles.chip,
         {
-          backgroundColor: muted ? colors["bg.surface2"] : withAlpha(color, 0.12),
-          borderColor: muted ? colors["border.hairline"] : withAlpha(color, 0.3),
+          backgroundColor: urgent ? colors["status.needsYou"] : "transparent",
+          borderColor: border,
         },
       ]}
     >
-      <PulseDot color={color} size={6} pulse={meta.pulse} />
-      <Text style={[styles.label, typography("chip"), { color }]}>{text}</Text>
+      {urgent ? null : <PulseDot color={color} size={5} pulse={meta.pulse} />}
+      <Text style={[typography("chip"), styles.label, { color }]}>{text}</Text>
     </View>
   );
 }
@@ -39,12 +49,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     alignSelf: "flex-start",
     gap: 6,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 2,
+    borderWidth: 1,
   },
   label: {
-    textTransform: "none",
+    letterSpacing: 1,
   },
 });

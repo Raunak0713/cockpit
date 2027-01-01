@@ -10,10 +10,12 @@ export interface AgentBadgeProps {
   mode?: "dark" | "light";
 }
 
+/** Square instrument stamp: geometric shape + monochrome value per agent. */
 export function AgentBadge({ agent, size = 28, live = false, mode = "dark" }: AgentBadgeProps) {
   const colors = palette(mode);
   const meta = agentMeta(agent);
   const accent = colors[meta.accentKey];
+  const dim = size < 26;
   return (
     <View
       accessibilityLabel={`${meta.label} agent${live ? ", active" : ""}`}
@@ -22,18 +24,17 @@ export function AgentBadge({ agent, size = 28, live = false, mode = "dark" }: Ag
         {
           width: size,
           height: size,
-          borderRadius: size * 0.34,
-          backgroundColor: withAlpha(accent, 0.14),
-          borderColor: withAlpha(accent, 0.34),
+          borderColor: withAlpha(accent === "#F5F2E8" ? "#F5F2E8" : accent.startsWith("#") ? accent : "#A8A69A", 0.55),
+          backgroundColor: colors["bg.canvas"],
         },
       ]}
     >
       <Text
         style={{
           color: accent,
-          fontSize: size * 0.48,
+          fontSize: dim ? 10 : size * 0.4,
+          lineHeight: dim ? 13 : size * 0.55,
           fontWeight: tokens.typography.button.weight,
-          lineHeight: size * 0.64,
         }}
       >
         {meta.glyph}
@@ -41,12 +42,11 @@ export function AgentBadge({ agent, size = 28, live = false, mode = "dark" }: Ag
       {live ? (
         <View
           style={[
-            styles.dot,
+            styles.live,
             {
-              backgroundColor: accent,
-              borderColor: colors["bg.canvas"],
-              width: Math.max(7, size * 0.26),
-              height: Math.max(7, size * 0.26),
+              backgroundColor: colors["status.needsYou"],
+              width: Math.max(5, size * 0.19),
+              height: Math.max(5, size * 0.19),
             },
           ]}
         />
@@ -59,13 +59,12 @@ const styles = StyleSheet.create({
   badge: {
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    borderRadius: 2,
   },
-  dot: {
+  live: {
     position: "absolute",
     top: -3,
     right: -3,
-    borderRadius: 999,
-    borderWidth: 1.5,
   },
 });

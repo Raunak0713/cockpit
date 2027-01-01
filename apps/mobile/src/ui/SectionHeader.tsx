@@ -16,22 +16,24 @@ export function SectionHeader({
   const colors = palette(mode);
   return (
     <View style={styles.row}>
-      <Text style={[styles.label, typography("chip"), { color: colors["text.tertiary"] }]}>
+      <Text style={[styles.label, typography("chip"), { color: colors["text.primary"] }]}>
         {label}
       </Text>
       {typeof count === "number" ? (
         <View
           style={[
-            styles.countPill,
-            { backgroundColor: colors["bg.surface2"], borderColor: colors["border.hairline"] },
+            styles.countBox,
+            { borderColor: colors["border.strong"], backgroundColor: colors["bg.surface"] },
           ]}
         >
-          <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>{count}</Text>
+          <Text style={[typography("chip"), { color: colors["status.needsYou"] }]}>
+            {String(count).padStart(2, "0")}
+          </Text>
         </View>
       ) : null}
-      <View style={styles.spacer} />
+      <View style={[styles.rule, { backgroundColor: colors["border.hairline"] }]} />
       {right ? (
-        <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>{right}</Text>
+        <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>{right}</Text>
       ) : null}
     </View>
   );
@@ -42,19 +44,20 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginTop: 18,
+    marginTop: 22,
     marginBottom: 8,
   },
   label: {
-    letterSpacing: 1.1,
+    letterSpacing: 1.4,
   },
-  countPill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+  countBox: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderWidth: 1,
+    borderRadius: 2,
   },
-  spacer: {
+  rule: {
     flex: 1,
+    height: 1,
   },
 });

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { palette, tokens } from "../theme/tokens.ts";
-import { withAlpha } from "./colors.ts";
 
 export interface CardProps {
   children: ReactNode;
@@ -12,6 +11,7 @@ export interface CardProps {
   accessibilityLabel?: string;
 }
 
+/** Flat instrument panel: 1px border, 4px radius, optional left signal rail. */
 export function Card({
   children,
   accentColor,
@@ -24,20 +24,14 @@ export function Card({
   const base: ViewStyle = {
     backgroundColor: colors["bg.surface"],
     borderRadius: tokens.radius.card,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors["border.hairline"],
-    padding: 16,
+    padding: 14,
     overflow: "hidden",
   };
   const inner = (
     <>
-      {accentColor ? (
-        <View style={[styles.accentRail, { backgroundColor: accentColor }]} />
-      ) : null}
-      <View
-        pointerEvents="none"
-        style={[styles.highlight, { backgroundColor: withAlpha("#FFFFFF", mode === "dark" ? 0.03 : 0.5) }]}
-      />
+      {accentColor ? <View style={[styles.accentRail, { backgroundColor: accentColor }]} /> : null}
       {children}
     </>
   );
@@ -64,20 +58,11 @@ const styles = StyleSheet.create({
   accentRail: {
     position: "absolute",
     left: 0,
-    top: 14,
-    bottom: 14,
-    width: 3,
-    borderTopRightRadius: 3,
-    borderBottomRightRadius: 3,
-  },
-  highlight: {
-    position: "absolute",
     top: 0,
-    left: 0,
-    right: 0,
-    height: 1,
+    bottom: 0,
+    width: 3,
   },
   pressed: {
-    opacity: 0.92,
+    opacity: 0.85,
   },
 });

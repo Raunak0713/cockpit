@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, View } from "react-native";
+import { Animated, StyleSheet, View } from "react-native";
 
+/** Hard-blinking square cursor used as a live/running indicator. */
 export function PulseDot({
   color,
   size = 6,
@@ -19,15 +20,13 @@ export function PulseDot({
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(anim, {
-          toValue: 0.35,
-          duration: 900,
-          easing: Easing.inOut(Easing.ease),
+          toValue: 0.2,
+          duration: 420,
           useNativeDriver: true,
         }),
         Animated.timing(anim, {
           toValue: 1,
-          duration: 900,
-          easing: Easing.inOut(Easing.ease),
+          duration: 420,
           useNativeDriver: true,
         }),
       ]),
@@ -38,13 +37,7 @@ export function PulseDot({
   return (
     <View style={[styles.wrap, { width: size, height: size }]}>
       <Animated.View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size,
-          backgroundColor: color,
-          opacity: anim,
-        }}
+        style={{ width: size, height: size, backgroundColor: color, opacity: anim }}
       />
     </View>
   );

@@ -1,73 +1,38 @@
 import { StyleSheet, View } from "react-native";
 import { palette } from "../theme/tokens.ts";
 
-export function CockpitMark({ size = 30, mode = "dark" }: { size?: number; mode?: "dark" | "light" }) {
+export function CockpitMark({ size = 32, mode = "dark" }: { size?: number; mode?: "dark" | "light" }) {
   const colors = palette(mode);
-  const dot = Math.max(4, Math.round(size * 0.2));
+  const mark = Math.max(4, Math.round(size * 0.17));
   return (
     <View
       accessibilityLabel="Cockpit mark"
-      style={[
-        styles.mark,
-        {
-          width: size,
-          height: size,
-          borderRadius: size * 0.32,
-          backgroundColor: colors["bg.surface3"],
-          borderColor: colors["border.strong"],
-        },
-      ]}
+      style={{
+        width: size,
+        height: size,
+        borderWidth: 1,
+        borderColor: colors["text.primary"],
+        alignItems: "center",
+        justifyContent: "center",
+      }}
     >
+      <View style={{ flexDirection: "row", gap: Math.max(2, Math.round(size * 0.08)) }}>
+        <View style={{ width: mark, height: mark, backgroundColor: colors["accent.pi"] }} />
+        <View style={{ width: mark, height: mark, backgroundColor: colors["accent.codex"] }} />
+        <View style={{ width: mark, height: mark, backgroundColor: colors["status.needsYou"] }} />
+      </View>
       <View
-        style={[
-          styles.dot,
-          {
-            width: dot,
-            height: dot,
-            borderRadius: dot,
-            backgroundColor: colors["accent.pi"],
-            top: size * 0.18,
-            left: size * 0.42,
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.dot,
-          {
-            width: dot,
-            height: dot,
-            borderRadius: dot,
-            backgroundColor: colors["accent.codex"],
-            bottom: size * 0.2,
-            left: size * 0.18,
-          },
-        ]}
-      />
-      <View
-        style={[
-          styles.dot,
-          {
-            width: dot,
-            height: dot,
-            borderRadius: dot,
-            backgroundColor: colors["accent.claude"],
-            bottom: size * 0.2,
-            right: size * 0.18,
-          },
-        ]}
+        style={{
+          position: "absolute",
+          right: -1,
+          bottom: -1,
+          width: mark + 2,
+          height: mark + 2,
+          backgroundColor: colors["status.needsYou"],
+        }}
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  mark: {
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  dot: {
-    position: "absolute",
-  },
-});
+export const _styles = StyleSheet.create({});
