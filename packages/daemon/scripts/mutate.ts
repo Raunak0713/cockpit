@@ -12,6 +12,7 @@ export interface Mutant {
   start: number;
   end: number;
   replacement: string;
+  line: number;
 }
 
 export interface Operator {
@@ -104,8 +105,18 @@ export function generateMutants(source: string, maxMutants = 60): Mutant[] {
     );
   };
 
+  let inTypeBlock = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? "";
+    const trimmed = line.trim();
+    if (inTypeBlock) {
+      if (trimmed.startsWith("}")) inTypeBlock = false;
+      continue;
+    }
+    if (/^(?:export\s+)?(?:interface|type)\s/.test(trimmed)) {
+      if (!trimmed.includes("}")) inTypeBlock = true;
+      continue;
+    }
     if (isSkippableLine(line)) continue;
     const base = lineOffsets[i] ?? 0;
     for (const op of OPERATORS) {
@@ -122,6 +133,7 @@ export function generateMutants(source: string, maxMutants = 60): Mutant[] {
             start: base + m.index,
             end: base + m.index + m[0].length,
             replacement,
+            line: i + 1,
           };
           const clash = candidates.some((c) => overlaps(c, mutant));
           if (!clash) candidates.push(mutant);
@@ -151,7 +163,7 @@ interface CacheEntry {
   key: string;
   total: number;
   killed: number;
-  survivors: Array<{ operator: string; sample: string }>;
+  survivors: Array<{ operator: string; line: number; sample: string }>;
 }
 
 interface TargetResult {
@@ -159,7 +171,7 @@ interface TargetResult {
   total: number;
   killed: number;
   killRate: number;
-  survivors: Array<{ operator: string; sample: string }>;
+  survivors: Array<{ operator: string; line: number; sample: string }>;
   cached: boolean;
 }
 
@@ -175,7 +187,7 @@ async function runTarget(
   }
   const source = readFileSync(filePath, "utf8");
   const testSource = readFileSync(testPath, "utf8");
-  const key = hashContent(source, testSource, "mutate-v1");
+  const key = hashContent(source, testSource, "mutate-v2");
   const cached = cache.get(target.name);
   if (cached && cached.key === key) {
     return {
@@ -190,7 +202,7 @@ async function runTarget(
 
   const mutants = generateMutants(source).filter((m) => transpiles(applyMutant(source, m)));
   let killed = 0;
-  const survivors: Array<{ operator: string; sample: string }> = [];
+  const survivors: Array<{ operator: string; line: number; sample: string }> = [];
 
   try {
     for (const mutant of mutants) {
@@ -208,6 +220,7 @@ async function runTarget(
       else {
         survivors.push({
           operator: mutant.operator,
+          line: mutant.line,
           sample: mutated.slice(mutant.start, mutant.start + 80).split("\n")[0] ?? "",
         });
       }
@@ -295,8 +308,8 @@ async function main(): Promise<void> {
     console.log(
       `${r.target.name.padEnd(26)} ${String(r.killed).padStart(6)} ${String(r.total).padStart(6)}  ${fmt(r.killRate).padStart(6)}  ${fmt(r.target.threshold).padStart(6)}   ${status}${tag}`,
     );
-    for (const s of r.survivors.slice(0, 5)) {
-      console.log(`   survivor [${s.operator}]: ${s.sample}`);
+    for (const s of r.survivors.slice(0, 8)) {
+      console.log(`   survivor line ${s.line} [${s.operator}]: ${s.sample}`);
     }
   }
   console.log(`overall kill-rate: ${fmt(overallKillRate)}`);

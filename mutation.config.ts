@@ -25,6 +25,12 @@ const config: MutationConfig = {
       test: "packages/protocol/test/guards.test.ts",
       threshold: 80,
     },
+    {
+      name: "daemon/util-jsonl",
+      file: "packages/daemon/src/util/jsonl.ts",
+      test: "packages/daemon/test/util/jsonl.test.ts",
+      threshold: 80,
+    },
   ],
 };
 
