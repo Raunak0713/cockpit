@@ -1449,7 +1449,7 @@ loses nothing.
      ```
 
      Keep the `signal`. Without it, pressing Stop while an approval is open hangs pi until someone
-     answers. M0-07 found this, and the gate file now has a test for it.
+     answers, as 4.2 describes. The gate file has a test for it.
 
   2. Replace `any` with pi's exported types.
   3. Keep `lock`. It stops other extensions from changing what you approved. If one tries, pi blocks the
@@ -2574,7 +2574,7 @@ Tick a task in the same commit that finishes it.
 - [x] M0-07 Record real pi conversations (your Mac)
 
 **M1 Daemon core**
-- [ ] M1-01 Logging and child processes
+- [x] M1-01 Logging and child processes
 - [ ] M1-02 Database
 - [ ] M1-03 The hub
 - [ ] M1-04 Approval manager
