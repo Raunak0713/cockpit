@@ -50,31 +50,29 @@ export function SessionScreen({ id }: { id: string }) {
   const [inputFocused, setInputFocused] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const lastHeight = useRef(0);
-  const scrollTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
-  const scrollToLatest = (animated = true) => {
-    scrollRef.current?.scrollTo({ y: 0, animated });
+  const snapTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+  const snapToBottom = () => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
   };
-  const scheduleScroll = () => {
-    for (const timer of scrollTimers.current) clearTimeout(timer);
-    scrollTimers.current = [0, 80, 200, 380, 520].map((ms) =>
-      setTimeout(() => scrollToLatest(ms > 0), ms),
-    );
+  const snapAfterLayout = () => {
+    requestAnimationFrame(snapToBottom);
+    for (const timer of snapTimers.current) clearTimeout(timer);
+    snapTimers.current = [90, 240].map((ms) => setTimeout(snapToBottom, ms));
   };
   useEffect(() => {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
     const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
     const showSub = Keyboard.addListener(showEvent, () => {
       setKeyboardOpen(true);
-      scheduleScroll();
+      snapAfterLayout();
     });
     const hideSub = Keyboard.addListener(hideEvent, () => {
       setKeyboardOpen(false);
-      for (const timer of scrollTimers.current) clearTimeout(timer);
     });
     return () => {
       showSub.remove();
       hideSub.remove();
-      for (const timer of scrollTimers.current) clearTimeout(timer);
+      for (const timer of snapTimers.current) clearTimeout(timer);
     };
   }, []);
   const session = state.sessions[id] ?? state.sessions.s_pi_migrate;
@@ -185,24 +183,22 @@ export function SessionScreen({ id }: { id: string }) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        decelerationRate="fast"
+        scrollEventThrottle={16}
         onLayout={(event) => {
           const height = event.nativeEvent.layout.height;
           const shrank = lastHeight.current > 0 && height < lastHeight.current - 20;
           lastHeight.current = height;
-          if (shrank || keyboardOpen || inputFocused) {
-            requestAnimationFrame(() => scrollToLatest(false));
-            scheduleScroll();
-          }
+          if (shrank || keyboardOpen || inputFocused) snapAfterLayout();
         }}
         onContentSizeChange={() => {
-          scrollToLatest(false);
+          if (keyboardOpen || inputFocused) snapToBottom();
         }}
       >
         {items
           .map((item, index) => ({ item, number: index + 1 }))
           .reverse()
           .map(({ item, number }, revIndex, ordered) => {
-          const isVisualBottom = revIndex === 0;
           const isVisualTop = revIndex === ordered.length - 1;
           return (
             <View key={item.id} style={[styles.logRow, styles.flip]}>
@@ -314,7 +310,7 @@ export function SessionScreen({ id }: { id: string }) {
         onFocus={() => {
           setKeyboardOpen(true);
           setInputFocused(true);
-          scheduleScroll();
+          snapAfterLayout();
         }}
         onBlur={() => setInputFocused(false)}
       />
