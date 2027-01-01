@@ -26,9 +26,9 @@ export interface AgentMeta {
 }
 
 const AGENT_META: Record<AgentKind, AgentMeta> = {
-  pi: { glyph: "π", accentKey: "accent.pi", label: "pi" },
-  codex: { glyph: "C", accentKey: "accent.codex", label: "Codex" },
-  claude: { glyph: "✦", accentKey: "accent.claude", label: "Claude" },
+  pi: { glyph: "●", accentKey: "accent.pi", label: "pi" },
+  codex: { glyph: "■", accentKey: "accent.codex", label: "Codex" },
+  claude: { glyph: "◆", accentKey: "accent.claude", label: "Claude" },
 };
 
 export function agentMeta(agent: AgentKind): AgentMeta {

@@ -10,14 +10,15 @@ describe("design tokens", () => {
   });
 
   test("core canvas, surface and accent values match the plan", () => {
-    expect(tokens.color.dark["bg.canvas"]).toBe("#070709");
-    expect(tokens.color.dark["bg.surface"]).toBe("#0E0F12");
-    expect(tokens.color.dark["accent.pi"]).toBe("#F5B759");
-    expect(tokens.color.dark["accent.codex"]).toBe("#5FE3C0");
-    expect(tokens.color.dark["accent.claude"]).toBe("#E08A66");
-    expect(tokens.color.light["bg.canvas"]).toBe("#F6F6F7");
-    expect(tokens.color.light["bg.surface"]).toBe("#FFFFFF");
-    expect(tokens.radius).toEqual({ pill: 999, card: 20, cardSmall: 14, sheet: 28, code: 12, input: 18 });
+    expect(tokens.color.dark["bg.canvas"]).toBe("#080807");
+    expect(tokens.color.dark["bg.surface"]).toBe("#101010");
+    expect(tokens.color.dark["accent.pi"]).toBe("#F5F2E8");
+    expect(tokens.color.dark["accent.codex"]).toBe("#A8A69A");
+    expect(tokens.color.dark["accent.claude"]).toBe("#8A887C");
+    expect(tokens.color.dark["status.needsYou"]).toBe("#D8FF3E");
+    expect(tokens.color.light["bg.canvas"]).toBe("#EBE8DD");
+    expect(tokens.color.light["bg.surface"]).toBe("#F7F4E9");
+    expect(tokens.radius).toEqual({ pill: 2, card: 4, cardSmall: 2, sheet: 6, code: 0, input: 2 });
     expect(tokens.space).toEqual([0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64]);
   });
 
@@ -41,6 +42,7 @@ describe("design tokens", () => {
       expect(typeof t.tracking).toBe("number");
     }
     expect(tokens.typography.code.family).toBe("mono");
+    expect(tokens.typography.chip.family).toBe("mono");
     expect(tokens.typography.body.family).toBeUndefined();
     expect(tokens.motion.spring).toEqual({ damping: 0.86, stiffness: 220, mass: 1 });
     expect(tokens.motion.quick).toEqual({ durationMs: 180, easing: "easeOut" });
@@ -51,8 +53,8 @@ describe("design tokens", () => {
   test("theme helpers return the requested palette", () => {
     expect(palette("dark")).toBe(tokens.color.dark);
     expect(palette("light")).toBe(tokens.color.light);
-    expect(colorFor("dark", "text.primary")).toBe("rgba(255,255,255,0.94)");
-    expect(colorFor("light", "primary.bg")).toBe("#111214");
+    expect(colorFor("dark", "text.primary")).toBe("#F5F2E8");
+    expect(colorFor("light", "primary.bg")).toBe("#11110E");
   });
 
   test("agent accent and status colour maps are exhaustive", () => {

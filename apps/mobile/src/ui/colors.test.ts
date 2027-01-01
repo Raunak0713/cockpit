@@ -13,10 +13,10 @@ describe("ui colour helpers", () => {
   });
 
   test("agent meta covers the three agents with distinct glyphs/accents", () => {
-    expect(agentMeta("pi")).toEqual({ glyph: "π", accentKey: "accent.pi", label: "pi" });
-    expect(agentMeta("codex")).toEqual({ glyph: "C", accentKey: "accent.codex", label: "Codex" });
+    expect(agentMeta("pi")).toEqual({ glyph: "●", accentKey: "accent.pi", label: "pi" });
+    expect(agentMeta("codex")).toEqual({ glyph: "■", accentKey: "accent.codex", label: "Codex" });
     expect(agentMeta("claude")).toEqual({
-      glyph: "✦",
+      glyph: "◆",
       accentKey: "accent.claude",
       label: "Claude",
     });
@@ -41,13 +41,14 @@ describe("ui colour helpers", () => {
 
   test("typography helper maps token roles including mono", () => {
     expect(typography("largeTitle")).toEqual({
-      fontSize: 30,
-      lineHeight: 34,
-      fontWeight: "700",
-      letterSpacing: -0.4,
+      fontSize: 40,
+      lineHeight: 42,
+      fontWeight: "800",
+      letterSpacing: -1.4,
       fontFamily: undefined,
     });
     expect(typography("code").fontFamily).toBe("Menlo");
+    expect(typography("chip").fontFamily).toBe("Menlo");
     expect(typography("codeSmall").fontSize).toBe(12);
   });
 });

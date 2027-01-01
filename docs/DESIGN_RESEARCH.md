@@ -1,0 +1,121 @@
+# Cockpit — Dribbble design research & direction
+
+Collected from Dribbble search (via Chrome): 20 shots across
+`mobile-app-dark-ui`, `mobile-app-monospace`, `mobile-app-swiss`, `mobile-app-brutalist`,
+`fintech-mobile-dark`, `ai-agent-app`, `mobile-app-editorial`, `mobile-app-productivity`,
+`mobile-app-terminal`, `dark-mobile-app`. 15 distinct references analysed below.
+
+## Reference analysis
+
+1. **Dark music/media timeline (dark-ui #1)** — near-black `#0A0A0A` canvas; a single warm
+   orange-red album image (`#FF4D1C`) supplies all color; white type; frosted pill tabs; horizontal
+   timeline ruler with ticks; coral CTA. *Lesson: let one saturated element carry color, keep chrome
+   monochrome.*
+2. **Pastel fintech wallet (dark-ui #2 / fintech #10)** — black `#0B0B0D` cards over a lilac→peach
+   gradient (`#D9D6FF` → `#FFD9B8`); 24px radius; pale lavender buttons; soft shadows; playful card
+   art. *Lesson: rounded pastel gradients read as generic 2024 fintech — avoid for Cockpit.*
+3. **THE MONO EDIT (monospace #1)** — pure editorial monochrome: white `#F7F7F7`, black `#111`,
+   grey photography; high-contrast serif headline + condensed caps + tiny monospace labels
+   (`ISSUE N° 05`, `FW/26`), dotted rules, barcode strips, tabular totals. Flat, zero shadow.
+   *Lesson: mono micro-labels + serif/display contrast + hairline data rows = instant editorial
+   credibility, nothing "AI".*
+4. **Olive Nocturne cocktails (monospace #2)** — deep navy `#0E1B2E` + cream `#F2E3C9`, thin gold
+   rules, serif display, small-caps metadata, photographic hero. *Lesson: disciplined two-tone
+   palette with generous spacing feels premium.*
+5. **SNAB banking (swiss #1)** — light grey `#F2F2F2`, white cards, 1.5px solid black outlines,
+   cobalt `#2F6BFF` quick actions, green/red tabular deltas, chunky sans, circle icon buttons.
+   Flat, engineered, very legible. *Lesson: hard 1px borders + one strong accent + tabular numbers
+   = "instrument" feel without glow.*
+6. **Colorful budget app (swiss #2)** — cobalt `#2E5BFF` blocks, white cards, flat yellow
+   `#FFD84D`, mint `#9CF0C4`, coral `#FF8A6B`; geometric charts and ring gauge; 24px radius.
+   *Lesson: big flat color blocks and data viz, no gradients.*
+7. **BRUT FEST (brutalist #1)** — acid yellow `#E8FF00`, hot magenta `#FF2E88`, black `#0B0B0B`,
+   white; massive condensed uppercase; hard box grid; zero radius; ticket-stub panels.
+   *Lesson: one acid signal color + massive type + square boxes is bold and memorable.*
+8. **Weather instrument HUD (brutalist #2)** — near-black `#0D0D0D`, bone `#F5F5F0`, warm grey
+   `#B5B5B0`, signal red `#FF3B2F`; ALL-CAPS monospace labels, hairline rules, tabular columns,
+   red alert strips, segmented bottom tabs, map/noise texture. *Lesson: closest to "cockpit" —
+   instrument readouts, telemetry labels, data as decoration.*
+9. **Dark fintech budget (fintech #1)** — black `#0C0C0E` / charcoal `#1C1C20`, bright data
+   accents (`#B6FF5C` lime-green, purple, yellow, red), arc gauge, dense story rows with green/red
+   numbers. *Lesson: dense rows still breathe when numbers are aligned right.*
+10. **Mint skeuomorphic icon set (fintech #2)** — mint `#DFFFF0`, lime `#C6FF7A`, deep green
+    `#056B4E`, glassy 3D rounded tiles. *Lesson: friendly but irrelevant for a developer tool.*
+11. **Dextra dashboard (AI agent app #1)** — pale mint `#DDF8E6`, white cards, `#F4F5F4` panels,
+    green `#1F9D66` accents, thin navy trend lines, pill tabs. Ultra-clean light SaaS bento.
+    *Lesson: excellent data clarity, but too soft/light for Cockpit's dark-first brief.*
+12. **Bloglife illustration app (productivity #1)** — violet→lilac gradient `#6C3BF4`, cream cards,
+    yellow accents, 28px radius, cartoon people. *Lesson: this is the "AI gradient app" look we
+    must remove.*
+13. **Neo-brutalist streetwear onboarding (productivity #2)** — mint `#8FE3C0`, acid yellow, heavy
+    black strokes, hand-drawn map + photos, sticker frames, white pill CTA, black bottom button.
+    *Lesson: thick black outlines + flat fills hold energy.*
+14. **Calendar + bento stats (productivity #3)** — off-white `#FAFAFA`, black type, tiny circular
+    date bubbles, soft pastel bar charts, floating black pill dock. *Lesson: restraint + white
+    space; keep only essential numbers.*
+15. **Sales Insights (terminal #1)** — black photoreal device, bright yellow `#FFE04D` + lilac
+    `#D9B8FF` cards, huge numerals, glossy glass dock. *Lesson: color-blocked data cards on black
+    can be loud but intentional.*
+16. **Lemon AI chat (terminal #2)** — black canvas, acid lime `#D4FF3F` glow/underline, dark grey
+    pill chips `#2A2A2A`, white input with lime border. *Lesson: one neon accent on black works —
+    but glow halos are the AI tell; keep the lime, drop the glow.*
+17. **METHOD logistics (editorial #1)** — slate blue `#5578D8`, white cards, thin black frames,
+    isometric illustration, small blue chips, bold sans. *Lesson: bordered cards + small mono
+    chips read as engineered.*
+18. **Dark green healthcare (editorial #2)** — pale mint background, dark forest cards `#1E3B33`,
+    lime-yellow accent `#EAFF8A`, white text, 28px cards. *Lesson: lime/yellow accent on dark
+    green/charcoal is distinctive and calm.*
+19. **Fintech pastel duplicate (dark-ui/other)** — reinforces avoiding pastel gradients + soft
+    shadows.
+20. **Orange timer gradient (productivity #4)** — red→orange gradient `#D6281E` → `#FF9A2E`, big
+    ring gauge, rounded cards, dark floating dock. *Lesson: gradients only when tied to a single
+    functional metaphor (timer), otherwise noise.*
+
+## What made our previous UI feel "AI"
+
+- Colored radial glow blobs and corner glows (very 2024–26 AI-slop).
+- Everything rounded 16–22px with soft hairline cards and max softness.
+- Three pastel accents (amber/teal/coral) + indigo status + lime success + red error: rainbow.
+- Decorative glyph/emoji marks (`π`, `✦`, `⚠`, `⌘`, `✎`).
+- Generic large-title-over-summary-over-cards layout with no editorial hierarchy.
+
+## New direction: **"Field Instrument / Swiss Terminal"**
+
+Synthesis of refs **#3 Mono Edit** (mono micro-labels, flat paper/ink), **#7 BRUT FEST** (acid
+signal lime, massive type, hard boxes), **#8 Weather HUD** (telemetry readouts, tabular columns,
+hairline rules, alert strips), **#5 SNAB** (hard 1px black/white borders, tabular deltas) and
+**#18 dark/night instrument palette** (charcoal + bone + lime).
+
+### Rules
+- **Flat surfaces only.** No gradients, glows, blur or ambient blobs. Pure black `#080807` canvas,
+  flat panels `#101010` / `#171715`, 1px solid borders.
+- **Two paint colors + one signal.** Bone `#F5F2E8` ink, warm greys; **acid lime `#D8FF3E`** only
+  for primary action / needs-you / active signal; signal orange-red `#FF5A3C` only for danger/error.
+  Agents are distinguished by **shape** (● pi, ■ Codex, ◆ Claude) and monochrome value, not hue.
+- **Typography is the interface.** 40px tight display headlines, 11px monospace uppercase
+  telemetry labels (`NEEDS YOU / 01 / 3 AGENTS`), tabular numbers, heavy tracking on labels.
+- **Squared geometry.** Radius 2–4px, pill = 2px; hard blocks; ticket-stub approval sheet with
+  dashed rule; full-bleed black/lime banners instead of soft cards.
+- **Rows over cards.** 1px rule separators, numbered indices (`01`), left gutter cursors and
+  vertical log lines; dense but airy tabular layout.
+- **No emoji/icon fonts.** Agent marks are geometric; tools are bracketed mono tags
+  (`[EDIT]`, `[BASH]`, `[TEST]`).
+- **Light theme is paper.** Bone paper `#EBE8DD`, ink `#11110E`, dark olive-lime `#4E6300` — same
+  editorial system, not a pastel inversion.
+
+### Screen blueprint
+- **Inbox = mission queue:** top telemetry strip (`COCKPIT / 3 AGENTS / LIVE`), huge counts as
+  data table, mono filter tabs (`ALL / PI / CODEX / CLAUDE`), NEEDS YOU as an acid-lime ticket
+  with black command block and hard buttons, Running/Recent as rule-separated numbered rows,
+  bottom dock = full-width square `+ NEW SESSION` bar.
+- **Session = log:** top mono header (`SESSION / S-01`) + display title; meta as slash-separated
+  mono text; timeline = gutter with index numbers + rule-separated entries; tool panel with
+  header strip and mono table rows for diffs; sticky approval as full-bleed lime alert strip;
+  composer as `>` prompt with square send key.
+- **Approval = ticket:** square top panel, `APPROVAL REQUIRED` mono label, big title, command in
+  black code panel, risk tags as mono `[RUNS COMMAND]`, full-width lime `ALLOW ONCE`, black
+  `ALWAYS` / outlined red `DENY`, dashed perforation above deny-with-message.
+- **New session = stepper form:** mono numbered steps `01 AGENT / 02 REPO / 03 MODEL / 04 PROMPT`,
+  square selectable tiles (selected = lime border + black inverse), full-width black/lime `START`.
+- **Design Lab:** paper/ink/lime swatch table (numbers + hex), type specimen, components on flat
+  panels.

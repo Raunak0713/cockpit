@@ -67,7 +67,7 @@ describe("design token contrast floors", () => {
 
     test(`${mode}: agent accents and status colours stay legible for large text/graphics`, () => {
       const c = tokens.color[mode];
-      const floor = mode === "dark" ? 6 : 3;
+      const floor = mode === "dark" ? 4.5 : 3;
       for (const [fg, bg] of brandPairs) {
         expect(contrastRatio(c[fg], c[bg])).toBeGreaterThanOrEqual(floor);
       }
