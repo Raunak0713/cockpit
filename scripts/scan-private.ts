@@ -14,7 +14,7 @@ export interface Finding {
 type Env = Record<string, string | undefined>;
 
 /** Git ignores `.gate`, so your own name and email can go here, one per line. */
-const PATTERNS_FILE = ".gate/private-patterns.txt";
+export const PATTERNS_FILE = ".gate/private-patterns.txt";
 
 const PLACEHOLDER_NAMES = new Set(["you", "dev", "alice", "other", "u", "user", "Shared"]);
 const PLACEHOLDER_TAILNETS = new Set(["tailnet", "example"]);
@@ -58,7 +58,7 @@ export function scanLine(line: string, patterns: string[]): string[] {
 
 function git(root: string, env: Env, args: string[], okCodes: number[]): string {
   const run = Bun.spawnSync(["git", ...args], { cwd: root, env, stdout: "pipe", stderr: "pipe" });
-  if (!okCodes.includes(run.exitCode)) {
+  if (run.exitCode === null || !okCodes.includes(run.exitCode)) {
     throw new Error(`git ${args[0]} failed: ${run.stderr.toString().trim()}`);
   }
   return run.stdout.toString();

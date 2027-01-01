@@ -11,6 +11,12 @@ import { Glob } from "bun";
 export const PLACEHOLDER_HOME = "<HOME>";
 export const PLACEHOLDER_TOKEN = "<TOKEN>";
 export const PLACEHOLDER_EMAIL = "<EMAIL>";
+export const PLACEHOLDER_TEMP = "<TMP>";
+export const PLACEHOLDER_ADDRESS = "https://provider.example/v1";
+
+/** A model provider's address, unless it is a well-known public one. */
+const PROVIDER_ADDRESS =
+  /("baseUrl"\s*:\s*")(?!https:\/\/(?:api\.(?:anthropic|openai|deepseek)\.com|provider\.example)[/"])[^"]+"/g;
 
 interface Redactor {
   name: string;
@@ -57,8 +63,19 @@ const REDACTORS: Redactor[] = [
   },
   {
     name: "home-path",
-    re: /\/Users\/[A-Za-z0-9._-]+/g,
+    re: /\/(?:Users|home)\/[A-Za-z0-9._-]+/g,
     replace: () => PLACEHOLDER_HOME,
+  },
+  {
+    // macOS gives every user their own temp folder name.
+    name: "temp-path",
+    re: /(?:\/private)?\/var\/folders\/[A-Za-z0-9_+-]+\/[A-Za-z0-9_+-]+/g,
+    replace: () => PLACEHOLDER_TEMP,
+  },
+  {
+    name: "provider-address",
+    re: PROVIDER_ADDRESS,
+    replace: (_m, prefix) => `${prefix}${PLACEHOLDER_ADDRESS}"`,
   },
   {
     name: "email",
@@ -93,7 +110,11 @@ const SECRET_CHECKS: Array<{ name: string; re: RegExp }> = [
     name: "query-secret",
     re: /\b(?:api_?key|access_token|refresh_token|token|password|secret)=(?!<TOKEN>)[^\s&"']+/i,
   },
-  { name: "home-path", re: /\/Users\/[A-Za-z0-9._-]+/ },
+  { name: "home-path", re: /\/(?:Users|home)\/[A-Za-z0-9._-]+/ },
+  { name: "temp-path", re: /\/var\/folders\/[A-Za-z0-9_+-]+/ },
+  { name: "provider-address", re: new RegExp(PROVIDER_ADDRESS.source) },
+  // A list of someone's own skills can't be cleaned up. Record again with --no-skills.
+  { name: "skills", re: /"source"\s*:\s*"skill"|<available_skills>/ },
   { name: "email", re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/ },
 ];
 

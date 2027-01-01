@@ -5,8 +5,10 @@ import { join } from "node:path";
 import {
   checkRepo,
   findSecretPatterns,
+  PLACEHOLDER_ADDRESS,
   PLACEHOLDER_EMAIL,
   PLACEHOLDER_HOME,
+  PLACEHOLDER_TEMP,
   PLACEHOLDER_TOKEN,
   redactText,
   scrubRepo,
@@ -74,6 +76,32 @@ describe("redactText", () => {
       `cwd=${PLACEHOLDER_HOME}/Documents/Code/crypt mail=${PLACEHOLDER_EMAIL} alt=${PLACEHOLDER_HOME}/x`,
     );
     expect(findSecretPatterns(out)).toEqual([]);
+  });
+
+  test("redacts Linux home folders and macOS temp folders", () => {
+    const out = redactText("/home/dev/x /var/folders/ab/c1_2/T/y /private/var/folders/ab/c1/T");
+    expect(out).toBe(`${PLACEHOLDER_HOME}/x ${PLACEHOLDER_TEMP}/T/y ${PLACEHOLDER_TEMP}/T`);
+    expect(findSecretPatterns(out)).toEqual([]);
+    expect(findSecretPatterns("/home/dev /var/folders/ab/c1")).toEqual(["home-path", "temp-path"]);
+  });
+
+  test("redacts private model provider addresses but keeps public ones", () => {
+    const line = (baseUrl: string) => JSON.stringify({ baseUrl });
+    for (const url of ["https://llm.corp.example/v1", "https://api.openai.com.evil.example/v1"]) {
+      expect(findSecretPatterns(line(url))).toEqual(["provider-address"]);
+      expect(redactText(line(url))).toBe(line(PLACEHOLDER_ADDRESS));
+      expect(findSecretPatterns(redactText(line(url)))).toEqual([]);
+    }
+    for (const url of ["https://api.openai.com/v1", "https://api.deepseek.com"]) {
+      expect(redactText(line(url))).toBe(line(url));
+      expect(findSecretPatterns(line(url))).toEqual([]);
+    }
+  });
+
+  test("flags a list of skills, which has to be recorded again", () => {
+    expect(findSecretPatterns('{"name":"x","source":"skill"}')).toEqual(["skills"]);
+    expect(findSecretPatterns("<available_skills>")).toEqual(["skills"]);
+    expect(findSecretPatterns('{"source":"extension"}')).toEqual([]);
   });
 
   test("keeps benign fixture text intact and is idempotent", () => {
