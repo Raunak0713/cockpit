@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+echo "▶ cockpit pre-push gate (full) — fail = no push"
+exec bun run gate:full

@@ -1,0 +1,31 @@
+{
+  "name": "cockpit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p packages/protocol --noEmit && tsc -p packages/daemon --noEmit",
+    "lint": "biome check packages scripts mutation.config.ts",
+    "format": "biome format --write packages scripts mutation.config.ts",
+    "test": "bun test packages scripts",
+    "test:watch": "bun test --watch packages scripts",
+    "coverage": "bun test --coverage --coverage-reporter=lcov --coverage-dir=.gate/coverage packages scripts",
+    "coverage:check": "bun run scripts/coverage-check.ts",
+    "mutate:check": "bun run packages/daemon/scripts/mutate.ts --check",
+    "scan:tests": "bun run scripts/scan-tests.ts",
+    "build:check": "bun build packages/daemon/src/main.ts --target=bun --outdir=/tmp/cockpit-build-check",
+    "gate": "bash scripts/gate.sh",
+    "gate:full": "bash scripts/gate.sh --full",
+    "hooks:install": "git config core.hooksPath .githooks && chmod +x .githooks/*"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/bun": "latest",
+    "fast-check": "5.0.1",
+    "typescript": "7.1.2"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@cockpit/daemon",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/main.ts",
+  "private": true,
+  "scripts": {
+    "dev": "bun --watch run src/main.ts",
+    "start": "bun run src/main.ts",
+    "test": "bun test",
+    "gen:codex": "bun run scripts/gen-codex-types.ts"
+  },
+  "dependencies": {
+    "@cockpit/protocol": "workspace:*"
+  }
+}
