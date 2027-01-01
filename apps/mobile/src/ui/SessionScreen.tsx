@@ -393,6 +393,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 20,
+    flexGrow: 1,
+    justifyContent: "flex-end",
   },
   logRow: {
     flexDirection: "row",
