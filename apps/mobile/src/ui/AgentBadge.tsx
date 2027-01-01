@@ -14,7 +14,6 @@ export function AgentBadge({ agent, size = 28, live = false, mode = "dark" }: Ag
   const colors = palette(mode);
   const meta = agentMeta(agent);
   const accent = colors[meta.accentKey];
-  const radius = size * 0.32;
   return (
     <View
       accessibilityLabel={`${meta.label} agent${live ? ", active" : ""}`}
@@ -23,22 +22,35 @@ export function AgentBadge({ agent, size = 28, live = false, mode = "dark" }: Ag
         {
           width: size,
           height: size,
-          borderRadius: radius,
-          backgroundColor: withAlpha(accent, 0.16),
+          borderRadius: size * 0.34,
+          backgroundColor: withAlpha(accent, 0.14),
+          borderColor: withAlpha(accent, 0.34),
         },
       ]}
     >
       <Text
         style={{
           color: accent,
-          fontSize: size * 0.5,
+          fontSize: size * 0.48,
           fontWeight: tokens.typography.button.weight,
-          lineHeight: size * 0.62,
+          lineHeight: size * 0.64,
         }}
       >
         {meta.glyph}
       </Text>
-      {live ? <View style={[styles.dot, { backgroundColor: accent }]} /> : null}
+      {live ? (
+        <View
+          style={[
+            styles.dot,
+            {
+              backgroundColor: accent,
+              borderColor: colors["bg.canvas"],
+              width: Math.max(7, size * 0.26),
+              height: Math.max(7, size * 0.26),
+            },
+          ]}
+        />
+      ) : null}
     </View>
   );
 }
@@ -47,13 +59,13 @@ const styles = StyleSheet.create({
   badge: {
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: StyleSheet.hairlineWidth,
   },
   dot: {
     position: "absolute",
-    top: -2,
-    right: -2,
-    width: 7,
-    height: 7,
+    top: -3,
+    right: -3,
     borderRadius: 999,
+    borderWidth: 1.5,
   },
 });

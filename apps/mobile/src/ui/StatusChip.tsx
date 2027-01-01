@@ -1,7 +1,8 @@
 import type { SessionStatus } from "@cockpit/protocol";
 import { StyleSheet, Text, View } from "react-native";
 import { palette } from "../theme/tokens.ts";
-import { statusMeta, typography } from "./colors.ts";
+import { statusMeta, typography, withAlpha } from "./colors.ts";
+import { PulseDot } from "./PulseDot.tsx";
 
 export interface StatusChipProps {
   status: SessionStatus;
@@ -14,18 +15,19 @@ export function StatusChip({ status, label, mode = "dark" }: StatusChipProps) {
   const meta = statusMeta(status);
   const color = colors[meta.colorKey];
   const text = label ?? meta.label;
+  const muted = status === "idle" || status === "closed";
   return (
     <View
       accessibilityLabel={`Status: ${text}`}
       style={[
         styles.chip,
         {
-          backgroundColor: status === "idle" || status === "closed" ? colors["bg.surface2"] : `${color}22`,
-          borderColor: `${color}44`,
+          backgroundColor: muted ? colors["bg.surface2"] : withAlpha(color, 0.12),
+          borderColor: muted ? colors["border.hairline"] : withAlpha(color, 0.3),
         },
       ]}
     >
-      <View style={[styles.dot, { backgroundColor: color }]} />
+      <PulseDot color={color} size={6} pulse={meta.pulse} />
       <Text style={[styles.label, typography("chip"), { color }]}>{text}</Text>
     </View>
   );
@@ -41,11 +43,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 999,
   },
   label: {
     textTransform: "none",
