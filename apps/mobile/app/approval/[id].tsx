@@ -1,0 +1,36 @@
+import type { Approval } from "@cockpit/protocol";
+import { useRouter } from "expo-router";
+import { Pressable, StyleSheet, View } from "react-native";
+import { palette } from "../../src/theme/tokens.ts";
+import { mockApproval } from "../../src/state/mock.ts";
+import { ApprovalSheet } from "../../src/ui/ApprovalSheet.tsx";
+
+export default function ApprovalRoute() {
+  const router = useRouter();
+  const colors = palette("dark");
+  const approval: Approval = { ...mockApproval, status: "pending" };
+  return (
+    <View style={styles.overlay}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Close approval sheet"
+        style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
+        onPress={() => router.back()}
+      />
+      <View style={styles.sheet}>
+        <ApprovalSheet approval={approval} onResolve={() => router.back()} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "transparent",
+  },
+  sheet: {
+    width: "100%",
+  },
+});

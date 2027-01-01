@@ -277,3 +277,88 @@ export function buildMockEvents(): DaemonEvent[] {
     },
   ];
 }
+
+/** Events for the interactive live-session mock: approval pending + streamed text + diff card. */
+export function buildMockLiveSessionEvents(): DaemonEvent[] {
+  const session: Session = { ...piSession, status: "running", lastLine: "Editing src/db/schema.ts…" };
+  const approval: Approval = { ...mockApproval, createdAt: T0 + 1_000, status: "pending" };
+  return [
+    { seq: 1, type: "session_upsert", session },
+    {
+      seq: 2,
+      type: "item_start",
+      item: {
+        id: "i_user_live",
+        sessionId: session.id,
+        seq: 2,
+        kind: "user_message",
+        createdAt: T0 + 100,
+        status: "done",
+        text: "Add the migration and run the tests",
+      },
+    },
+    {
+      seq: 3,
+      type: "item_start",
+      item: {
+        id: "i_think_live",
+        sessionId: session.id,
+        seq: 3,
+        kind: "thinking",
+        createdAt: T0 + 200,
+        status: "done",
+        durationMs: 6000,
+        text: "Inspect schema, write migration, run bun test.",
+      },
+    },
+    {
+      seq: 4,
+      type: "item_start",
+      item: {
+        id: "i_text_live",
+        sessionId: session.id,
+        seq: 4,
+        kind: "assistant_text",
+        createdAt: T0 + 300,
+        status: "streaming",
+        text: "I'll inspect the payments schema first, then add the migration and run the test suite.",
+      },
+    },
+    {
+      seq: 5,
+      type: "item_start",
+      item: {
+        id: "i_tool_live",
+        sessionId: session.id,
+        seq: 5,
+        kind: "tool_call",
+        createdAt: T0 + 400,
+        status: "done",
+        durationMs: 42,
+        tool: {
+          callId: "call_live",
+          name: "edit",
+          title: "Edited 2 files",
+          subtitle: "src/db/schema.ts · src/db/migrate.ts",
+          resultPreview: "2 files changed",
+        },
+        diff: {
+          files: [
+            { path: "src/db/schema.ts", additions: 28, deletions: 4 },
+            { path: "src/db/migrate.ts", additions: 14, deletions: 0 },
+          ],
+          additions: 42,
+          deletions: 4,
+        },
+      },
+    },
+    { seq: 6, type: "approval_request", approval },
+    {
+      seq: 7,
+      type: "session_status",
+      sessionId: session.id,
+      status: "needs_you",
+      lastLine: "Waiting for approval: bun run migrate",
+    },
+  ];
+}
