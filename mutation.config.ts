@@ -53,7 +53,22 @@ const config: MutationConfig = {
     {
       name: "daemon/util-risk",
       file: "packages/daemon/src/util/risk.ts",
-      test: "packages/daemon/test/util/risk.test.ts",
+      test: [
+        "packages/daemon/test/util/risk.test.ts",
+        "packages/daemon/test/util/risk-commands.test.ts",
+      ],
+      threshold: 80,
+    },
+    {
+      name: "daemon/util-command-rules",
+      file: "packages/daemon/src/util/command-rules.ts",
+      test: "packages/daemon/test/util/risk-commands.test.ts",
+      threshold: 80,
+    },
+    {
+      name: "daemon/util-shell",
+      file: "packages/daemon/src/util/shell.ts",
+      test: "packages/daemon/test/util/shell.test.ts",
       threshold: 80,
     },
     {

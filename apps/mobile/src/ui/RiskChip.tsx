@@ -11,6 +11,7 @@ const RISK_META: Record<Risk, { label: string; colorKey: keyof ColorTokens }> = 
   network: { label: "NETWORK", colorKey: "accent.codex" },
   destructive: { label: "DESTRUCTIVE", colorKey: "danger.fg" },
   outside_repo: { label: "OUTSIDE REPO", colorKey: "status.needsYou" },
+  opaque: { label: "HARD TO CHECK", colorKey: "status.needsYou" },
 };
 
 export function RiskChip({ risk, mode = "dark" }: { risk: Risk; mode?: "dark" | "light" }) {

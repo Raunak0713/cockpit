@@ -2567,7 +2567,7 @@ Tick a task in the same commit that finishes it.
 - [x] M0-02 Make the gate honest
 - [x] M0-03 Extend the protocol
 - [x] M0-04 Handle the new fields in the reducer
-- [ ] M0-05 Strengthen the risk labels
+- [x] M0-05 Strengthen the risk labels
 - [ ] M0-06 Close the redaction gaps and protect the public repo
 - [ ] M0-07 Record real pi conversations (your Mac)
 

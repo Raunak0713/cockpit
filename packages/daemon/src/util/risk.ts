@@ -1,7 +1,9 @@
-// Approval safety heuristics: risk chips computed by the daemon. Spec: §12.4 / O.2 U49–U63.
+// Approval safety heuristics: risk chips computed by the daemon. Spec: PLAN.md M0-05 / O.2 U49–U63.
+// Labels are only hints. Nothing is ever approved because a label is missing.
 import { homedir } from "node:os";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { Approval } from "@cockpit/protocol";
+import { type CommandContext, isKnownProgram, scanCommand } from "./command-rules.ts";
 
 export type Risk = Approval["risk"][number];
 
@@ -11,28 +13,13 @@ const RISK_ORDER: Risk[] = [
   "network",
   "destructive",
   "outside_repo",
+  "opaque",
 ];
 
-const DESTRUCTIVE_PATTERNS: RegExp[] = [
-  /\brm\s+(?:-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r|--recursive\s+--force)\b/,
-  /\bsudo\b/,
-  /\bgit\s+reset\s+--hard\b/,
-  /\bgit\s+push\b[^\n]*(?:--force\b|\s-f\b)/,
-  /\bdd\s+if=/,
-  /\bmkfs(?:\.[a-z0-9]+)?\b/,
-  /:\s*\(\s*\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:/,
-  /\bchmod\s+-R\b/,
-  /\bkill\s+-9\b/,
-  /(?:curl|wget)\b[^\n|]*\|\s*(?:sh|bash|zsh)\b/,
-  /(?:^|\s)(?:>|>>)\s*\/(?:etc|usr|bin|sbin|System|Library)\b/,
-  /(?:^|\s)(?:>|>>)\s*(?:~|\$HOME)\/\.(?:ssh|aws|config|gnupg)\b/,
-  /(?:^|\s)(?:tee|cp|mv|rm|chmod|chown)\b[^\n]*(?:\/etc|\/usr|\/bin|\/sbin|~\/\.ssh|~\/\.aws|~\/\.config|~\/\.gnupg)\b/,
-];
-
-const NETWORK_PATTERN = /\b(?:curl|wget|nc|netcat|ssh|scp)\b/;
-
-const SENSITIVE_PATH =
-  /^(?:\/etc|\/usr|\/bin|\/sbin|\/System|\/Library)(?:\/|$)|^(?:~|\$HOME)?\/\.(?:ssh|aws|config|gnupg)(?:\/|$)/;
+/** Changing these breaks the Mac or exposes keys. macOS ignores case in paths. */
+const SYSTEM_PATH = /^\/(?:private\/)?(?:etc|usr|bin|sbin|System|Library)(?:\/|$)|^\/$/i;
+const KEY_PATH =
+  /^(?:\/(?:Users|home)\/[^/]+|(?:\/var)?\/root|~[^/]*)?\/\.(?:ssh|aws|config|gnupg)(?:\/|$)/i;
 
 const SHELL_OPERATORS = /[|;&<>]+/;
 
@@ -41,15 +28,24 @@ function normalizeRisks(risks: Risk[]): Risk[] {
   return RISK_ORDER.filter((r) => set.has(r));
 }
 
+function commandContext(cwd: string | undefined, home: string): CommandContext {
+  return { isSensitive: (path) => isSensitivePath(path, cwd, home) };
+}
+
 export function isDestructiveCommand(command: string): boolean {
-  return DESTRUCTIVE_PATTERNS.some((re) => re.test(command));
+  return scanCommand(command, commandContext(undefined, homedir())).destructive;
 }
 
 function expandHome(p: string, home: string): string {
   if (p === "~") return home;
   if (p.startsWith("~/")) return `${home}/${p.slice(2)}`;
-  if (p.startsWith("$HOME")) return `${home}${p.slice(5)}`;
-  return p;
+  return p.replace(/^\$(?:HOME|\{HOME\})/, () => home);
+}
+
+export function isSensitivePath(path: string, cwd?: string, home: string = homedir()): boolean {
+  const expanded = expandHome(path, home);
+  const full = isAbsolute(expanded) || cwd ? resolve(cwd ?? "/", expanded) : expanded;
+  return SYSTEM_PATH.test(full) || KEY_PATH.test(full);
 }
 
 function looksLikePath(token: string): boolean {
@@ -77,8 +73,10 @@ export function isPathOutsideRepo(path: string, cwd: string, home: string = home
 export function riskForCommand(command: string, cwd?: string, home: string = homedir()): Risk[] {
   const trimmed = command.trim();
   const risks: Risk[] = ["runs_command"];
-  if (isDestructiveCommand(trimmed)) risks.push("destructive");
-  if (NETWORK_PATTERN.test(trimmed)) risks.push("network");
+  const flags = scanCommand(trimmed, commandContext(cwd, home));
+  if (flags.destructive) risks.push("destructive");
+  if (flags.network) risks.push("network");
+  if (flags.opaque || flags.incomplete) risks.push("opaque");
   if (cwd) {
     const tokens = extractPathTokens(trimmed);
     if (tokens.some((t) => isOutsideRepo(t, cwd, home))) risks.push("outside_repo");
@@ -89,7 +87,7 @@ export function riskForCommand(command: string, cwd?: string, home: string = hom
 export function riskForFileChange(files: string[], cwd?: string, home: string = homedir()): Risk[] {
   const risks: Risk[] = ["writes_files"];
   for (const file of files) {
-    if (SENSITIVE_PATH.test(file)) risks.push("destructive");
+    if (isSensitivePath(file, cwd, home)) risks.push("destructive");
     if (cwd && isOutsideRepo(file, cwd, home)) risks.push("outside_repo");
   }
   return normalizeRisks(risks);
@@ -111,12 +109,31 @@ export function riskForPermissions(
     if (p.access === "network" || /\bnetwork\b/i.test(p.resource)) risks.push("network");
     if (p.access === "write") risks.push("writes_files");
     if (p.access === "deny") continue;
-    if (SENSITIVE_PATH.test(p.resource)) risks.push("destructive");
+    if (looksLikePath(p.resource) && isSensitivePath(p.resource, cwd, home))
+      risks.push("destructive");
     if (cwd && looksLikePath(p.resource) && isOutsideRepo(p.resource, cwd, home)) {
       risks.push("outside_repo");
     }
   }
   return normalizeRisks(risks);
+}
+
+const MAX_PROSE_CHARS = 5000;
+const MAX_PROSE_SCANS = 200;
+
+/** Looks for a risky command inside a sentence, such as "Run `rm -rf dist`?". */
+function riskInProse(text: string, cwd?: string, home: string = homedir()): Risk[] {
+  const risks: Risk[] = [];
+  const prose = text.slice(0, MAX_PROSE_CHARS);
+  const programs = [...prose.matchAll(/[^\s`"'(]+/g)].filter(([word]) => isKnownProgram(word));
+  for (const match of programs.slice(0, MAX_PROSE_SCANS)) {
+    const command = prose.slice(match.index);
+    const flags = scanCommand(command, commandContext(cwd, home));
+    if (flags.destructive) risks.push("runs_command", "destructive");
+    if (flags.network) risks.push("runs_command", "network");
+    if (flags.opaque) risks.push("runs_command", "opaque");
+  }
+  return risks;
 }
 
 export function riskChipsForApproval(approval: Approval, cwd?: string): Risk[] {
@@ -131,6 +148,13 @@ export function riskChipsForApproval(approval: Approval, cwd?: string): Risk[] {
   }
   if (approval.kind === "permissions") {
     return riskForPermissions(approval.permissions ?? [], cwd ?? approval.cwd);
+  }
+  if (approval.kind === "confirm") {
+    const folder = cwd ?? approval.cwd;
+    const found = approval.command
+      ? riskForCommand(approval.command, folder)
+      : riskInProse(`${approval.message ?? ""}\n${approval.title}`, folder);
+    return normalizeRisks([...approval.risk, ...found]);
   }
   return normalizeRisks(approval.risk);
 }

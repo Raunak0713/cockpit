@@ -141,7 +141,7 @@ describe("guards (O.1 P01–P17)", () => {
   });
 
   test("P07 rejects approval with invalid risk entry", () => {
-    expect(APPROVAL_RISKS.length).toBe(5);
+    expect(APPROVAL_RISKS.length).toBe(6);
     expect(isApproval({ ...approval, risk: ["bogus"] })).toBe(false);
     expect(isApproval({ ...approval, risk: "runs_command" })).toBe(false);
   });
@@ -643,6 +643,7 @@ describe("protocol constant tables (literal contract)", () => {
       "network",
       "destructive",
       "outside_repo",
+      "opaque",
     ]);
     expect([...APPROVAL_STATUSES]).toEqual(["pending", "resolved", "expired", "cancelled"]);
     expect([...APPROVAL_DECISIONS]).toEqual([

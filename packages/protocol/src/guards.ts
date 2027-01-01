@@ -62,6 +62,7 @@ export const APPROVAL_RISKS: readonly Approval["risk"][number][] = [
   "network",
   "destructive",
   "outside_repo",
+  "opaque",
 ];
 
 export const APPROVAL_STATUSES: readonly Approval["status"][] = [

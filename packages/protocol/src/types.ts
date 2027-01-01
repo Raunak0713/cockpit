@@ -87,7 +87,9 @@ export interface Approval {
   options?: string[];
   placeholder?: string;
   prefill?: string;
-  risk: Array<"runs_command" | "writes_files" | "network" | "destructive" | "outside_repo">;
+  risk: Array<
+    "runs_command" | "writes_files" | "network" | "destructive" | "outside_repo" | "opaque" // the daemon cannot tell what the command does
+  >;
   destructive?: boolean;
   timeoutMs?: number;
   allowAlways?: boolean;
