@@ -19,6 +19,12 @@ const config: MutationConfig = {
       test: "packages/protocol/test/ids.test.ts",
       threshold: 80,
     },
+    {
+      name: "protocol/guards",
+      file: "packages/protocol/src/guards.ts",
+      test: "packages/protocol/test/guards.test.ts",
+      threshold: 80,
+    },
   ],
 };
 

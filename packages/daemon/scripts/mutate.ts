@@ -93,6 +93,8 @@ export function generateMutants(source: string, maxMutants = 60): Mutant[] {
     const t = line.trim();
     return (
       t.startsWith("import ") ||
+      t.startsWith("} from ") ||
+      t.includes(' from "') ||
       t.startsWith("export type ") ||
       t.startsWith("export interface ") ||
       t.startsWith("//") ||
