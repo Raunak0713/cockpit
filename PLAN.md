@@ -130,10 +130,7 @@ mutation target above its 80% floor.
 
 | Item | Detail | Fixed in |
 |---|---|---|
-| Duplicate docs | `COCKPIT_PLAN.md` exists twice and is identical. `IMPLEMENTATION.md` exists twice and the ticks differ | M0-01 |
-| README | Its status section is out of date | M0-01 |
 | No way to run the daemon | The root `package.json` has no `daemon` script | M1-09 |
-| Commit style | `AGENTS.md` asks for `feat(app): …` with `Tests:` and `Gate:` lines. The commits use `Feat (App) : …` without them | M0-01 |
 | A weakened test | Commit `9b93581` lowered one dark-mode contrast floor from 6 to 4.5, inside a commit labelled Docs | M0-02 |
 | Branch coverage | The rules promise 80%. The report contains no branch data, so nothing checks it | M0-02 |
 | App linting | `bun run lint` covers `packages` and `scripts`, not `apps` | M0-02 |
@@ -353,14 +350,14 @@ Three things to know:
 
 ### 5.2 Yours to confirm
 
-None of these stops M0 or M1, apart from Q5, which takes a moment.
+None of these stops M0 or M1.
 
 | # | Question | My default | Needed by |
 |---|---|---|---|
 | Q2 | Is Tailscale fine on both devices? | Yes | M2-01 |
 | Q3 | Is ntfy fine for version 1, or do you want to pay for Apple's program? | ntfy | M5-03 |
 | Q4 | May file edits skip approval if you turn that on for a session? | Yes, off by default | M4-06 |
-| Q5 | Which commit style should be the rule? | The one you already use, `Feat (App) : …` | M0-01 |
+| Q5 | Which commit style should be the rule? | The one you already use, `Feat (App) : …`. Now written in `AGENTS.md`; say so if you want another | M0-01 |
 
 ---
 
@@ -2570,7 +2567,7 @@ Do task <M1-03> only.
 Tick a task in the same commit that finishes it.
 
 **M0 Foundations**
-- [ ] M0-01 Tidy the documents
+- [x] M0-01 Tidy the documents
 - [ ] M0-02 Make the gate honest
 - [ ] M0-03 Extend the protocol
 - [ ] M0-04 Handle the new fields in the reducer

@@ -1,5 +1,7 @@
 # COCKPIT — Unified Phone Control for pi, Codex & Claude
 
+> Reference only. [`PLAN.md`](../PLAN.md) is the current plan.
+
 **The complete build plan, design specification, protocol reference, and verification report.**
 
 ---
@@ -7,7 +9,7 @@
 | Field | Value |
 |---|---|
 | Document | `COCKPIT_PLAN.md` |
-| Location | `~/Documents/Code/cockpit/COCKPIT_PLAN.md` |
+| Location | `docs/COCKPIT_PLAN.md` |
 | Created | 2027-01-01 |
 | Status | Draft v1 — plan + verified groundwork, no code written yet |
 | Author | Raunak + Pi (pair-programmed research & plan) |

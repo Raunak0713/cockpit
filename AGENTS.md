@@ -1,12 +1,14 @@
 # Cockpit — rules for coding agents
 
+The current plan is [`PLAN.md`](./PLAN.md). Work on one task at a time and tick it in section 25.
+
 ## Testing Covenant (owner directive; non-negotiable)
 
 1. NEVER commit unless `bun run gate` passes. The pre-commit hook runs it. `--no-verify` is forbidden.
 2. NEVER change, skip, delete, relax, or re-snapshot an existing test to make it pass.
    - You may add tests freely (encouraged).
-   - If a committed test is genuinely wrong: separate `test:` commit, with evidence, plus replacement test.
-3. Bug fixes: add a failing regression test first (`regression: <bug>`), then fix.
+   - If a committed test is genuinely wrong: separate `Test (<Scope>) :` commit, with evidence, plus replacement test.
+3. Bug fixes: add a failing regression test first (named `regression: <bug>`), then fix.
 4. Write tests first (TDD red → green → refactor); adapters are fixture-first.
 5. Forbidden in test files: `.skip`/`.only`/todo, `expect(true)`, empty catch, `@ts-ignore`, `as any`,
    biome-ignore, sleeps/retries to hide flakiness, mocking the unit under test.
@@ -19,13 +21,12 @@
 ## Commit format
 
 ```
-<type>(<scope>): <imperative summary>
+<Type> (<Scope>) : <Imperative summary>
 
 <optional body — why>
-
-Tests: +<n> (<suites touched>)
-Gate: green
 ```
 
-Types: `feat`, `fix`, `test`, `refactor`, `docs`, `chore`, `build`, `ci`.
-Scopes: `repo`, `gate`, `protocol`, `daemon`, `pi`, `codex`, `claude`, `app`, `design`, `docs`.
+Example: `Feat (App) : Add pairing screen`
+
+Types: `Feat`, `Fix`, `Test`, `Refactor`, `Docs`, `Chore`, `Build`, `CI`.
+Scopes: `Repo`, `Gate`, `Scripts`, `Protocol`, `Daemon`, `Pi`, `Codex`, `Claude`, `App`, `Design`, `Plan`.
