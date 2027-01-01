@@ -1,0 +1,214 @@
+import { describe, expect, test } from "bun:test";
+import * as fc from "fast-check";
+import {
+  API_ERROR_STATUS,
+  isApiErrorBody,
+  isClientFrame,
+  isInboxSnapshot,
+  isItemsPage,
+  isResolveApprovalInput,
+} from "../src/api.ts";
+import { MAX_PROMPT_CHARS } from "../src/guards.ts";
+
+const health = { available: true };
+const session = {
+  id: "s_1",
+  agent: "pi",
+  nativeId: "n_1",
+  title: "Fix auth",
+  cwd: "/tmp/repo",
+  status: "idle",
+  unread: false,
+  createdAt: 1,
+  updatedAt: 2,
+};
+const item = { id: "i_1", sessionId: "s_1", seq: 3, kind: "user_message", createdAt: 4 };
+const approval = {
+  id: "a_1",
+  sessionId: "s_1",
+  agent: "pi",
+  createdAt: 5,
+  kind: "command",
+  title: "Run?",
+  risk: ["runs_command"],
+  status: "pending",
+};
+const snapshot = {
+  daemonId: "d_1",
+  seq: 7,
+  sessions: [session],
+  approvals: [approval],
+  agents: { pi: health, codex: health, claude: health },
+};
+
+describe("isResolveApprovalInput", () => {
+  test("accepts the four answers a phone can give", () => {
+    for (const decision of ["allow_once", "allow_always", "deny", "deny_with_message"]) {
+      expect(isResolveApprovalInput({ decision })).toBe(true);
+    }
+    const full = { decision: "allow_once", message: "m", value: "v", answers: { q: ["a", "b"] } };
+    expect(isResolveApprovalInput(full)).toBe(true);
+    expect(isResolveApprovalInput({ ...full, later: 1 })).toBe(true);
+  });
+
+  test("rejects outcomes only the daemon can set, and malformed input", () => {
+    for (const bad of [
+      null,
+      [],
+      {},
+      { decision: "cancel" },
+      { decision: "expired" },
+      { decision: "ALLOW_ONCE" },
+      { decision: "deny", message: 1 },
+      { decision: "allow_once", value: 1 },
+      { decision: "allow_once", answers: { q: "a" } },
+      { decision: "allow_once", answers: [] },
+    ]) {
+      expect(isResolveApprovalInput(bad)).toBe(false);
+    }
+  });
+
+  test("limits the size of free text", () => {
+    const ok = "x".repeat(MAX_PROMPT_CHARS);
+    const long = `${ok}x`;
+    expect(isResolveApprovalInput({ decision: "deny", message: ok })).toBe(true);
+    expect(isResolveApprovalInput({ decision: "deny", message: long })).toBe(false);
+    expect(isResolveApprovalInput({ decision: "allow_once", value: ok })).toBe(true);
+    expect(isResolveApprovalInput({ decision: "allow_once", value: long })).toBe(false);
+    expect(isResolveApprovalInput({ decision: "allow_once", answers: { q: [ok] } })).toBe(true);
+    expect(isResolveApprovalInput({ decision: "allow_once", answers: { q: [long] } })).toBe(false);
+  });
+});
+
+describe("snapshots", () => {
+  test("isInboxSnapshot accepts a full and an empty inbox", () => {
+    expect(isInboxSnapshot(snapshot)).toBe(true);
+    expect(isInboxSnapshot({ ...snapshot, seq: 0, sessions: [], approvals: [] })).toBe(true);
+    expect(isInboxSnapshot({ ...snapshot, later: 1 })).toBe(true);
+  });
+
+  test("isInboxSnapshot rejects missing, wrong and closed entries", () => {
+    for (const bad of [
+      null,
+      { ...snapshot, daemonId: "" },
+      { ...snapshot, daemonId: undefined },
+      { ...snapshot, seq: "7" },
+      { ...snapshot, seq: -1 },
+      { ...snapshot, seq: 1.5 },
+      { ...snapshot, sessions: {} },
+      { ...snapshot, sessions: [session, {}] },
+      { ...snapshot, approvals: {} },
+      { ...snapshot, approvals: [approval, {}] },
+      { ...snapshot, approvals: [{ ...approval, status: "resolved" }] },
+      { ...snapshot, agents: null },
+      { ...snapshot, agents: { pi: health, codex: health } },
+    ]) {
+      expect(isInboxSnapshot(bad)).toBe(false);
+    }
+  });
+
+  test("isItemsPage checks seq, items and hasMore", () => {
+    const page = { seq: 1, items: [item], hasMore: false };
+    expect(isItemsPage(page)).toBe(true);
+    expect(isItemsPage({ ...page, items: [], hasMore: true, later: 1 })).toBe(true);
+    for (const bad of [
+      null,
+      { ...page, seq: null },
+      { ...page, items: {} },
+      { ...page, items: [item, { ...item, id: "" }] },
+      { ...page, hasMore: "no" },
+      { ...page, hasMore: undefined },
+    ]) {
+      expect(isItemsPage(bad)).toBe(false);
+    }
+  });
+});
+
+describe("isClientFrame", () => {
+  test("accepts resume, ping and presence", () => {
+    expect(isClientFrame({ type: "resume", lastSeq: 0 })).toBe(true);
+    expect(isClientFrame({ type: "resume", lastSeq: 42, later: 1 })).toBe(true);
+    expect(isClientFrame({ type: "ping" })).toBe(true);
+    expect(isClientFrame({ type: "presence", foreground: false })).toBe(true);
+    expect(isClientFrame({ type: "presence", foreground: true, sessionId: "s_1" })).toBe(true);
+  });
+
+  test("rejects unknown frames and bad fields", () => {
+    for (const bad of [
+      null,
+      "ping",
+      {},
+      { type: "approve" },
+      { type: "resume" },
+      { type: "resume", lastSeq: -1 },
+      { type: "resume", lastSeq: 1.5 },
+      { type: "resume", lastSeq: "1" },
+      { type: "presence" },
+      { type: "presence", foreground: 1 },
+      { type: "presence", foreground: true, sessionId: 1 },
+    ]) {
+      expect(isClientFrame(bad)).toBe(false);
+    }
+  });
+});
+
+describe("API errors", () => {
+  test("each code has the status in the plan", () => {
+    expect(API_ERROR_STATUS).toEqual({
+      bad_request: 400,
+      unauthorized: 401,
+      forbidden: 403,
+      not_found: 404,
+      conflict: 409,
+      too_large: 413,
+      rate_limited: 429,
+      agent_unavailable: 503,
+      internal: 500,
+    });
+  });
+
+  test("isApiErrorBody accepts the standard shape only", () => {
+    expect(isApiErrorBody({ error: { code: "conflict", message: "Answered." } })).toBe(true);
+    expect(isApiErrorBody({ error: { code: "conflict", message: "", detail: {} } })).toBe(true);
+    for (const bad of [
+      null,
+      {},
+      { error: "conflict" },
+      { error: { code: "teapot", message: "x" } },
+      { error: { code: "toString", message: "x" } },
+      { error: { code: 409, message: "x" } },
+      { error: { code: "conflict" } },
+      { error: { code: "conflict", message: "x", detail: "y" } },
+    ]) {
+      expect(isApiErrorBody(bad)).toBe(false);
+    }
+  });
+});
+
+test("property: no API guard throws on random input", () => {
+  const guards = [
+    isResolveApprovalInput,
+    isInboxSnapshot,
+    isItemsPage,
+    isClientFrame,
+    isApiErrorBody,
+  ];
+  fc.assert(
+    fc.property(fc.anything(), fc.anything(), (value, inner) => {
+      const nested = {
+        ...snapshot,
+        decision: "deny",
+        answers: inner,
+        sessions: [inner],
+        items: [inner],
+        error: inner,
+        type: inner,
+      };
+      for (const guard of guards) {
+        expect(typeof guard(value)).toBe("boolean");
+        expect(typeof guard(nested)).toBe("boolean");
+      }
+    }),
+    { numRuns: 300 },
+  );
+});

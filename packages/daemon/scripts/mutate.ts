@@ -236,13 +236,14 @@ async function runTarget(
   cache: Map<string, CacheEntry>,
 ): Promise<TargetResult> {
   const filePath = resolve(root, target.file);
-  const testPath = resolve(root, target.test);
-  if (!existsSync(filePath) || !existsSync(testPath)) {
-    throw new Error(`mutation target missing: ${target.name} (${target.file} / ${target.test})`);
+  const tests = [target.test].flat();
+  const missing = [target.file, ...tests].filter((path) => !existsSync(resolve(root, path)));
+  if (missing.length > 0) {
+    throw new Error(`mutation target missing: ${target.name} (${missing.join(", ")})`);
   }
   const source = readFileSync(filePath, "utf8");
-  const testSource = readFileSync(testPath, "utf8");
-  const key = hashContent(source, testSource, "mutate-v2");
+  const testSources = tests.map((path) => readFileSync(resolve(root, path), "utf8"));
+  const key = hashContent(source, ...testSources, "mutate-v2");
   const cached = cache.get(target.name);
   if (cached && cached.key === key) {
     return {
@@ -263,7 +264,7 @@ async function runTarget(
     for (const mutant of mutants) {
       const mutated = applyMutant(source, mutant);
       writeFileSync(filePath, mutated);
-      const proc = Bun.spawnSync(["bun", "test", target.test, "--bail"], {
+      const proc = Bun.spawnSync(["bun", "test", ...tests, "--bail"], {
         cwd: root,
         stdout: "ignore",
         stderr: "ignore",

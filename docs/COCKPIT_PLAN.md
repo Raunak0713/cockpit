@@ -1698,7 +1698,7 @@ Error shape: `{ "error": { "code": "not_found" | "unauthorized" | "bad_request" 
   optional for bandwidth, `{"type":"unsubscribe"}`). All mutations go through REST to keep
   idempotency, retries, and error codes simple. (Fewer states to desync.)
 - Backpressure: if a client's socket buffer exceeds 1 MB, the daemon sends
-  `{"type":"resync_required"}` and drops deltas for that client until it reconnects with
+  `{"type":"resync"}` and drops deltas for that client until it reconnects with
   `resume`/REST fetch.
 - Frame size cap 256 KB (images are not sent over WS; they are stored and referenced by item id,
   fetched via `GET /v1/items/:id/image`).
@@ -3235,7 +3235,7 @@ inject failures (malformed line, mid-turn exit, never-answered approval). Config
    restart will re-issue or cancel; document behavior — v1 marks cancelled on restart and shows
    notice; test that).
 5. Phone disconnects for 2 min while 500 events occur → reconnect with resume → no gaps, no dups.
-6. WS buffer overflow simulation → server sends resync_required → client refetches transcript.
+6. WS buffer overflow simulation → server sends resync → client refetches transcript.
 7. Overlay IP changes (Wi-Fi → cellular) → app tries candidate hosts and reconnects.
 8. sqlite write contention (simulate lock) → daemon retries, no data loss.
 
@@ -5403,7 +5403,7 @@ curl -s http://127.0.0.1:4318/health
 - [ ] S29 persist failure (disk error simulated) surfaces error and does not advance seq silently
 - [ ] S30 subscription fan-out sends each event once per client
 - [ ] S31 per-client dedupe/filter works
-- [ ] S32 backpressure: slow client triggers resync_required, not unbounded buffer
+- [ ] S32 backpressure: slow client triggers resync, not unbounded buffer
 - [ ] S33 event ordering preserved under async persist
 - [ ] S34 ring and DB stay consistent after restart
 - [ ] S35 hydrate transcript: items ordered by seq
@@ -5507,7 +5507,7 @@ curl -s http://127.0.0.1:4318/health
 - [ ] W09 client missing 2 pongs server closes (test server-side detection)
 - [ ] W10 subscribe/unsubscribe filters session events (or documented no-op)
 - [ ] W11 presence foreground toggles push suppression
-- [ ] W12 backpressure: socket buffer > 1 MB → resync_required then skip deltas
+- [ ] W12 backpressure: socket buffer > 1 MB → resync then skip deltas
 - [ ] W13 close 4001 for revoked device
 - [ ] W14 close 4008 for non-overlay IP (policy)
 - [ ] W15 close 1013 when overloaded (simulated)

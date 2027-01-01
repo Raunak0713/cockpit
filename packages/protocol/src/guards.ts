@@ -1,9 +1,12 @@
 // Runtime guards for the unified protocol. Total functions: never throw.
 import type {
+  AgentCapabilities,
   AgentHealth,
   AgentKind,
   Approval,
   ApprovalDecision,
+  ApprovalMode,
+  ApprovalQuestion,
   ApprovalResolution,
   CreateSessionInput,
   DaemonEvent,
@@ -13,6 +16,7 @@ import type {
   SendMessageInput,
   ServerFrame,
   Session,
+  SessionPatch,
   SessionStatus,
   TimelineItem,
 } from "./types.ts";
@@ -84,6 +88,12 @@ export const DISPOSITIONS: readonly SendMessageInput["disposition"][] = [
   "follow_up",
 ];
 
+export const APPROVAL_MODES: readonly ApprovalMode[] = ["ask", "auto_edits"];
+
+/** Longest prompt or message a phone may send. */
+export const MAX_PROMPT_CHARS = 100_000;
+export const MAX_TITLE_CHARS = 200;
+
 const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set([
   "session_upsert",
   "session_status",
@@ -133,6 +143,22 @@ export function isOptionalBoolean(v: unknown): boolean {
   return v === undefined || typeof v === "boolean";
 }
 
+type Check = (v: unknown) => boolean;
+
+function optional(check: Check): Check {
+  return (v) => v === undefined || check(v);
+}
+
+function isArrayOf(check: Check): Check {
+  return (v) => Array.isArray(v) && v.every(check);
+}
+
+const isStringArray = isArrayOf(isString);
+
+function isTextUpTo(max: number): Check {
+  return (v) => typeof v === "string" && v.length <= max;
+}
+
 function isOneOf<T extends string>(v: unknown, allowed: readonly T[]): v is T {
   return typeof v === "string" && (allowed as readonly string[]).includes(v);
 }
@@ -169,6 +195,24 @@ export function isResolutionBy(v: unknown): boolean {
   return isOneOf(v, RESOLUTION_BY);
 }
 
+export function isApprovalMode(v: unknown): v is ApprovalMode {
+  return isOneOf(v, APPROVAL_MODES);
+}
+
+const CAPABILITIES: ReadonlyArray<keyof AgentCapabilities> = [
+  "steer",
+  "followUp",
+  "rename",
+  "setModel",
+  "setThinking",
+  "allowAlways",
+  "denyMessage",
+];
+
+function isAgentCapabilities(v: unknown): v is AgentCapabilities {
+  return isRecord(v) && CAPABILITIES.every((key) => isBoolean(v[key]));
+}
+
 export function isAgentHealth(v: unknown): v is AgentHealth {
   if (!isRecord(v)) return false;
   if (!isBoolean(v.available)) return false;
@@ -176,6 +220,7 @@ export function isAgentHealth(v: unknown): v is AgentHealth {
   if (!isOptionalString(v.path)) return false;
   if (!isOptionalString(v.detail)) return false;
   if (v.authed !== undefined && v.authed !== "unknown" && !isBoolean(v.authed)) return false;
+  if (v.capabilities !== undefined && !isAgentCapabilities(v.capabilities)) return false;
   return true;
 }
 
@@ -186,27 +231,64 @@ export function isRepo(v: unknown): boolean {
   );
 }
 
+function isQueue(v: unknown): boolean {
+  return isRecord(v) && isStringArray(v.steering) && isStringArray(v.followUp);
+}
+
+type RequiredKeys<T> = { [K in keyof T]-?: undefined extends T[K] ? never : K }[keyof T];
+/** One check per field, so a field added to the type cannot be forgotten here. */
+type RequiredChecks<T> = Record<RequiredKeys<T>, Check>;
+type OptionalChecks<T> = Record<Exclude<keyof T, RequiredKeys<T>>, Check>;
+
+const SESSION_REQUIRED: RequiredChecks<Session> = {
+  id: isNonEmptyString,
+  agent: isAgentKind,
+  nativeId: isString,
+  title: isString,
+  cwd: isString,
+  status: isSessionStatus,
+  unread: isBoolean,
+  createdAt: isNumber,
+  updatedAt: isNumber,
+};
+
+const SESSION_OPTIONAL: OptionalChecks<Session> = {
+  repo: isRepo,
+  model: isString,
+  modelDisplay: isString,
+  thinking: isString,
+  contextPct: isNumber,
+  contextTokens: isNumber,
+  costUsd: isNumber,
+  pendingApprovalId: isString,
+  lastLine: isString,
+  error: isString,
+  queue: isQueue,
+  approvalMode: isApprovalMode,
+};
+
+function matches(v: Record<string, unknown>, checks: Record<string, Check>): boolean {
+  return Object.entries(checks).every(([key, check]) => check(v[key]));
+}
+
+function matchesIfPresent(v: Record<string, unknown>, checks: Record<string, Check>): boolean {
+  return Object.entries(checks).every(([key, check]) => v[key] === undefined || check(v[key]));
+}
+
 export function isSession(v: unknown): v is Session {
-  if (!isRecord(v)) return false;
-  if (!isNonEmptyString(v.id)) return false;
-  if (!isAgentKind(v.agent)) return false;
-  if (!isString(v.nativeId)) return false;
-  if (!isString(v.title)) return false;
-  if (v.repo !== undefined && !isRepo(v.repo)) return false;
-  if (!isString(v.cwd)) return false;
-  if (!isSessionStatus(v.status)) return false;
-  if (!isBoolean(v.unread)) return false;
-  if (!isNumber(v.createdAt) || !isNumber(v.updatedAt)) return false;
-  if (!isOptionalString(v.model)) return false;
-  if (!isOptionalString(v.modelDisplay)) return false;
-  if (!isOptionalString(v.thinking)) return false;
-  if (!isOptionalNumber(v.contextPct)) return false;
-  if (!isOptionalNumber(v.contextTokens)) return false;
-  if (!isOptionalNumber(v.costUsd)) return false;
-  if (!isOptionalString(v.pendingApprovalId)) return false;
-  if (!isOptionalString(v.lastLine)) return false;
-  if (!isOptionalString(v.error)) return false;
-  return true;
+  return isRecord(v) && matches(v, SESSION_REQUIRED) && matchesIfPresent(v, SESSION_OPTIONAL);
+}
+
+/** `null` is allowed only where removing the field still leaves a valid session. */
+export function isSessionPatch(v: unknown): v is SessionPatch {
+  if (!isRecord(v) || !matchesIfPresent(v, SESSION_REQUIRED)) return false;
+  return Object.entries(SESSION_OPTIONAL).every(
+    ([key, check]) => v[key] === undefined || v[key] === null || check(v[key]),
+  );
+}
+
+export function isAnswers(v: unknown): v is Record<string, string[]> {
+  return isRecord(v) && Object.values(v).every(isStringArray);
 }
 
 export function isApprovalResolution(v: unknown): v is ApprovalResolution {
@@ -215,10 +297,26 @@ export function isApprovalResolution(v: unknown): v is ApprovalResolution {
   if (!isOptionalString(v.message)) return false;
   if (!isOptionalString(v.value)) return false;
   if (!isOptionalBoolean(v.confirmed)) return false;
+  if (v.answers !== undefined && !isAnswers(v.answers)) return false;
   if (typeof v.by !== "string") return false;
   if (!isResolutionBy(v.by)) return false;
   if (!isNumber(v.at)) return false;
   return true;
+}
+
+function isQuestionOption(v: unknown): boolean {
+  return isRecord(v) && isString(v.label) && isOptionalString(v.description);
+}
+
+export function isApprovalQuestion(v: unknown): v is ApprovalQuestion {
+  if (!isRecord(v)) return false;
+  if (!isNonEmptyString(v.id)) return false;
+  if (!isOptionalString(v.header)) return false;
+  if (!isString(v.question)) return false;
+  if (!optional(isArrayOf(isQuestionOption))(v.options)) return false;
+  if (!isOptionalBoolean(v.multiSelect)) return false;
+  if (!isOptionalBoolean(v.allowOther)) return false;
+  return isOptionalBoolean(v.isSecret);
 }
 
 export function isApproval(v: unknown): v is Approval {
@@ -256,41 +354,91 @@ export function isApproval(v: unknown): v is Approval {
   if (!isOptionalBoolean(v.destructive)) return false;
   if (!isOptionalNumber(v.timeoutMs)) return false;
   if (!isOptionalBoolean(v.allowAlways)) return false;
+  if (!optional(isArrayOf(isApprovalQuestion))(v.questions)) return false;
+  if (!isOptionalString(v.reason)) return false;
   if (!isApprovalStatus(v.status)) return false;
   if (v.resolution !== undefined && !isApprovalResolution(v.resolution)) return false;
   return true;
 }
 
+function isDiffLine(v: unknown): boolean {
+  return isRecord(v) && isOneOf(v.type, ["ctx", "add", "del"]) && isString(v.text);
+}
+
+function isDiffHunk(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    isNumber(v.oldStart) &&
+    isNumber(v.oldLines) &&
+    isNumber(v.newStart) &&
+    isNumber(v.newLines) &&
+    isArrayOf(isDiffLine)(v.lines)
+  );
+}
+
+function isDiffFile(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    isString(v.path) &&
+    isNumber(v.additions) &&
+    isNumber(v.deletions) &&
+    optional(isArrayOf(isDiffHunk))(v.hunks)
+  );
+}
+
+function isDiff(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    isArrayOf(isDiffFile)(v.files) &&
+    isOptionalNumber(v.additions) &&
+    isOptionalNumber(v.deletions)
+  );
+}
+
+function isTool(v: unknown): boolean {
+  return isRecord(v) && isString(v.callId) && isString(v.name) && isString(v.title);
+}
+
+function isImage(v: unknown): boolean {
+  return isRecord(v) && isString(v.mime);
+}
+
+function isNotice(v: unknown): boolean {
+  return (
+    isRecord(v) &&
+    isString(v.code) &&
+    isString(v.text) &&
+    isOneOf(v.severity, ["info", "warn", "error"])
+  );
+}
+
+const ITEM_REQUIRED: RequiredChecks<TimelineItem> = {
+  id: isNonEmptyString,
+  sessionId: isNonEmptyString,
+  seq: isNumber,
+  kind: isItemKind,
+  createdAt: isNumber,
+};
+
+const ITEM_OPTIONAL: OptionalChecks<TimelineItem> = {
+  status: (v) => isOneOf(v, ["streaming", "done", "error"]),
+  text: isString,
+  durationMs: isNumber,
+  tool: isTool,
+  diff: isDiff,
+  image: isImage,
+  notice: isNotice,
+  approvalId: isString,
+  turnId: isString,
+  clientMsgId: isString,
+};
+
 export function isTimelineItem(v: unknown): v is TimelineItem {
-  if (!isRecord(v)) return false;
-  if (!isNonEmptyString(v.id)) return false;
-  if (!isNonEmptyString(v.sessionId)) return false;
-  if (!isNumber(v.seq)) return false;
-  if (!isItemKind(v.kind)) return false;
-  if (!isNumber(v.createdAt)) return false;
-  if (v.status !== undefined && !isOneOf(v.status, ["streaming", "done", "error"])) return false;
-  if (!isOptionalString(v.text)) return false;
-  if (!isOptionalNumber(v.durationMs)) return false;
-  if (v.tool !== undefined) {
-    if (!isRecord(v.tool)) return false;
-    if (!isString(v.tool.callId)) return false;
-    if (!isString(v.tool.name)) return false;
-    if (!isString(v.tool.title)) return false;
-  }
-  if (v.diff !== undefined) {
-    if (!isRecord(v.diff) || !Array.isArray(v.diff.files)) return false;
-  }
-  if (v.image !== undefined) {
-    if (!isRecord(v.image) || !isString(v.image.mime)) return false;
-  }
-  if (v.notice !== undefined) {
-    if (!isRecord(v.notice)) return false;
-    if (!isString(v.notice.code) || !isString(v.notice.text)) return false;
-    if (!isOneOf(v.notice.severity, ["info", "warn", "error"])) return false;
-  }
-  if (!isOptionalString(v.approvalId)) return false;
-  if (!isOptionalString(v.turnId)) return false;
-  return true;
+  return isRecord(v) && matches(v, ITEM_REQUIRED) && matchesIfPresent(v, ITEM_OPTIONAL);
+}
+
+export function isItemPatch(v: unknown): v is Partial<TimelineItem> {
+  return isRecord(v) && matchesIfPresent(v, ITEM_REQUIRED) && matchesIfPresent(v, ITEM_OPTIONAL);
 }
 
 function hasSeq(v: Record<string, unknown>): boolean {
@@ -304,11 +452,7 @@ function isHelloFrame(v: Record<string, unknown>): boolean {
   if (!isRecord(v.daemon)) return false;
   if (!isNonEmptyString(v.daemon.id)) return false;
   if (!isString(v.daemon.name) || !isString(v.daemon.version)) return false;
-  if (!isRecord(v.agents)) return false;
-  for (const a of AGENT_KINDS) {
-    if (!isAgentHealth(v.agents[a])) return false;
-  }
-  return true;
+  return isAgentHealthMap(v.agents);
 }
 
 function isResyncFrame(v: Record<string, unknown>): boolean {
@@ -318,7 +462,7 @@ function isResyncFrame(v: Record<string, unknown>): boolean {
   return true;
 }
 
-function isDaemonStatusAgents(v: unknown): boolean {
+export function isAgentHealthMap(v: unknown): v is Record<AgentKind, AgentHealth> {
   if (!isRecord(v)) return false;
   for (const a of AGENT_KINDS) {
     if (!isAgentHealth(v[a])) return false;
@@ -346,7 +490,7 @@ export function isDaemonEvent(v: unknown): v is DaemonEvent {
         isOptionalString(v.error)
       );
     case "session_patch":
-      return isNonEmptyString(v.sessionId) && isRecord(v.patch);
+      return isNonEmptyString(v.sessionId) && isSessionPatch(v.patch);
     case "item_start":
     case "item_end":
       return isTimelineItem(v.item);
@@ -358,7 +502,7 @@ export function isDaemonEvent(v: unknown): v is DaemonEvent {
         isOneOf(v.channel, ["text", "thinking"])
       );
     case "item_update":
-      return isNonEmptyString(v.sessionId) && isNonEmptyString(v.itemId) && isRecord(v.patch);
+      return isNonEmptyString(v.sessionId) && isNonEmptyString(v.itemId) && isItemPatch(v.patch);
     case "approval_request":
       return isApproval(v.approval);
     case "approval_resolved":
@@ -370,7 +514,7 @@ export function isDaemonEvent(v: unknown): v is DaemonEvent {
     case "session_removed":
       return isNonEmptyString(v.sessionId);
     case "daemon_status":
-      return isBoolean(v.connected) && isDaemonStatusAgents(v.agents);
+      return isBoolean(v.connected) && isAgentHealthMap(v.agents);
     case "heartbeat":
       return isNumber(v.at);
     default:
@@ -389,11 +533,13 @@ export function isCreateSessionInput(v: unknown): v is CreateSessionInput {
   if (!isRecord(v)) return false;
   if (!isAgentKind(v.agent)) return false;
   if (!isNonEmptyString(v.cwd)) return false;
-  if (!isOptionalString(v.title)) return false;
-  if (!isOptionalString(v.prompt)) return false;
+  if (!optional(isTextUpTo(MAX_TITLE_CHARS))(v.title)) return false;
+  if (!optional(isTextUpTo(MAX_PROMPT_CHARS))(v.prompt)) return false;
   if (!isOptionalString(v.model)) return false;
   if (!isOptionalString(v.thinking)) return false;
   if (!isOptionalString(v.nativeId)) return false;
+  if (!isOptionalString(v.clientReqId)) return false;
+  if (v.approvalMode !== undefined && !isApprovalMode(v.approvalMode)) return false;
   if (v.mode !== undefined && v.mode !== "new" && v.mode !== "resume") return false;
   if (v.images !== undefined) {
     if (!Array.isArray(v.images)) return false;
@@ -408,7 +554,7 @@ export function isSendMessageInput(v: unknown): v is SendMessageInput {
   if (!isRecord(v)) return false;
   if (!isNonEmptyString(v.sessionId)) return false;
   if (!isNonEmptyString(v.clientMsgId)) return false;
-  if (!isString(v.text)) return false;
+  if (!isTextUpTo(MAX_PROMPT_CHARS)(v.text)) return false;
   if (!isOneOf(v.disposition, DISPOSITIONS)) return false;
   if (v.images !== undefined) {
     if (!Array.isArray(v.images)) return false;

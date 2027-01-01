@@ -1,0 +1,140 @@
+// REST and WebSocket contract shared by the daemon and the app. Spec: PLAN.md Sections 7.3 and 7.4.
+// Routes from later milestones add their types here when they are built.
+import {
+  isAgentHealthMap,
+  isAnswers,
+  isApproval,
+  isBoolean,
+  isNonEmptyString,
+  isOptionalString,
+  isRecord,
+  isSession,
+  isString,
+  isTimelineItem,
+  MAX_PROMPT_CHARS,
+} from "./guards.ts";
+import type {
+  Approval,
+  ClientFrame,
+  InboxSnapshot,
+  ItemsPage,
+  ResolveApprovalInput,
+  SendMessageInput,
+  Session,
+} from "./types.ts";
+
+export type ApiErrorCode =
+  | "bad_request"
+  | "unauthorized"
+  | "forbidden"
+  | "not_found"
+  | "conflict"
+  | "too_large"
+  | "rate_limited"
+  | "agent_unavailable"
+  | "internal";
+
+export const API_ERROR_STATUS: Readonly<Record<ApiErrorCode, number>> = {
+  bad_request: 400,
+  unauthorized: 401,
+  forbidden: 403,
+  not_found: 404,
+  conflict: 409,
+  too_large: 413,
+  rate_limited: 429,
+  agent_unavailable: 503,
+  internal: 500,
+};
+
+export interface ApiErrorBody {
+  error: { code: ApiErrorCode; message: string; detail?: Record<string, unknown> };
+}
+
+/** `GET /health` */
+export interface HealthResponse {
+  ok: boolean;
+  version: string;
+}
+
+/** `GET /v1/me` */
+export interface MeResponse {
+  device: { id: string; name: string };
+  daemon: { id: string; name: string; version: string };
+}
+
+/** `GET /v1/sessions/:id`, `POST /v1/sessions` */
+export interface SessionResponse {
+  session: Session;
+}
+
+/** `POST /v1/sessions/:id/messages`. The session comes from the path. */
+export type SendMessageRequest = Omit<SendMessageInput, "sessionId">;
+
+/** `maybe_sent`: the daemon crashed before saving the result, so the person decides. */
+export interface SendMessageResponse {
+  status: "sent" | "maybe_sent";
+}
+
+/** `GET /v1/approvals/:id`, `POST /v1/approvals/:id/resolve` */
+export interface ApprovalResponse {
+  approval: Approval;
+}
+
+const PHONE_DECISIONS: readonly string[] = [
+  "allow_once",
+  "allow_always",
+  "deny",
+  "deny_with_message",
+] satisfies ReadonlyArray<ResolveApprovalInput["decision"]>;
+
+function isSeq(v: unknown): v is number {
+  return typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+}
+
+function isShortText(v: unknown): boolean {
+  return isString(v) && v.length <= MAX_PROMPT_CHARS;
+}
+
+export function isApiErrorBody(v: unknown): v is ApiErrorBody {
+  if (!isRecord(v) || !isRecord(v.error)) return false;
+  const { code, message, detail } = v.error;
+  if (!isString(code) || !Object.hasOwn(API_ERROR_STATUS, code)) return false;
+  return isString(message) && (detail === undefined || isRecord(detail));
+}
+
+export function isResolveApprovalInput(v: unknown): v is ResolveApprovalInput {
+  if (!isRecord(v)) return false;
+  if (!isString(v.decision) || !PHONE_DECISIONS.includes(v.decision)) return false;
+  if (v.message !== undefined && !isShortText(v.message)) return false;
+  if (v.value !== undefined && !isShortText(v.value)) return false;
+  if (v.answers === undefined) return true;
+  return isAnswers(v.answers) && Object.values(v.answers).flat().every(isShortText);
+}
+
+export function isInboxSnapshot(v: unknown): v is InboxSnapshot {
+  if (!isRecord(v)) return false;
+  if (!isNonEmptyString(v.daemonId) || !isSeq(v.seq)) return false;
+  if (!Array.isArray(v.sessions) || !v.sessions.every(isSession)) return false;
+  if (!Array.isArray(v.approvals)) return false;
+  if (!v.approvals.every((a) => isApproval(a) && a.status === "pending")) return false;
+  return isAgentHealthMap(v.agents);
+}
+
+export function isItemsPage(v: unknown): v is ItemsPage {
+  if (!isRecord(v) || !isSeq(v.seq)) return false;
+  return Array.isArray(v.items) && v.items.every(isTimelineItem) && isBoolean(v.hasMore);
+}
+
+export function isClientFrame(v: unknown): v is ClientFrame {
+  if (!isRecord(v)) return false;
+  switch (v.type) {
+    case "resume":
+      return isSeq(v.lastSeq);
+    case "ping":
+      return true;
+    case "presence":
+      return isBoolean(v.foreground) && isOptionalString(v.sessionId);
+    default:
+      return false;
+  }
+}

@@ -1,7 +1,8 @@
 export interface MutationTarget {
   name: string;
   file: string;
-  test: string;
+  /** One test file, or several when a module's tests are split. */
+  test: string | string[];
   threshold: number;
 }
 
@@ -22,7 +23,13 @@ const config: MutationConfig = {
     {
       name: "protocol/guards",
       file: "packages/protocol/src/guards.ts",
-      test: "packages/protocol/test/guards.test.ts",
+      test: ["packages/protocol/test/guards.test.ts", "packages/protocol/test/fields.test.ts"],
+      threshold: 80,
+    },
+    {
+      name: "protocol/api",
+      file: "packages/protocol/src/api.ts",
+      test: "packages/protocol/test/api.test.ts",
       threshold: 80,
     },
     {
@@ -52,7 +59,10 @@ const config: MutationConfig = {
     {
       name: "app/state-reducer",
       file: "apps/mobile/src/state/reducer.ts",
-      test: "apps/mobile/src/state/reducer.test.ts",
+      test: [
+        "apps/mobile/src/state/reducer.test.ts",
+        "apps/mobile/src/state/reducer-approvals.test.ts",
+      ],
       threshold: 80,
     },
   ],
