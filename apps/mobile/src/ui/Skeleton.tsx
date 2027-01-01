@@ -8,7 +8,7 @@ export interface SkeletonProps {
   mode?: "dark" | "light";
 }
 
-export function Skeleton({ width = "100%", height = 14, radius = 8, mode = "dark" }: SkeletonProps) {
+export function Skeleton({ width = "100%", height = 14, radius = 0, mode = "dark" }: SkeletonProps) {
   const colors = palette(mode);
   return (
     <View
@@ -27,11 +27,11 @@ export function SessionRowSkeleton({ mode = "dark" }: { mode?: "dark" | "light" 
   const colors = palette(mode);
   return (
     <View style={[styles.row, { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] }]}>
-      <Skeleton width={28} height={28} radius={9} mode={mode} />
+      <Skeleton width={28} height={28} mode={mode} />
       <View style={styles.lines}>
-        <Skeleton width="60%" height={13} mode={mode} />
-        <Skeleton width="85%" height={11} mode={mode} />
-        <Skeleton width="40%" height={10} mode={mode} />
+        <Skeleton width="60%" height={12} mode={mode} />
+        <Skeleton width="85%" height={10} mode={mode} />
+        <Skeleton width="40%" height={9} mode={mode} />
       </View>
     </View>
   );
@@ -41,13 +41,12 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     gap: 12,
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
+    padding: 14,
+    borderWidth: 1,
   },
   lines: {
     flex: 1,
-    gap: 8,
+    gap: 7,
     justifyContent: "center",
   },
 });
