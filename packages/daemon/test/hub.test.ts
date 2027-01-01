@@ -577,3 +577,26 @@ describe("when saving fails", () => {
     expect(store.getItem("i")?.text).toBe("ab");
   });
 });
+
+describe("what emit returns", () => {
+  test("says whether the event was sent", () => {
+    const { hub, ask } = start();
+    expect(hub.emit({ type: "session_status", sessionId: "s_1", status: "running" })).toBe(true);
+    expect(hub.emit({ type: "session_status", sessionId: "s_9", status: "running" })).toBe(false);
+    const text = { sessionId: "s_1", itemId: "i", delta: "x", channel: "text" } as const;
+    expect(hub.emit({ type: "item_delta", ...text })).toBe(true);
+    expect(ask("a", 1)).toBe(true);
+    expect(hub.emit({ type: "daemon_status", connected: true, agents: AGENTS })).toBe(true);
+  });
+
+  test("lists the open approvals of one session", () => {
+    const { hub, ask, close } = start();
+    hub.emit({ type: "session_upsert", session: session("s_2") });
+    ask("b", 2);
+    ask("a", 1);
+    hub.emit({ type: "approval_request", approval: approval("c", { sessionId: "s_2" }) });
+    expect(hub.pendingApprovals("s_1").map((a) => a.id)).toEqual(["a", "b"]);
+    close("a");
+    expect(hub.pendingApprovals("s_1").map((a) => a.id)).toEqual(["b"]);
+  });
+});

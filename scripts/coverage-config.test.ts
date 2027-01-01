@@ -7,14 +7,22 @@ function rowsFor(sf: string): string[] {
 
 describe("coverage thresholds", () => {
   test("daemon core covers the modules PLAN.md names", () => {
-    for (const file of ["hub.ts", "store.ts", "pairing.ts", "notify.ts", "util/redact.ts"]) {
+    const files = [
+      "hub.ts",
+      "store.ts",
+      "approvals.ts",
+      "pairing.ts",
+      "notify.ts",
+      "util/redact.ts",
+    ];
+    for (const file of files) {
       expect(rowsFor(`packages/daemon/src/${file}`)).toEqual(["daemon/core"]);
     }
   });
 
   test("daemon core applies once one of its modules exists", () => {
     const core = THRESHOLDS.find((row) => row.name === "daemon/core");
-    for (const file of ["hub.ts", "store.ts", "pairing.ts", "notify.ts", "util"]) {
+    for (const file of ["hub.ts", "store.ts", "approvals.ts", "pairing.ts", "notify.ts", "util"]) {
       expect(core?.existsPaths).toContain(`packages/daemon/src/${file}`);
     }
   });

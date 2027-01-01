@@ -51,7 +51,7 @@ interface Change {
   apply: () => void;
 }
 
-const withTimer: Schedule = (work, ms) => {
+export const withTimer: Schedule = (work, ms) => {
   const timer = setTimeout(work, ms);
   return () => clearTimeout(timer);
 };
@@ -142,19 +142,27 @@ export class Hub {
   /**
    * Numbers, saves and sends an event. Nothing is sent if it can't be saved, or if it makes no sense,
    * such as an update to an unknown session. Text may wait a moment to be joined with more text.
+   * Returns false if the event was not sent. For text that is not known yet, so it returns true.
    */
-  emit(event: NewEvent): void {
+  emit(event: NewEvent): boolean {
     if (event.type === "item_delta") {
       this.join(event);
-      return;
+      return true;
     }
     const sessionId = sessionIdOf(event);
     if (sessionId !== null) this.sendWaiting(sessionId);
-    if (this.commit(event) && sessionId !== null && this.isNews(event)) this.markUnread(sessionId);
+    if (!this.commit(event)) return false;
+    if (sessionId !== null && this.isNews(event)) this.markUnread(sessionId);
+    return true;
   }
 
   getSession(id: string): Session | null {
     return this.sessions.get(id) ?? null;
+  }
+
+  /** The ones that wait for an answer, oldest first. */
+  pendingApprovals(sessionId: string): Approval[] {
+    return this.approvals.filter((a) => a.sessionId === sessionId);
   }
 
   /** Everything up to `seq`, and nothing after it. */

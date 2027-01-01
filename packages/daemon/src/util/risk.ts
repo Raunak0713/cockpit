@@ -23,7 +23,8 @@ const KEY_PATH =
 
 const SHELL_OPERATORS = /[|;&<>]+/;
 
-function normalizeRisks(risks: Risk[]): Risk[] {
+/** Each label once, in a fixed order. */
+export function normalizeRisks(risks: Risk[]): Risk[] {
   const set = new Set(risks);
   return RISK_ORDER.filter((r) => set.has(r));
 }

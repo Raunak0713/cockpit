@@ -27,6 +27,7 @@ const exact =
 const DAEMON_CORE_FILES = [
   "packages/daemon/src/hub.ts",
   "packages/daemon/src/store.ts",
+  "packages/daemon/src/approvals.ts",
   "packages/daemon/src/pairing.ts",
   "packages/daemon/src/notify.ts",
 ];

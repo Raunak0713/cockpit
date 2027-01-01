@@ -13,6 +13,7 @@ export function fakeClock() {
   };
   return {
     schedule,
+    now: () => now,
     advance: (ms: number) => {
       const end = now + ms;
       for (;;) {
