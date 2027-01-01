@@ -18,6 +18,9 @@ bun run lint
 step "scan:tests" "forbidden bypass patterns"
 bun run scan:tests
 
+step "scrub" "fixture secret scan"
+bun run scrub:check
+
 step "tests" "unit + contract + integration"
 bun test packages scripts --bail
 
