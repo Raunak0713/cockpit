@@ -33,9 +33,7 @@ export function NeedsYouCard({
     <View style={[styles.ticket, { backgroundColor: bg, borderColor: ink }]}>
       <View style={styles.topRow}>
         <View style={[styles.agentTag, { borderColor: ink }]}>
-          <Text style={[typography("chip"), { color: ink }]}>
-            {glyph} {approval.agent.toUpperCase()}
-          </Text>
+          <Text style={[styles.agentGlyph, { color: ink }]}>{glyph}</Text>
         </View>
         <Text style={[typography("chip"), { color: withAlpha(ink, 0.72) }]}>
           {repoName} / {timeLabel}
@@ -106,8 +104,14 @@ const styles = StyleSheet.create({
   },
   agentTag: {
     borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
+    width: 22,
+    height: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  agentGlyph: {
+    fontSize: 12,
+    fontWeight: "700",
   },
   actionTag: {
     paddingHorizontal: 8,

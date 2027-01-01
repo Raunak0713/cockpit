@@ -2,7 +2,8 @@ import type { Approval, ApprovalDecision } from "@cockpit/protocol";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { palette } from "../theme/tokens.ts";
-import { agentMeta, typography, withAlpha } from "./colors.ts";
+import { AgentBadge } from "./AgentBadge.tsx";
+import { typography, withAlpha } from "./colors.ts";
 import { PressableScale } from "./PressableScale.tsx";
 import { RiskChip } from "./RiskChip.tsx";
 
@@ -19,7 +20,6 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
   const [denyText, setDenyText] = useState("");
   const lime = colors["status.needsYou"];
   const ink = colors["primary.fg"];
-  const glyph = agentMeta(approval.agent).glyph;
   return (
     <View style={[styles.sheet, { backgroundColor: colors["bg.surface"], borderColor: colors["border.strong"] }]}>
       <View style={[styles.signalBar, { backgroundColor: lime }]} />
@@ -33,9 +33,12 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
               APPROVAL REQUIRED / {approval.kind.replace("_", " ").toUpperCase()}
             </Text>
             <Text style={[styles.title, { color: colors["text.primary"] }]}>{approval.title}</Text>
-            <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>
-              {glyph} {approval.agent.toUpperCase()} / {approval.cwd ?? "repo"}
-            </Text>
+            <View style={styles.metaRow}>
+              <AgentBadge agent={approval.agent} size={20} mode={mode} />
+              <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>
+                {approval.cwd ?? "repo"}
+              </Text>
+            </View>
           </View>
         </View>
 
@@ -187,6 +190,11 @@ const styles = StyleSheet.create({
     lineHeight: 28,
     fontWeight: "800",
     letterSpacing: -0.5,
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
   },
   riskRow: {
     flexDirection: "row",

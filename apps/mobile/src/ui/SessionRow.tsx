@@ -2,7 +2,7 @@ import type { Session } from "@cockpit/protocol";
 import { StyleSheet, Text, View } from "react-native";
 import { palette } from "../theme/tokens.ts";
 import { AgentBadge } from "./AgentBadge.tsx";
-import { agentMeta, typography } from "./colors.ts";
+import { typography } from "./colors.ts";
 import { PressableScale } from "./PressableScale.tsx";
 import { StatusChip } from "./StatusChip.tsx";
 
@@ -17,7 +17,6 @@ export interface SessionRowProps {
 /** Rule-separated queue row with mono index/code tags. */
 export function SessionRow({ session, timeLabel, index, onPress, mode = "dark" }: SessionRowProps) {
   const colors = palette(mode);
-  const accent = colors[agentMeta(session.agent).accentKey];
   const statusLine = session.pendingApprovalId
     ? "Waiting for approval"
     : (session.lastLine ?? session.error ?? "No activity yet");
@@ -44,9 +43,6 @@ export function SessionRow({ session, timeLabel, index, onPress, mode = "dark" }
           {statusLine}
         </Text>
         <View style={styles.metaRow}>
-          <Text style={[typography("chip"), { color: accent }]}>
-            [{session.agent.toUpperCase()}]
-          </Text>
           <Text
             numberOfLines={1}
             style={[styles.metaText, typography("chip"), { color: colors["text.tertiary"] }]}

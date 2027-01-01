@@ -160,7 +160,7 @@ export function SessionScreen({ id }: { id: string }) {
           <AgentBadge agent={session.agent} size={40} live={running} />
           <View style={styles.titleCol}>
             <Text style={[typography("chip"), { color: accent }]}>
-              [{session.agent.toUpperCase()}] / {session.repo?.name?.toUpperCase() ?? "REPO"}
+              {session.repo?.name?.toUpperCase() ?? "REPO"}
               {session.repo?.branch ? ` / ${session.repo.branch.toUpperCase()}` : ""}
             </Text>
             <Text style={[styles.title, { color: colors["text.primary"] }]}>{session.title}</Text>
@@ -212,17 +212,15 @@ export function SessionScreen({ id }: { id: string }) {
               </View>
               <View style={styles.logContent}>
                 {hasLabel(item) ? (
-                  <Text
-                    style={[
-                      styles.itemLabel,
-                      typography("chip"),
-                      { color: item.kind === "assistant_text" ? accent : colors["text.tertiary"] },
-                    ]}
-                  >
-                    {item.kind === "assistant_text"
-                      ? `[${agentMeta(session.agent).label.toUpperCase()}]`
-                      : "[ YOU ]"}
-                  </Text>
+                  item.kind === "assistant_text" ? (
+                    <View style={styles.agentMark}>
+                      <AgentBadge agent={session.agent} size={20} />
+                    </View>
+                  ) : (
+                    <Text style={[styles.itemLabel, typography("chip"), { color: colors["text.tertiary"] }]}>
+                      [ YOU ]
+                    </Text>
+                  )
                 ) : null}
                 {item.kind === "user_message" ? (
                   <MessageBubble role="user" text={item.text ?? ""} />
@@ -412,6 +410,9 @@ const styles = StyleSheet.create({
   },
   itemLabel: {
     letterSpacing: 1.2,
+  },
+  agentMark: {
+    alignSelf: "flex-start",
   },
   alertStrip: {
     borderTopWidth: 1,
