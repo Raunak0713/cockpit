@@ -1,7 +1,16 @@
 import type { AgentKind } from "@cockpit/protocol";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { palette } from "../theme/tokens.ts";
 import { AmbientBackground } from "./AmbientBackground.tsx";
 import { PressableScale } from "./PressableScale.tsx";
@@ -32,7 +41,10 @@ export function NewSessionScreen() {
   const [agent, setAgent] = useState<AgentKind>("pi");
   const lime = colors["status.needsYou"];
   return (
-    <View style={[styles.screen, { backgroundColor: colors["bg.canvas"] }]}>
+    <KeyboardAvoidingView
+      style={[styles.screen, { backgroundColor: colors["bg.canvas"] }]}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <AmbientBackground />
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -48,7 +60,13 @@ export function NewSessionScreen() {
           <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>CANCEL</Text>
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
+      >
         <StepLabel step="01" label="AGENT" />
         <View style={styles.tiles}>
           {AGENTS.map((a) => {
@@ -141,7 +159,7 @@ export function NewSessionScreen() {
           </PressableScale>
         </View>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

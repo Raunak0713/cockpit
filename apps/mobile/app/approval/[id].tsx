@@ -1,6 +1,6 @@
 import type { Approval } from "@cockpit/protocol";
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from "react-native";
 import { palette } from "../../src/theme/tokens.ts";
 import { mockApproval } from "../../src/state/mock.ts";
 import { AmbientBackground } from "../../src/ui/AmbientBackground.tsx";
@@ -19,9 +19,12 @@ export default function ApprovalRoute() {
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
         onPress={() => router.back()}
       />
-      <View style={styles.sheet}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.sheet}
+      >
         <ApprovalSheet approval={approval} onResolve={() => router.back()} />
-      </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }

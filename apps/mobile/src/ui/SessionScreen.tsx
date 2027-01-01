@@ -1,7 +1,15 @@
 import type { ApprovalDecision, TimelineItem } from "@cockpit/protocol";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { palette } from "../theme/tokens.ts";
 import { buildMockLiveSessionEvents } from "../state/mock.ts";
 import {
@@ -96,7 +104,10 @@ export function SessionScreen({ id }: { id: string }) {
   const running = session.status === "running";
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors["bg.canvas"] }]}>
+    <KeyboardAvoidingView
+      style={[styles.screen, { backgroundColor: colors["bg.canvas"] }]}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <AmbientBackground />
       <View style={styles.header}>
         <View style={styles.headerTop}>
@@ -132,7 +143,12 @@ export function SessionScreen({ id }: { id: string }) {
         </Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.timeline} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.timeline}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+      >
         {items.map((item, index) => {
           const last = index === items.length - 1;
           return (
@@ -236,12 +252,15 @@ export function SessionScreen({ id }: { id: string }) {
             style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
             onPress={() => setSheetOpen(false)}
           />
-          <View style={styles.sheetHolder}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+            style={styles.sheetHolder}
+          >
             <ApprovalSheet approval={approval} onResolve={resolve} />
-          </View>
+          </KeyboardAvoidingView>
         </View>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

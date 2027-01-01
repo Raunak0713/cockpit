@@ -15,9 +15,12 @@
       "bundleIdentifier": "dev.raunak.cockpit"
     },
     "android": {
-      "package": "dev.raunak.cockpit"
+      "package": "dev.raunak.cockpit",
+      "softwareKeyboardLayoutMode": "resize"
     },
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-router"
+    ],
     "experiments": {
       "typedRoutes": true
     }
