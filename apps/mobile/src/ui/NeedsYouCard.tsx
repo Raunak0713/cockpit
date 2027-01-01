@@ -1,7 +1,8 @@
 import type { Approval, Session } from "@cockpit/protocol";
 import { StyleSheet, Text, View } from "react-native";
 import { palette } from "../theme/tokens.ts";
-import { agentMeta, typography, withAlpha } from "./colors.ts";
+import { AgentLogo } from "./AgentLogo.tsx";
+import { typography, withAlpha } from "./colors.ts";
 import { PressableScale } from "./PressableScale.tsx";
 
 export interface NeedsYouCardProps {
@@ -28,12 +29,11 @@ export function NeedsYouCard({
   const bg = colors["status.needsYou"];
   const ink = colors["primary.fg"];
   const repoName = session?.repo?.name ?? "repo";
-  const glyph = agentMeta(approval.agent).glyph;
   return (
     <View style={[styles.ticket, { backgroundColor: bg, borderColor: ink }]}>
       <View style={styles.topRow}>
-        <View style={[styles.agentTag, { borderColor: ink }]}>
-          <Text style={[styles.agentGlyph, { color: ink }]}>{glyph}</Text>
+        <View style={[styles.agentTag, { borderColor: ink, backgroundColor: "#101010" }]}>
+          <AgentLogo agent={approval.agent} size={15} />
         </View>
         <Text style={[typography("chip"), { color: withAlpha(ink, 0.72) }]}>
           {repoName} / {timeLabel}
@@ -104,14 +104,11 @@ const styles = StyleSheet.create({
   },
   agentTag: {
     borderWidth: 1,
-    width: 22,
-    height: 22,
+    width: 24,
+    height: 24,
     alignItems: "center",
     justifyContent: "center",
-  },
-  agentGlyph: {
-    fontSize: 12,
-    fontWeight: "700",
+    borderRadius: 2,
   },
   actionTag: {
     paddingHorizontal: 8,

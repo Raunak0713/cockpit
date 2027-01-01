@@ -1,7 +1,7 @@
 import type { AgentKind } from "@cockpit/protocol";
-import { StyleSheet, Text, View } from "react-native";
-import { palette, tokens } from "../theme/tokens.ts";
-import { agentMeta, withAlpha } from "./colors.ts";
+import { StyleSheet, View } from "react-native";
+import { palette } from "../theme/tokens.ts";
+import { AgentLogo } from "./AgentLogo.tsx";
 
 export interface AgentBadgeProps {
   agent: AgentKind;
@@ -10,35 +10,23 @@ export interface AgentBadgeProps {
   mode?: "dark" | "light";
 }
 
-/** Square instrument stamp: geometric shape + monochrome value per agent. */
+/** Square logo tile using the real agent brand mark. */
 export function AgentBadge({ agent, size = 28, live = false, mode = "dark" }: AgentBadgeProps) {
   const colors = palette(mode);
-  const meta = agentMeta(agent);
-  const accent = colors[meta.accentKey];
-  const dim = size < 26;
   return (
     <View
-      accessibilityLabel={`${meta.label} agent${live ? ", active" : ""}`}
+      accessibilityLabel={`${agent} agent${live ? ", active" : ""}`}
       style={[
         styles.badge,
         {
           width: size,
           height: size,
-          borderColor: withAlpha(accent === "#F5F2E8" ? "#F5F2E8" : accent.startsWith("#") ? accent : "#A8A69A", 0.55),
-          backgroundColor: colors["bg.canvas"],
+          backgroundColor: "#101010",
+          borderColor: colors["border.strong"],
         },
       ]}
     >
-      <Text
-        style={{
-          color: accent,
-          fontSize: dim ? 10 : size * 0.4,
-          lineHeight: dim ? 13 : size * 0.55,
-          fontWeight: tokens.typography.button.weight,
-        }}
-      >
-        {meta.glyph}
-      </Text>
+      <AgentLogo agent={agent} size={Math.round(size * 0.68)} mode={mode} />
       {live ? (
         <View
           style={[

@@ -13,14 +13,15 @@ import {
   View,
 } from "react-native";
 import { palette } from "../theme/tokens.ts";
+import { AgentLogo } from "./AgentLogo.tsx";
 import { AmbientBackground } from "./AmbientBackground.tsx";
 import { PressableScale } from "./PressableScale.tsx";
 import { typography } from "./colors.ts";
 
-const AGENTS: Array<{ key: AgentKind; label: string; glyph: string }> = [
-  { key: "pi", label: "PI", glyph: "●" },
-  { key: "codex", label: "CODEX", glyph: "■" },
-  { key: "claude", label: "CLAUDE", glyph: "◆" },
+const AGENTS: Array<{ key: AgentKind; label: string }> = [
+  { key: "pi", label: "PI" },
+  { key: "codex", label: "CODEX" },
+  { key: "claude", label: "CLAUDE" },
 ];
 
 function StepLabel({ step, label }: { step: string; label: string; mode?: "dark" | "light" }) {
@@ -90,9 +91,7 @@ export function NewSessionScreen() {
                   },
                 ]}
               >
-                <Text style={[styles.tileGlyph, { color: selected ? lime : colors["text.secondary"] }]}>
-                  {a.glyph}
-                </Text>
+                <AgentLogo agent={a.key} size={24} />
                 <Text style={[typography("chip"), { color: selected ? colors["text.primary"] : colors["text.secondary"] }]}>
                   {a.label}
                 </Text>
