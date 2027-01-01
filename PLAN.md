@@ -2575,7 +2575,7 @@ Tick a task in the same commit that finishes it.
 
 **M1 Daemon core**
 - [x] M1-01 Logging and child processes
-- [ ] M1-02 Database
+- [x] M1-02 Database
 - [ ] M1-03 The hub
 - [ ] M1-04 Approval manager
 - [ ] M1-05 Adapter interface and fake agent

@@ -1,12 +1,12 @@
-import type {
-  AgentHealth,
-  AgentKind,
-  Approval,
-  ApprovalDecision,
-  DaemonEvent,
-  Session,
-  SessionPatch,
-  TimelineItem,
+import {
+  type AgentHealth,
+  type AgentKind,
+  type Approval,
+  type ApprovalDecision,
+  applySessionPatch,
+  type DaemonEvent,
+  type Session,
+  type TimelineItem,
 } from "@cockpit/protocol";
 
 export interface AppState {
@@ -31,14 +31,6 @@ export function initialState(): AppState {
 
 function advance(state: AppState, seq: number): number {
   return Math.max(seq, state.lastSeq);
-}
-
-/** `null` removes a field. The protocol guard only lets `null` through for optional fields. */
-function patchSession(session: Session, patch: SessionPatch): Session {
-  const merged = { ...session, ...patch, id: session.id };
-  return Object.fromEntries(
-    Object.entries(merged).filter(([, value]) => value !== null),
-  ) as unknown as Session;
 }
 
 function closedStatus(decision: ApprovalDecision): Approval["status"] {
@@ -92,7 +84,7 @@ export function applyEvent(state: AppState, event: DaemonEvent): AppState {
       return {
         ...state,
         lastSeq: advance(state, event.seq),
-        sessions: { ...state.sessions, [existing.id]: patchSession(existing, event.patch) },
+        sessions: { ...state.sessions, [existing.id]: applySessionPatch(existing, event.patch) },
       };
     }
     case "item_start": {
