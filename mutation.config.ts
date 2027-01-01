@@ -111,6 +111,12 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "daemon/sessions",
+      file: "packages/daemon/src/sessions.ts",
+      test: "packages/daemon/test/sessions.test.ts",
+      threshold: 80,
+    },
+    {
       name: "app/state-reducer",
       file: "apps/mobile/src/state/reducer.ts",
       test: [

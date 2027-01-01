@@ -28,6 +28,7 @@ const DAEMON_CORE_FILES = [
   "packages/daemon/src/hub.ts",
   "packages/daemon/src/store.ts",
   "packages/daemon/src/approvals.ts",
+  "packages/daemon/src/sessions.ts",
   "packages/daemon/src/pairing.ts",
   "packages/daemon/src/notify.ts",
 ];
@@ -42,8 +43,13 @@ export const THRESHOLDS: ThresholdRow[] = [
     functions: 95,
   },
   {
+    // The fake agent needs no mapper, so the folder alone says nothing. A new agent's mapper goes here.
     name: "daemon/adapters/*-map.ts",
-    existsPaths: ["packages/daemon/src/adapters"],
+    existsPaths: [
+      "packages/daemon/src/adapters/pi-map.ts",
+      "packages/daemon/src/adapters/codex-map.ts",
+      "packages/daemon/src/adapters/claude-map.ts",
+    ],
     match: (sf) => /packages\/daemon\/src\/adapters\/[^/]+-map\.ts$/.test(sf),
     lines: 95,
     branches: 90,

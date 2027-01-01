@@ -11,6 +11,7 @@ describe("coverage thresholds", () => {
       "hub.ts",
       "store.ts",
       "approvals.ts",
+      "sessions.ts",
       "pairing.ts",
       "notify.ts",
       "util/redact.ts",
@@ -22,7 +23,15 @@ describe("coverage thresholds", () => {
 
   test("daemon core applies once one of its modules exists", () => {
     const core = THRESHOLDS.find((row) => row.name === "daemon/core");
-    for (const file of ["hub.ts", "store.ts", "approvals.ts", "pairing.ts", "notify.ts", "util"]) {
+    for (const file of [
+      "hub.ts",
+      "store.ts",
+      "approvals.ts",
+      "sessions.ts",
+      "pairing.ts",
+      "notify.ts",
+      "util",
+    ]) {
       expect(core?.existsPaths).toContain(`packages/daemon/src/${file}`);
     }
   });
@@ -30,5 +39,17 @@ describe("coverage thresholds", () => {
   test("daemon core no longer names modules the plan renamed", () => {
     expect(rowsFor("packages/daemon/src/events.ts")).toEqual([]);
     expect(rowsFor("packages/daemon/src/push.ts")).toEqual([]);
+  });
+
+  test("the mapper floor applies once one agent has a mapper", () => {
+    const mappers = THRESHOLDS.find((row) => row.name === "daemon/adapters/*-map.ts");
+    for (const agent of ["pi", "codex", "claude"]) {
+      const file = `packages/daemon/src/adapters/${agent}-map.ts`;
+      expect(mappers?.existsPaths).toContain(file);
+      expect(rowsFor(file)).toEqual(["daemon/adapters/*-map.ts"]);
+    }
+    expect(mappers?.existsPaths).not.toContain("packages/daemon/src/adapters");
+    expect(mappers?.lines).toBe(95);
+    expect(rowsFor("packages/daemon/src/adapters/fake.ts")).toEqual(["daemon/adapters IO"]);
   });
 });

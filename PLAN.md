@@ -2578,7 +2578,7 @@ Tick a task in the same commit that finishes it.
 - [x] M1-02 Database
 - [x] M1-03 The hub
 - [x] M1-04 Approval manager
-- [ ] M1-05 Adapter interface and fake agent
+- [x] M1-05 Adapter interface and fake agent
 - [ ] M1-06 HTTP server and login
 - [ ] M1-07 WebSocket
 - [ ] M1-08 Startup, shutdown and crash recovery

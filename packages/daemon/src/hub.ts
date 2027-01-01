@@ -62,7 +62,8 @@ const unknownAgents = (): Record<AgentKind, AgentHealth> => ({
   claude: { available: false },
 });
 
-function sessionIdOf(event: NewEvent): string | null {
+/** Null for an event that is about no session in particular. */
+export function sessionIdOf(event: NewEvent): string | null {
   switch (event.type) {
     case "session_upsert":
       return event.session.id;
