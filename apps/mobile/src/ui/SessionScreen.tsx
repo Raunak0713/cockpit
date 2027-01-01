@@ -52,7 +52,7 @@ export function SessionScreen({ id }: { id: string }) {
   const lastHeight = useRef(0);
   const scrollTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const scrollToLatest = (animated = true) => {
-    scrollRef.current?.scrollToEnd({ animated });
+    scrollRef.current?.scrollTo({ y: 0, animated });
   };
   const scheduleScroll = () => {
     for (const timer of scrollTimers.current) clearTimeout(timer);
@@ -180,7 +180,7 @@ export function SessionScreen({ id }: { id: string }) {
 
       <ScrollView
         ref={scrollRef}
-        style={styles.timelineScroll}
+        style={[styles.timelineScroll, styles.flip]}
         contentContainerStyle={styles.timeline}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -195,18 +195,22 @@ export function SessionScreen({ id }: { id: string }) {
           }
         }}
         onContentSizeChange={() => {
-          if (keyboardOpen || inputFocused) scrollToLatest(false);
+          scrollToLatest(false);
         }}
       >
-        {items.map((item, index) => {
-          const last = index === items.length - 1;
+        {items
+          .map((item, index) => ({ item, number: index + 1 }))
+          .reverse()
+          .map(({ item, number }, revIndex, ordered) => {
+          const isVisualBottom = revIndex === 0;
+          const isVisualTop = revIndex === ordered.length - 1;
           return (
-            <View key={item.id} style={styles.logRow}>
+            <View key={item.id} style={[styles.logRow, styles.flip]}>
               <View style={styles.gutter}>
                 <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
-                  {pad(index + 1)}
+                  {pad(number)}
                 </Text>
-                {!last ? (
+                {!isVisualTop ? (
                   <View style={[styles.rail, { backgroundColor: colors["border.hairline"] }]} />
                 ) : null}
               </View>
@@ -381,6 +385,9 @@ const styles = StyleSheet.create({
   },
   timelineScroll: {
     flex: 1,
+  },
+  flip: {
+    transform: [{ scaleY: -1 }],
   },
   timeline: {
     paddingHorizontal: 16,
