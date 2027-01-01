@@ -93,6 +93,7 @@ export function generateMutants(source: string, maxMutants = 60): Mutant[] {
   const isSkippableLine = (line: string): boolean => {
     const t = line.trim();
     return (
+      t.startsWith("pattern:") ||
       t.startsWith("import ") ||
       t.startsWith("} from ") ||
       t.includes(' from "') ||
@@ -106,9 +107,18 @@ export function generateMutants(source: string, maxMutants = 60): Mutant[] {
   };
 
   let inTypeBlock = false;
+  let skipNextRegexLine = false;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i] ?? "";
     const trimmed = line.trim();
+    if (skipNextRegexLine) {
+      skipNextRegexLine = false;
+      continue;
+    }
+    if (trimmed === "pattern:") {
+      skipNextRegexLine = true;
+      continue;
+    }
     if (inTypeBlock) {
       if (trimmed.startsWith("}")) inTypeBlock = false;
       continue;
