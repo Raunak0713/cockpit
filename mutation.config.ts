@@ -49,6 +49,12 @@ const config: MutationConfig = {
       test: "packages/daemon/test/util/risk.test.ts",
       threshold: 80,
     },
+    {
+      name: "app/state-reducer",
+      file: "apps/mobile/src/state/reducer.ts",
+      test: "apps/mobile/src/state/reducer.test.ts",
+      threshold: 80,
+    },
   ],
 };
 
