@@ -2,6 +2,7 @@ import type {
   AgentHealth,
   AgentKind,
   Approval,
+  ApprovalDecision,
   DaemonEvent,
   Session,
   SessionPatch,
@@ -38,6 +39,19 @@ function patchSession(session: Session, patch: SessionPatch): Session {
   return Object.fromEntries(
     Object.entries(merged).filter(([, value]) => value !== null),
   ) as unknown as Session;
+}
+
+function closedStatus(decision: ApprovalDecision): Approval["status"] {
+  if (decision === "expired") return "expired";
+  if (decision === "cancel") return "cancelled";
+  return "resolved";
+}
+
+function oldestPending(approvals: Record<string, Approval>, sessionId: string): Approval | null {
+  const pending = Object.values(approvals)
+    .filter((a) => a.sessionId === sessionId && a.status === "pending")
+    .sort((a, b) => a.createdAt - b.createdAt);
+  return pending[0] ?? null;
 }
 
 function upsertItem(items: TimelineItem[], item: TimelineItem): TimelineItem[] {
@@ -134,19 +148,13 @@ export function applyEvent(state: AppState, event: DaemonEvent): AppState {
     }
     case "approval_request": {
       const approval = event.approval;
+      const approvals = { ...state.approvals, [approval.id]: approval };
       const session = state.sessions[approval.sessionId];
+      const oldest = oldestPending(approvals, approval.sessionId) ?? approval;
       const sessions = session
-        ? {
-            ...state.sessions,
-            [approval.sessionId]: { ...session, pendingApprovalId: approval.id },
-          }
+        ? { ...state.sessions, [session.id]: { ...session, pendingApprovalId: oldest.id } }
         : state.sessions;
-      return {
-        ...state,
-        lastSeq: advance(state, event.seq),
-        approvals: { ...state.approvals, [approval.id]: approval },
-        sessions,
-      };
+      return { ...state, lastSeq: advance(state, event.seq), approvals, sessions };
     }
     case "approval_resolved": {
       const approval = state.approvals[event.approvalId];
@@ -155,7 +163,7 @@ export function applyEvent(state: AppState, event: DaemonEvent): AppState {
             ...state.approvals,
             [event.approvalId]: {
               ...approval,
-              status: "resolved" as const,
+              status: closedStatus(event.resolution.decision),
               resolution: event.resolution,
             },
           }
@@ -163,8 +171,12 @@ export function applyEvent(state: AppState, event: DaemonEvent): AppState {
       const session = state.sessions[event.sessionId];
       let sessions = state.sessions;
       if (session && session.pendingApprovalId === event.approvalId) {
-        const { pendingApprovalId: _removed, ...rest } = session;
-        sessions = { ...state.sessions, [session.id]: rest };
+        const { pendingApprovalId: _closed, ...rest } = session;
+        const next = oldestPending(approvals, session.id);
+        sessions = {
+          ...state.sessions,
+          [session.id]: next ? { ...rest, pendingApprovalId: next.id } : rest,
+        };
       }
       return { ...state, lastSeq: advance(state, event.seq), approvals, sessions };
     }
@@ -236,10 +248,7 @@ export function inboxSections(state: AppState): InboxSections {
 }
 
 export function pendingApprovalForSession(state: AppState, sessionId: string): Approval | null {
-  const pending = Object.values(state.approvals)
-    .filter((a) => a.sessionId === sessionId && a.status === "pending")
-    .sort((a, b) => a.createdAt - b.createdAt);
-  return pending[0] ?? null;
+  return oldestPending(state.approvals, sessionId);
 }
 
 export function sessionItems(state: AppState, sessionId: string): TimelineItem[] {
