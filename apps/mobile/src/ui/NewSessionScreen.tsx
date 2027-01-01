@@ -61,6 +61,7 @@ export function NewSessionScreen() {
         </Pressable>
       </View>
       <ScrollView
+        style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -188,6 +189,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 10,
     paddingVertical: 6,
+  },
+  scroll: {
+    flex: 1,
   },
   content: {
     paddingHorizontal: 16,

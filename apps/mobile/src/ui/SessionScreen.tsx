@@ -1,7 +1,9 @@
 import type { ApprovalDecision, TimelineItem } from "@cockpit/protocol";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { ScrollViewInstance } from "react-native";
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -44,6 +46,23 @@ export function SessionScreen({ id }: { id: string }) {
   const initial = useMemo(() => applyEvents(initialState(), buildMockLiveSessionEvents()), []);
   const [state, setState] = useState(initial);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const showSub = Keyboard.addListener(showEvent, () => {
+      setKeyboardOpen(true);
+      setTimeout(() => {
+        scrollRef.current?.scrollToEnd({ animated: true });
+      }, 140);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardOpen(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
   const session = state.sessions[id] ?? state.sessions.s_pi_migrate;
   if (!session) {
     return (
@@ -136,18 +155,25 @@ export function SessionScreen({ id }: { id: string }) {
           </View>
         </View>
 
-        <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
-          {(session.modelDisplay ?? session.model ?? "DEFAULT MODEL").toUpperCase()} / THINKING{" "}
-          {(session.thinking ?? "HIGH").toUpperCase()} / CTX{" "}
-          {typeof session.contextPct === "number" ? session.contextPct : 12}%
-        </Text>
+        {!keyboardOpen ? (
+          <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+            {(session.modelDisplay ?? session.model ?? "DEFAULT MODEL").toUpperCase()} / THINKING{" "}
+            {(session.thinking ?? "HIGH").toUpperCase()} / CTX{" "}
+            {typeof session.contextPct === "number" ? session.contextPct : 12}%
+          </Text>
+        ) : null}
       </View>
 
       <ScrollView
+        ref={scrollRef}
+        style={styles.timelineScroll}
         contentContainerStyle={styles.timeline}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        onContentSizeChange={() => {
+          if (keyboardOpen) scrollRef.current?.scrollToEnd({ animated: false });
+        }}
       >
         {items.map((item, index) => {
           const last = index === items.length - 1;
@@ -202,47 +228,59 @@ export function SessionScreen({ id }: { id: string }) {
       </ScrollView>
 
       {approval ? (
-        <View style={[styles.alertStrip, { backgroundColor: lime, borderColor: ink }]}>
+        keyboardOpen ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Needs approval: ${approval.title}`}
             onPress={() => setSheetOpen(true)}
+            style={[styles.alertCompact, { backgroundColor: lime, borderColor: ink }]}
           >
-            <View style={styles.alertTop}>
-              <Text style={[typography("chip"), { color: ink }]}>! APPROVAL REQUIRED</Text>
-              <Text style={[typography("chip"), { color: withAlpha(ink, 0.6) }]}>TAP TO REVIEW</Text>
-            </View>
-            <Text style={[styles.alertTitle, { color: ink }]}>{approval.title}</Text>
-            {approval.command ? (
-              <Text numberOfLines={1} style={[typography("code"), { color: ink }]}>
-                $ {approval.command}
-              </Text>
-            ) : null}
+            <Text style={[typography("chip"), { color: ink }]}>! APPROVAL REQUIRED</Text>
+            <Text style={[typography("chip"), { color: withAlpha(ink, 0.6) }]}>REVIEW ↑</Text>
           </Pressable>
-          <View style={styles.alertActions}>
-            <PressableScale
-              onPress={() => resolve("allow_once")}
-              accessibilityLabel="Allow once"
-              outerStyle={styles.alertAllowOuter}
-              style={[styles.alertAllow, { backgroundColor: ink }]}
+        ) : (
+          <View style={[styles.alertStrip, { backgroundColor: lime, borderColor: ink }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Needs approval: ${approval.title}`}
+              onPress={() => setSheetOpen(true)}
             >
-              <Text style={[typography("chip"), styles.alertBtnText, { color: lime }]}>
-                ALLOW ONCE
-              </Text>
-            </PressableScale>
-            <PressableScale
-              onPress={() => resolve("deny")}
-              accessibilityLabel="Deny"
-              outerStyle={styles.alertDenyOuter}
-              style={[styles.alertDeny, { borderColor: ink }]}
-            >
-              <Text style={[typography("chip"), styles.alertBtnText, { color: ink }]}>DENY</Text>
-            </PressableScale>
+              <View style={styles.alertTop}>
+                <Text style={[typography("chip"), { color: ink }]}>! APPROVAL REQUIRED</Text>
+                <Text style={[typography("chip"), { color: withAlpha(ink, 0.6) }]}>TAP TO REVIEW</Text>
+              </View>
+              <Text style={[styles.alertTitle, { color: ink }]}>{approval.title}</Text>
+              {approval.command ? (
+                <Text numberOfLines={1} style={[typography("code"), { color: ink }]}>
+                  $ {approval.command}
+                </Text>
+              ) : null}
+            </Pressable>
+            <View style={styles.alertActions}>
+              <PressableScale
+                onPress={() => resolve("allow_once")}
+                accessibilityLabel="Allow once"
+                outerStyle={styles.alertAllowOuter}
+                style={[styles.alertAllow, { backgroundColor: ink }]}
+              >
+                <Text style={[typography("chip"), styles.alertBtnText, { color: lime }]}>
+                  ALLOW ONCE
+                </Text>
+              </PressableScale>
+              <PressableScale
+                onPress={() => resolve("deny")}
+                accessibilityLabel="Deny"
+                outerStyle={styles.alertDenyOuter}
+                style={[styles.alertDeny, { borderColor: ink }]}
+              >
+                <Text style={[typography("chip"), styles.alertBtnText, { color: ink }]}>DENY</Text>
+              </PressableScale>
+            </View>
           </View>
-        </View>
+        )
       ) : null}
 
-      <Composer agent={session.agent} running={running} />
+      <Composer agent={session.agent} running={running} compact={keyboardOpen} />
 
       {sheetOpen && approval ? (
         <View style={styles.sheetOverlay}>
@@ -308,6 +346,9 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: -0.7,
   },
+  timelineScroll: {
+    flex: 1,
+  },
   timeline: {
     paddingHorizontal: 16,
     paddingTop: 8,
@@ -340,6 +381,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     gap: 8,
+  },
+  alertCompact: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
   alertTop: {
     flexDirection: "row",

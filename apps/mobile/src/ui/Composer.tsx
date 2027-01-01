@@ -8,16 +8,30 @@ import { PressableScale } from "./PressableScale.tsx";
 export interface ComposerProps {
   agent: AgentKind;
   running?: boolean;
+  compact?: boolean;
   mode?: "dark" | "light";
   onSend?: () => void;
   onStop?: () => void;
 }
 
-export function Composer({ agent, running = false, mode = "dark", onSend, onStop }: ComposerProps) {
+export function Composer({
+  agent,
+  running = false,
+  compact = false,
+  mode = "dark",
+  onSend,
+  onStop,
+}: ComposerProps) {
   const colors = palette(mode);
   const [sendMode, setSendMode] = useState<"steer" | "follow_up">("steer");
   return (
-    <View style={[styles.wrap, { backgroundColor: colors["bg.canvas"], borderTopColor: colors["border.strong"] }]}>
+    <View
+      style={[
+        styles.wrap,
+        { backgroundColor: colors["bg.canvas"], borderTopColor: colors["border.strong"] },
+        compact ? styles.wrapCompact : null,
+      ]}
+    >
       {running ? (
         <View style={styles.segmentRow}>
           <View style={[styles.segments, { borderColor: colors["border.hairline"] }]}>
@@ -86,6 +100,9 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 24,
     gap: 8,
+  },
+  wrapCompact: {
+    paddingBottom: 8,
   },
   segmentRow: {
     flexDirection: "row",
