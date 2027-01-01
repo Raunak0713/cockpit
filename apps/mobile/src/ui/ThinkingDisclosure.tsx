@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { palette, tokens } from "../theme/tokens.ts";
-import { typography } from "./colors.ts";
+import { typography, withAlpha } from "./colors.ts";
 
 export interface ThinkingDisclosureProps {
   text?: string;
@@ -13,17 +13,27 @@ export function ThinkingDisclosure({ text, durationMs, mode = "dark" }: Thinking
   const [open, setOpen] = useState(false);
   const colors = palette(mode);
   const seconds = Math.max(1, Math.round((durationMs ?? 0) / 1000));
+  const accent = colors["accent.pi"];
   return (
     <View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Thought for ${seconds} seconds`}
         onPress={() => setOpen((v) => !v)}
-        style={[styles.row, { borderColor: colors["border.hairline"] }]}
+        style={[
+          styles.row,
+          {
+            backgroundColor: withAlpha(accent, 0.06),
+            borderColor: withAlpha(accent, 0.18),
+          },
+        ]}
       >
-        <Text style={[typography("caption"), { color: colors["text.secondary"] }]}>
-          ✦ Thought for {seconds}s
-        </Text>
+        <View style={styles.left}>
+          <Text style={{ color: accent, fontSize: 12 }}>✦</Text>
+          <Text style={[typography("caption"), { color: colors["text.secondary"] }]}>
+            Thought for {seconds}s
+          </Text>
+        </View>
         <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
           {open ? "▾" : "▸"}
         </Text>
@@ -35,7 +45,10 @@ export function ThinkingDisclosure({ text, durationMs, mode = "dark" }: Thinking
             { backgroundColor: colors["bg.surface2"], borderColor: colors["border.hairline"] },
           ]}
         >
-          <Text style={[typography("code"), { color: colors["text.secondary"] }]}>{text}</Text>
+          <View style={[styles.quoteBar, { backgroundColor: withAlpha(accent, 0.5) }]} />
+          <Text style={[styles.bodyText, typography("code"), { color: colors["text.secondary"] }]}>
+            {text}
+          </Text>
         </View>
       ) : null}
     </View>
@@ -48,15 +61,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 9,
     borderRadius: tokens.radius.cardSmall,
     borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: "transparent",
+  },
+  left: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
   },
   body: {
     marginTop: 6,
     padding: 12,
     borderRadius: tokens.radius.cardSmall,
     borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: "row",
+    gap: 10,
+  },
+  quoteBar: {
+    width: 2,
+    borderRadius: 2,
+  },
+  bodyText: {
+    flex: 1,
   },
 });

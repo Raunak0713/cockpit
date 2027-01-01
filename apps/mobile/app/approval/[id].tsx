@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { palette } from "../../src/theme/tokens.ts";
 import { mockApproval } from "../../src/state/mock.ts";
+import { AmbientBackground } from "../../src/ui/AmbientBackground.tsx";
 import { ApprovalSheet } from "../../src/ui/ApprovalSheet.tsx";
 
 export default function ApprovalRoute() {
@@ -10,7 +11,8 @@ export default function ApprovalRoute() {
   const colors = palette("dark");
   const approval: Approval = { ...mockApproval, status: "pending" };
   return (
-    <View style={styles.overlay}>
+    <View style={[styles.overlay, { backgroundColor: colors["bg.canvas"] }]}>
+      <AmbientBackground />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Close approval sheet"
@@ -28,7 +30,6 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "transparent",
   },
   sheet: {
     width: "100%",

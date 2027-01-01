@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { palette, tokens, type ThemeMode } from "../theme/tokens.ts";
 import { AgentBadge } from "./AgentBadge.tsx";
+import { AmbientBackground } from "./AmbientBackground.tsx";
 import { Card } from "./Card.tsx";
 import { CodeBlock } from "./CodeBlock.tsx";
 import { typography, withAlpha } from "./colors.ts";
@@ -132,11 +133,13 @@ export function DesignLab() {
   const statuses = ["connecting", "idle", "running", "needs_you", "error", "closed"] as const;
 
   return (
-    <ScrollView
-      style={{ backgroundColor: colors["bg.canvas"] }}
-      contentContainerStyle={styles.content}
-      stickyHeaderIndices={[0]}
-    >
+    <View style={[styles.root, { backgroundColor: colors["bg.canvas"] }]}>
+      <AmbientBackground mode={theme} />
+      <ScrollView
+        style={{ backgroundColor: "transparent" }}
+        contentContainerStyle={styles.content}
+        stickyHeaderIndices={[0]}
+      >
       <View
         style={[
           styles.header,
@@ -334,11 +337,15 @@ export function DesignLab() {
           </Pressable>
         </View>
       </Section>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   content: {
     paddingBottom: 64,
   },
