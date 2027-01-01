@@ -2,7 +2,7 @@ import type { ApprovalDecision, TimelineItem } from "@cockpit/protocol";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { palette, tokens } from "../theme/tokens.ts";
+import { palette } from "../theme/tokens.ts";
 import { buildMockLiveSessionEvents } from "../state/mock.ts";
 import {
   applyEvent,
@@ -22,16 +22,12 @@ import { ThinkingDisclosure } from "./ThinkingDisclosure.tsx";
 import { ToolCard } from "./ToolCard.tsx";
 import { agentMeta, typography, withAlpha } from "./colors.ts";
 
-function nodeGlyph(item: TimelineItem, agent: "pi" | "codex" | "claude"): string {
-  if (item.kind === "user_message") return "↑";
-  if (item.kind === "assistant_text") return agentMeta(agent).glyph;
-  if (item.kind === "thinking") return "✦";
-  if (item.kind === "tool_call" || item.kind === "diff") {
-    const map: Record<string, string> = { edit: "✎", test: "✓", bash: "⌘", read: "▤" };
-    return map[item.tool?.name ?? "other"] ?? "•";
-  }
-  if (item.kind === "notice" || item.kind === "turn_summary") return "✓";
-  return "•";
+function pad(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function hasLabel(item: TimelineItem): boolean {
+  return item.kind === "user_message" || item.kind === "assistant_text";
 }
 
 export function SessionScreen({ id }: { id: string }) {
@@ -44,15 +40,15 @@ export function SessionScreen({ id }: { id: string }) {
   if (!session) {
     return (
       <View style={[styles.screen, styles.center, { backgroundColor: colors["bg.canvas"] }]}>
-        <Text style={[typography("body"), { color: colors["text.secondary"] }]}>
-          Session not found
-        </Text>
+        <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>SESSION NOT FOUND</Text>
       </View>
     );
   }
   const items = sessionItems(state, session.id);
   const approval = pendingApprovalForSession(state, session.id);
   const accent = colors[agentMeta(session.agent).accentKey];
+  const lime = colors["status.needsYou"];
+  const ink = colors["primary.fg"];
 
   const resolve = (decision: ApprovalDecision, message?: string) => {
     if (!approval) return;
@@ -74,12 +70,12 @@ export function SessionScreen({ id }: { id: string }) {
       });
       const label =
         decision === "allow_once"
-          ? `Allowed · ${approval.command ?? approval.title}`
+          ? `ALLOWED / ${approval.command ?? approval.title}`
           : decision === "allow_always"
-            ? `Always allowed · ${approval.command ?? approval.title}`
+            ? `ALWAYS ALLOWED / ${approval.command ?? approval.title}`
             : decision === "deny_with_message"
-              ? `Denied with message · ${message ?? ""}`.trim()
-              : `Denied · ${approval.command ?? approval.title}`;
+              ? `DENIED WITH MESSAGE / ${message ?? ""}`
+              : `DENIED / ${approval.command ?? approval.title}`;
       return applyEvent(running, {
         seq: seq + 2,
         type: "item_start",
@@ -107,113 +103,72 @@ export function SessionScreen({ id }: { id: string }) {
           <PressableScale
             onPress={() => router.back()}
             accessibilityLabel="Back to inbox"
-            style={[
-              styles.backButton,
-              { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] },
-            ]}
+            style={[styles.backButton, { borderColor: colors["border.strong"], backgroundColor: colors["bg.surface"] }]}
           >
-            <Text style={[typography("title2"), { color: colors["text.primary"] }]}>‹</Text>
+            <Text style={[typography("bodyStrong"), { color: colors["text.primary"] }]}>←</Text>
           </PressableScale>
-          <AgentBadge agent={session.agent} size={28} live={running} />
-          <View style={styles.headerRepo}>
-            <Text style={[typography("caption"), { color: colors["text.secondary"] }]}>
-              {session.repo?.name ?? "repo"}
-              {session.repo?.branch ? ` · ${session.repo.branch}` : ""}
-            </Text>
-            <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
-              0:42 elapsed
-            </Text>
-          </View>
+          <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+            SESSION / S-{session.id.endsWith("migrate") ? "01" : session.id.slice(-2).toUpperCase()}
+          </Text>
+          <View style={styles.spacer} />
           <StatusChip status={session.status} />
         </View>
-        <Text style={[styles.title, typography("title2"), { color: colors["text.primary"] }]}>
-          {session.title}
-        </Text>
-        <View style={styles.metaRow}>
-          <View
-            style={[
-              styles.metaPill,
-              { backgroundColor: colors["bg.surface2"], borderColor: colors["border.hairline"] },
-            ]}
-          >
-            <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>
-              {session.modelDisplay ?? session.model ?? "default model"}
+
+        <View style={styles.titleRow}>
+          <AgentBadge agent={session.agent} size={40} live={running} />
+          <View style={styles.titleCol}>
+            <Text style={[typography("chip"), { color: accent }]}>
+              [{session.agent.toUpperCase()}] / {session.repo?.name?.toUpperCase() ?? "REPO"}
+              {session.repo?.branch ? ` / ${session.repo.branch.toUpperCase()}` : ""}
             </Text>
-          </View>
-          {session.thinking ? (
-            <View
-              style={[
-                styles.metaPill,
-                { backgroundColor: colors["bg.surface2"], borderColor: colors["border.hairline"] },
-              ]}
-            >
-              <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>
-                thinking {session.thinking}
-              </Text>
-            </View>
-          ) : null}
-          <View
-            style={[
-              styles.metaPill,
-              { backgroundColor: colors["bg.surface2"], borderColor: colors["border.hairline"] },
-            ]}
-          >
-            <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>
-              {typeof session.contextPct === "number" ? `${session.contextPct}% ctx` : "ctx 12%"}
-            </Text>
+            <Text style={[styles.title, { color: colors["text.primary"] }]}>{session.title}</Text>
           </View>
         </View>
+
+        <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+          {(session.modelDisplay ?? session.model ?? "DEFAULT MODEL").toUpperCase()} / THINKING{" "}
+          {(session.thinking ?? "HIGH").toUpperCase()} / CTX{" "}
+          {typeof session.contextPct === "number" ? session.contextPct : 12}%
+        </Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.timeline} showsVerticalScrollIndicator={false}>
         {items.map((item, index) => {
           const last = index === items.length - 1;
-          const glyph = nodeGlyph(item, session.agent);
-          const isAccentNode =
-            item.kind === "assistant_text" ||
-            item.kind === "tool_call" ||
-            item.kind === "diff" ||
-            item.kind === "thinking";
-          const nodeColor = isAccentNode ? accent : colors["text.tertiary"];
           return (
-            <View key={item.id} style={styles.railItem}>
-              <View style={styles.rail}>
-                <View
-                  style={[
-                    styles.node,
-                    {
-                      backgroundColor: withAlpha(nodeColor, 0.12),
-                      borderColor: withAlpha(nodeColor, 0.3),
-                    },
-                  ]}
-                >
-                  <Text style={{ color: nodeColor, fontSize: 12, fontWeight: "700" }}>{glyph}</Text>
-                </View>
+            <View key={item.id} style={styles.logRow}>
+              <View style={styles.gutter}>
+                <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+                  {pad(index + 1)}
+                </Text>
                 {!last ? (
-                  <View style={[styles.railLine, { backgroundColor: colors["border.hairline"] }]} />
+                  <View style={[styles.rail, { backgroundColor: colors["border.hairline"] }]} />
                 ) : null}
               </View>
-              <View style={styles.railContent}>
+              <View style={styles.logContent}>
+                {hasLabel(item) ? (
+                  <Text
+                    style={[
+                      styles.itemLabel,
+                      typography("chip"),
+                      { color: item.kind === "assistant_text" ? accent : colors["text.tertiary"] },
+                    ]}
+                  >
+                    {item.kind === "assistant_text"
+                      ? `[${agentMeta(session.agent).label.toUpperCase()}]`
+                      : "[ YOU ]"}
+                  </Text>
+                ) : null}
                 {item.kind === "user_message" ? (
-                  <>
-                    <Text style={[styles.itemLabel, typography("chip"), { color: colors["text.tertiary"] }]}>
-                      YOU
-                    </Text>
-                    <MessageBubble role="user" text={item.text ?? ""} />
-                  </>
+                  <MessageBubble role="user" text={item.text ?? ""} />
                 ) : null}
                 {item.kind === "assistant_text" ? (
-                  <>
-                    <Text style={[styles.itemLabel, typography("chip"), { color: accent }]}>
-                      {agentMeta(session.agent).label.toUpperCase()}
-                    </Text>
-                    <MessageBubble
-                      role="assistant"
-                      text={item.text ?? ""}
-                      streaming={item.status === "streaming"}
-                      streamingColor={accent}
-                    />
-                  </>
+                  <MessageBubble
+                    role="assistant"
+                    text={item.text ?? ""}
+                    streaming={item.status === "streaming"}
+                    streamingColor={lime}
+                  />
                 ) : null}
                 {item.kind === "thinking" ? (
                   <ThinkingDisclosure text={item.text} durationMs={item.durationMs} />
@@ -222,10 +177,7 @@ export function SessionScreen({ id }: { id: string }) {
                   <ToolCard item={item} />
                 ) : null}
                 {item.kind === "turn_summary" || item.kind === "notice" ? (
-                  <MessageBubble
-                    role="system"
-                    text={item.notice?.text ?? "Completed"}
-                  />
+                  <MessageBubble role="system" text={item.notice?.text ?? "COMPLETED"} />
                 ) : null}
               </View>
             </View>
@@ -234,66 +186,41 @@ export function SessionScreen({ id }: { id: string }) {
       </ScrollView>
 
       {approval ? (
-        <View
-          style={[
-            styles.stickyApproval,
-            {
-              backgroundColor: colors["bg.surface3"],
-              borderColor: withAlpha(colors["status.needsYou"], 0.45),
-            },
-          ]}
-        >
+        <View style={[styles.alertStrip, { backgroundColor: lime, borderColor: ink }]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Needs approval: ${approval.title}`}
             onPress={() => setSheetOpen(true)}
           >
-            <View style={styles.stickyHeader}>
-              <View
-                style={[
-                  styles.stickyIcon,
-                  {
-                    backgroundColor: withAlpha(colors["status.needsYou"], 0.14),
-                    borderColor: withAlpha(colors["status.needsYou"], 0.35),
-                  },
-                ]}
-              >
-                <Text style={{ color: colors["status.needsYou"], fontWeight: "700" }}>!</Text>
-              </View>
-              <View style={styles.stickyText}>
-                <Text style={[typography("bodyStrong"), { color: colors["text.primary"] }]}>
-                  {approval.title}
-                </Text>
-                {approval.command ? (
-                  <Text
-                    numberOfLines={1}
-                    style={[typography("codeSmall"), { color: colors["text.secondary"] }]}
-                  >
-                    {approval.command}
-                  </Text>
-                ) : null}
-              </View>
-              <Text style={[typography("chip"), { color: colors["status.needsYou"] }]}>Review</Text>
+            <View style={styles.alertTop}>
+              <Text style={[typography("chip"), { color: ink }]}>! APPROVAL REQUIRED</Text>
+              <Text style={[typography("chip"), { color: withAlpha(ink, 0.6) }]}>TAP TO REVIEW</Text>
             </View>
+            <Text style={[styles.alertTitle, { color: ink }]}>{approval.title}</Text>
+            {approval.command ? (
+              <Text numberOfLines={1} style={[typography("code"), { color: ink }]}>
+                $ {approval.command}
+              </Text>
+            ) : null}
           </Pressable>
-          <View style={styles.stickyActions}>
+          <View style={styles.alertActions}>
             <PressableScale
               onPress={() => resolve("allow_once")}
               accessibilityLabel="Allow once"
-              outerStyle={styles.stickyAllowOuter}
-              style={[styles.stickyAllow, { backgroundColor: colors["primary.bg"] }]}
+              outerStyle={styles.alertAllowOuter}
+              style={[styles.alertAllow, { backgroundColor: ink }]}
             >
-              <Text style={[typography("chip"), { color: colors["primary.fg"] }]}>Allow once</Text>
+              <Text style={[typography("chip"), styles.alertBtnText, { color: lime }]}>
+                ALLOW ONCE
+              </Text>
             </PressableScale>
             <PressableScale
               onPress={() => resolve("deny")}
               accessibilityLabel="Deny"
-              style={[
-                styles.stickyDeny,
-                { backgroundColor: withAlpha(colors["danger.fg"], 0.1), borderColor: colors["danger.border"] },
-              ]}
+              outerStyle={styles.alertDenyOuter}
+              style={[styles.alertDeny, { borderColor: ink }]}
             >
-              <Text style={[typography("chip"), { color: colors["danger.fg"] }]}>Deny</Text>
+              <Text style={[typography("chip"), styles.alertBtnText, { color: ink }]}>DENY</Text>
             </PressableScale>
           </View>
         </View>
@@ -321,7 +248,7 @@ export function SessionScreen({ id }: { id: string }) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    paddingTop: 58,
+    paddingTop: 54,
   },
   center: {
     alignItems: "center",
@@ -330,123 +257,107 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 16,
     paddingBottom: 10,
-    gap: 6,
+    gap: 10,
   },
   headerTop: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 9,
+    gap: 10,
   },
   backButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
+    width: 32,
+    height: 32,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: StyleSheet.hairlineWidth,
   },
-  headerRepo: {
+  spacer: {
     flex: 1,
-    gap: 1,
+  },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  titleCol: {
+    flex: 1,
+    gap: 2,
   },
   title: {
-    marginTop: 2,
-  },
-  metaRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-  },
-  metaPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
+    fontSize: 28,
+    lineHeight: 31,
+    fontWeight: "800",
+    letterSpacing: -0.7,
   },
   timeline: {
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 26,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 20,
   },
-  railItem: {
+  logRow: {
     flexDirection: "row",
     gap: 10,
+  },
+  gutter: {
+    width: 22,
+    alignItems: "center",
   },
   rail: {
-    width: 26,
-    alignItems: "center",
-  },
-  node: {
-    width: 26,
-    height: 26,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: StyleSheet.hairlineWidth,
-    marginTop: 2,
-  },
-  railLine: {
     flex: 1,
-    width: StyleSheet.hairlineWidth,
+    width: 1,
     marginVertical: 4,
   },
-  railContent: {
+  logContent: {
     flex: 1,
     paddingBottom: 18,
-    gap: 4,
+    gap: 5,
   },
   itemLabel: {
-    letterSpacing: 1,
+    letterSpacing: 1.2,
   },
-  stickyApproval: {
-    marginHorizontal: 12,
-    marginBottom: 8,
-    borderRadius: 18,
-    borderWidth: 1,
-    padding: 12,
-    gap: 10,
-    shadowColor: "#000000",
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
+  alertStrip: {
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 8,
   },
-  stickyHeader: {
+  alertTop: {
     flexDirection: "row",
+    justifyContent: "space-between",
     alignItems: "center",
-    gap: 10,
   },
-  stickyIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: StyleSheet.hairlineWidth,
+  alertTitle: {
+    fontSize: 20,
+    lineHeight: 24,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+    marginTop: 2,
+    marginBottom: 2,
   },
-  stickyText: {
-    flex: 1,
-    gap: 1,
-  },
-  stickyActions: {
+  alertActions: {
     flexDirection: "row",
     gap: 8,
   },
-  stickyAllowOuter: {
+  alertAllowOuter: {
     flex: 1,
   },
-  stickyAllow: {
+  alertDenyOuter: {
+    width: 92,
+  },
+  alertAllow: {
     height: 40,
-    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
-  stickyDeny: {
+  alertDeny: {
     height: 40,
-    paddingHorizontal: 18,
-    borderRadius: 12,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: StyleSheet.hairlineWidth,
+  },
+  alertBtnText: {
+    letterSpacing: 1.2,
   },
   sheetOverlay: {
     position: "absolute",

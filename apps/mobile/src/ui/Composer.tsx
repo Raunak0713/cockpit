@@ -1,7 +1,7 @@
 import type { AgentKind } from "@cockpit/protocol";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { palette, tokens } from "../theme/tokens.ts";
+import { palette } from "../theme/tokens.ts";
 import { typography } from "./colors.ts";
 import { PressableScale } from "./PressableScale.tsx";
 
@@ -17,15 +17,10 @@ export function Composer({ agent, running = false, mode = "dark", onSend, onStop
   const colors = palette(mode);
   const [sendMode, setSendMode] = useState<"steer" | "follow_up">("steer");
   return (
-    <View
-      style={[
-        styles.wrap,
-        { backgroundColor: colors["bg.canvas"], borderTopColor: colors["border.hairline"] },
-      ]}
-    >
+    <View style={[styles.wrap, { backgroundColor: colors["bg.canvas"], borderTopColor: colors["border.strong"] }]}>
       {running ? (
         <View style={styles.segmentRow}>
-          <View style={[styles.segment, { backgroundColor: colors["bg.surface2"] }]}>
+          <View style={[styles.segments, { borderColor: colors["border.hairline"] }]}>
             {(["steer", "follow_up"] as const).map((m) => {
               const selected = sendMode === m;
               return (
@@ -36,53 +31,46 @@ export function Composer({ agent, running = false, mode = "dark", onSend, onStop
                   onPress={() => setSendMode(m)}
                   style={[
                     styles.segmentItem,
-                    selected ? { backgroundColor: colors["bg.surface3"] } : null,
+                    {
+                      backgroundColor: selected ? colors["text.primary"] : "transparent",
+                    },
                   ]}
                 >
                   <Text
                     style={[
                       typography("chip"),
-                      { color: selected ? colors["text.primary"] : colors["text.tertiary"] },
+                      { color: selected ? colors["bg.canvas"] : colors["text.tertiary"] },
                     ]}
                   >
-                    {m === "steer" ? "Steer now" : "Follow up"}
+                    {m === "steer" ? "STEER NOW" : "FOLLOW UP"}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
-          <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
-            {sendMode === "steer" ? "injected mid-run" : "queued until done"}
+          <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+            {sendMode === "steer" ? "INJECTED MID-RUN" : "QUEUED UNTIL DONE"}
           </Text>
         </View>
       ) : null}
-      <View
-        style={[
-          styles.pill,
-          { backgroundColor: colors["bg.surface2"], borderColor: colors["border.hairline"] },
-        ]}
-      >
-        <Pressable accessibilityRole="button" accessibilityLabel="Attach" style={styles.attach}>
-          <Text style={[styles.attachGlyph, { color: colors["text.tertiary"] }]}>＋</Text>
-        </Pressable>
+      <View style={[styles.bar, { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] }]}>
+        <Text style={[styles.prompt, typography("code"), { color: colors["status.needsYou"] }]}>›</Text>
         <TextInput
-          placeholder={`Message ${agent}…`}
+          placeholder={`message ${agent}…`}
           placeholderTextColor={colors["text.tertiary"]}
           accessibilityLabel={`Message ${agent}`}
           multiline
-          style={[styles.input, typography("body"), { color: colors["text.primary"] }]}
+          style={[styles.input, typography("code"), { color: colors["text.primary"] }]}
         />
         <PressableScale
           accessibilityLabel={running ? "Stop" : "Send"}
           onPress={running ? onStop : onSend}
           style={[
             styles.action,
-            { backgroundColor: running ? colors["status.error"] : colors["primary.bg"] },
+            { backgroundColor: running ? colors["status.error"] : colors["status.needsYou"] },
           ]}
         >
-          <Text
-            style={[styles.actionGlyph, { color: running ? "#FFFFFF" : colors["primary.fg"] }]}
-          >
+          <Text style={[styles.actionGlyph, { color: colors["primary.fg"] }]}>
             {running ? "■" : "↑"}
           </Text>
         </PressableScale>
@@ -93,70 +81,52 @@ export function Composer({ agent, running = false, mode = "dark", onSend, onStop
 
 const styles = StyleSheet.create({
   wrap: {
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
     paddingHorizontal: 12,
     paddingTop: 8,
-    paddingBottom: 26,
+    paddingBottom: 24,
     gap: 8,
   },
   segmentRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
   },
-  segment: {
+  segments: {
     flexDirection: "row",
-    borderRadius: 999,
-    padding: 2,
+    borderWidth: 1,
   },
   segmentItem: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 5,
-    borderRadius: 999,
   },
-  pill: {
+  bar: {
     flexDirection: "row",
     alignItems: "flex-end",
-    borderRadius: 24,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingLeft: 6,
-    paddingRight: 6,
-    paddingVertical: 6,
-    minHeight: 50,
+    borderWidth: 1,
+    paddingLeft: 10,
+    paddingRight: 5,
+    paddingVertical: 5,
   },
-  attach: {
-    width: 34,
-    height: 34,
-    borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  attachGlyph: {
-    fontSize: 20,
-    lineHeight: 22,
+  prompt: {
+    paddingBottom: 8,
   },
   input: {
     flex: 1,
     maxHeight: 110,
-    paddingTop: 8,
-    paddingBottom: 8,
-    paddingHorizontal: 4,
+    paddingTop: 7,
+    paddingBottom: 7,
+    paddingHorizontal: 8,
   },
   action: {
     width: 36,
     height: 36,
-    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
-    marginLeft: 4,
-    shadowColor: "#000000",
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
   },
   actionGlyph: {
     fontSize: 16,
-    fontWeight: "700",
+    fontWeight: "800",
   },
 });

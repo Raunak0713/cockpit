@@ -22,8 +22,8 @@ export function MessageBubble({
     return (
       <View style={styles.systemRow}>
         <View style={[styles.systemLine, { backgroundColor: colors["border.hairline"] }]} />
-        <Text style={[styles.systemText, typography("caption"), { color: colors["text.tertiary"] }]}>
-          {text}
+        <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+          {text.toUpperCase()}
         </Text>
         <View style={[styles.systemLine, { backgroundColor: colors["border.hairline"] }]} />
       </View>
@@ -33,11 +33,8 @@ export function MessageBubble({
     return (
       <View
         style={[
-          styles.userBubble,
-          {
-            backgroundColor: colors["bg.surface3"],
-            borderColor: colors["border.hairline"],
-          },
+          styles.userBlock,
+          { backgroundColor: colors["bg.surface2"], borderColor: colors["border.hairline"] },
         ]}
       >
         <Text style={[typography("body"), { color: colors["text.primary"] }]}>{text}</Text>
@@ -49,7 +46,7 @@ export function MessageBubble({
       <Text style={[typography("body"), { color: colors["text.primary"] }]}>
         {text}
         {streaming ? (
-          <Text style={{ color: streamingColor ?? colors["accent.pi"] }}> ▍</Text>
+          <Text style={{ color: streamingColor ?? colors["status.needsYou"] }}>▮</Text>
         ) : null}
       </Text>
     </View>
@@ -57,18 +54,17 @@ export function MessageBubble({
 }
 
 const styles = StyleSheet.create({
-  userBubble: {
+  userBlock: {
     alignSelf: "flex-end",
-    maxWidth: "84%",
-    borderRadius: 20,
-    borderBottomRightRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    maxWidth: "88%",
+    borderWidth: 1,
+    borderRadius: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   assistantWrap: {
-    paddingRight: 6,
-    paddingTop: 2,
+    paddingRight: 4,
+    paddingTop: 1,
   },
   systemRow: {
     flexDirection: "row",
@@ -78,9 +74,6 @@ const styles = StyleSheet.create({
   },
   systemLine: {
     flex: 1,
-    height: StyleSheet.hairlineWidth,
-  },
-  systemText: {
-    textAlign: "center",
+    height: 1,
   },
 });

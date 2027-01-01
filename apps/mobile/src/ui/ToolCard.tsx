@@ -1,99 +1,65 @@
 import type { TimelineItem } from "@cockpit/protocol";
 import { StyleSheet, Text, View } from "react-native";
-import { palette, tokens } from "../theme/tokens.ts";
-import { typography, withAlpha } from "./colors.ts";
+import { palette } from "../theme/tokens.ts";
+import { typography } from "./colors.ts";
 import { DiffCard } from "./DiffCard.tsx";
 
-const TOOL_ICON: Record<string, string> = {
-  edit: "✎",
-  read: "▤",
-  bash: "⌘",
-  search: "⌕",
-  test: "✓",
-  web: "◎",
-  mcp: "⬡",
-  plan: "▦",
-  other: "•",
+const TOOL_TAG: Record<string, string> = {
+  edit: "EDIT",
+  read: "READ",
+  bash: "BASH",
+  search: "FIND",
+  test: "TEST",
+  web: "WEB",
+  mcp: "MCP",
+  plan: "PLAN",
+  other: "TOOL",
 };
 
 export function ToolCard({ item, mode = "dark" }: { item: TimelineItem; mode?: "dark" | "light" }) {
   const colors = palette(mode);
   const tool = item.tool;
-  const icon = TOOL_ICON[tool?.name ?? "other"] ?? "•";
+  const tag = TOOL_TAG[tool?.name ?? "other"] ?? "TOOL";
   const isError = item.status === "error" || tool?.isError;
   const running = item.status === "streaming";
-  const accent = isError ? colors["status.error"] : colors["accent.pi"];
+  const accent = isError ? colors["status.error"] : colors["text.primary"];
   const duration =
     typeof item.durationMs === "number"
       ? item.durationMs >= 1000
-        ? `${(item.durationMs / 1000).toFixed(1)} s`
-        : `${item.durationMs} ms`
+        ? `${(item.durationMs / 1000).toFixed(1)}S`
+        : `${item.durationMs}MS`
       : running
-        ? "running…"
+        ? "RUNNING…"
         : "";
   return (
     <View style={styles.wrap}>
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: colors["bg.surface"],
-            borderColor: colors["border.hairline"],
-          },
-        ]}
-      >
-        <View
-          style={[
-            styles.iconBox,
-            {
-              backgroundColor: withAlpha(accent, 0.12),
-              borderColor: withAlpha(accent, 0.25),
-            },
-          ]}
-        >
-          <Text style={{ color: accent, fontSize: 15 }}>{isError ? "!" : icon}</Text>
-        </View>
-        <View style={styles.body}>
-          <Text
-            numberOfLines={1}
-            style={[typography("bodyStrong"), { color: colors["text.primary"] }]}
-          >
-            {tool?.title ?? "Tool call"}
-          </Text>
-          {tool?.subtitle ? (
-            <Text
-              numberOfLines={1}
-              style={[typography("caption"), { color: colors["text.secondary"] }]}
-            >
-              {tool.subtitle}
+      <View style={[styles.card, { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] }]}>
+        <View style={styles.headerRow}>
+          <View style={[styles.tagBox, { borderColor: accent }]}>
+            <Text style={[typography("chip"), { color: accent }]}>{tag}</Text>
+          </View>
+          <View style={styles.body}>
+            <Text numberOfLines={1} style={[typography("bodyStrong"), { color: colors["text.primary"] }]}>
+              {tool?.title ?? "Tool call"}
             </Text>
-          ) : null}
-        </View>
-        <View style={styles.right}>
-          {tool?.resultPreview && !isError ? (
-            <View
-              style={[
-                styles.resultPill,
-                {
-                  backgroundColor: withAlpha(colors["status.done"], 0.12),
-                  borderColor: withAlpha(colors["status.done"], 0.3),
-                },
-              ]}
-            >
-              <Text style={[typography("chip"), { color: colors["status.done"] }]}>
-                {tool.resultPreview}
+            {tool?.subtitle ? (
+              <Text numberOfLines={1} style={[typography("chip"), { color: colors["text.secondary"] }]}>
+                {tool.subtitle}
               </Text>
-            </View>
-          ) : null}
-          <Text
-            style={[
-              typography("caption"),
-              { color: isError ? colors["status.error"] : colors["text.tertiary"] },
-            ]}
-          >
-            {isError ? "error" : duration}
+            ) : null}
+          </View>
+          <Text style={[typography("chip"), { color: isError ? colors["status.error"] : colors["text.tertiary"] }]}>
+            {isError ? "ERROR" : duration}
           </Text>
         </View>
+        {tool?.resultPreview && !isError ? (
+          <View style={[styles.resultRow, { borderTopColor: colors["border.hairline"] }]}>
+            <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>RESULT</Text>
+            <Text numberOfLines={1} style={[typography("chip"), { color: colors["status.needsYou"] }]}>
+              {tool.resultPreview.toUpperCase()}
+            </Text>
+          </View>
+        ) : null}
       </View>
       {item.diff ? (
         <View style={styles.diffWrap}>
@@ -106,39 +72,33 @@ export function ToolCard({ item, mode = "dark" }: { item: TimelineItem; mode?: "
 
 const styles = StyleSheet.create({
   wrap: {
-    gap: 8,
+    gap: 6,
   },
   card: {
+    borderWidth: 1,
+  },
+  headerRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    padding: 12,
-    borderRadius: tokens.radius.cardSmall,
-    borderWidth: StyleSheet.hairlineWidth,
+    padding: 10,
   },
-  iconBox: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: StyleSheet.hairlineWidth,
+  tagBox: {
+    borderWidth: 1,
+    paddingHorizontal: 5,
+    paddingVertical: 3,
   },
   body: {
     flex: 1,
     gap: 1,
   },
-  right: {
-    alignItems: "flex-end",
-    gap: 3,
+  resultRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderTopWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
   },
-  resultPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  diffWrap: {
-    marginLeft: 42,
-  },
+  diffWrap: {},
 });
