@@ -98,8 +98,8 @@ export function DesignLab() {
             <CockpitMark size={30} mode={theme} />
             <View>
               <Text style={[typography("title2"), { color: colors["text.primary"] }]}>DESIGN LAB</Text>
-              <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>
-                TOKENS / PRIMITIVES / STATES
+              <Text numberOfLines={1} style={[typography("chip"), { color: colors["text.secondary"] }]}>
+                TOKENS / PRIMITIVES
               </Text>
             </View>
           </View>
@@ -138,8 +138,16 @@ export function DesignLab() {
                   { backgroundColor: colors[key], borderColor: colors["border.hairline"] },
                 ]}
               />
-              <Text style={[typography("chip"), { color: colors["text.primary"] }]}>{key}</Text>
-              <Text numberOfLines={1} style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+              <Text
+                numberOfLines={1}
+                style={[typography("chip"), styles.swatchLabel, { color: colors["text.primary"] }]}
+              >
+                {key}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[typography("chip"), styles.swatchLabel, { color: colors["text.tertiary"] }]}
+              >
                 {colors[key]}
               </Text>
             </View>
@@ -158,7 +166,7 @@ export function DesignLab() {
                 { color: colors["text.primary"], flex: 1 },
                 role === "largeTitle" ? styles.display : null,
               ]}
-              numberOfLines={1}
+              numberOfLines={role === "largeTitle" || role === "title2" ? 2 : 1}
             >
               {role === "code" ? "$ bun test --bail" : "Cockpit keeps you in control"}
             </Text>
@@ -222,15 +230,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
     paddingTop: 58,
     paddingBottom: 12,
     borderBottomWidth: 1,
+    gap: 10,
   },
   headerLeft: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+    flex: 1,
   },
   segment: {
     flexDirection: "row",
@@ -252,6 +261,10 @@ const styles = StyleSheet.create({
   swatch: {
     height: 40,
     borderWidth: 1,
+  },
+  swatchLabel: {
+    fontSize: 9.5,
+    letterSpacing: 0,
   },
   typeRow: {
     flexDirection: "row",

@@ -103,15 +103,13 @@ const styles = StyleSheet.create({
   },
   bar: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
     borderWidth: 1,
     paddingLeft: 10,
     paddingRight: 5,
     paddingVertical: 5,
   },
-  prompt: {
-    paddingBottom: 8,
-  },
+  prompt: {},
   input: {
     flex: 1,
     maxHeight: 110,

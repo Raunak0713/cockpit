@@ -52,12 +52,16 @@ export function SessionRow({ session, timeLabel, index, onPress, mode = "dark" }
             style={[styles.metaText, typography("chip"), { color: colors["text.tertiary"] }]}
           >
             {session.repo?.name ?? "repo"} / {timeLabel}
-            {typeof session.costUsd === "number" ? ` / $${session.costUsd.toFixed(2)}` : ""}
           </Text>
         </View>
       </View>
       <View style={styles.right}>
         <StatusChip status={session.status} mode={mode} />
+        {typeof session.costUsd === "number" ? (
+          <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+            ${session.costUsd.toFixed(2)}
+          </Text>
+        ) : null}
       </View>
     </PressableScale>
   );
@@ -92,5 +96,6 @@ const styles = StyleSheet.create({
   },
   right: {
     alignItems: "flex-end",
+    gap: 4,
   },
 });
