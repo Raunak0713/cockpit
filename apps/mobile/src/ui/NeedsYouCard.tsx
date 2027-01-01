@@ -1,11 +1,8 @@
 import type { Approval, Session } from "@cockpit/protocol";
 import { StyleSheet, Text, View } from "react-native";
-import { palette, tokens } from "../theme/tokens.ts";
-import { AgentBadge } from "./AgentBadge.tsx";
-import { Card } from "./Card.tsx";
-import { typography, withAlpha } from "./colors.ts";
+import { palette } from "../theme/tokens.ts";
+import { agentMeta, typography, withAlpha } from "./colors.ts";
 import { PressableScale } from "./PressableScale.tsx";
-import { RiskChip } from "./RiskChip.tsx";
 
 export interface NeedsYouCardProps {
   approval: Approval;
@@ -17,6 +14,7 @@ export interface NeedsYouCardProps {
   onDeny?: () => void;
 }
 
+/** Acid signal ticket: the single loud object on the queue screen. */
 export function NeedsYouCard({
   approval,
   session,
@@ -27,156 +25,151 @@ export function NeedsYouCard({
   onDeny,
 }: NeedsYouCardProps) {
   const colors = palette(mode);
+  const bg = colors["status.needsYou"];
+  const ink = colors["primary.fg"];
   const repoName = session?.repo?.name ?? "repo";
-  const amber = colors["status.needsYou"];
+  const glyph = agentMeta(approval.agent).glyph;
   return (
-    <Card accentColor={amber} mode={mode} style={styles.card}>
+    <View style={[styles.ticket, { backgroundColor: bg, borderColor: ink }]}>
       <View style={styles.topRow}>
-        <AgentBadge agent={approval.agent} size={28} mode={mode} live />
-        <View style={styles.topMeta}>
-          <Text style={[typography("caption"), { color: colors["text.secondary"] }]}>
-            {approval.agent} · {repoName}
-          </Text>
-          <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
-            {timeLabel}
+        <View style={[styles.agentTag, { borderColor: ink }]}>
+          <Text style={[typography("chip"), { color: ink }]}>
+            {glyph} {approval.agent.toUpperCase()}
           </Text>
         </View>
-        <View style={[styles.actionPill, { backgroundColor: withAlpha(amber, 0.16), borderColor: withAlpha(amber, 0.36) }]}>
-          <View style={[styles.actionDot, { backgroundColor: amber }]} />
-          <Text style={[typography("chip"), { color: amber }]}>NEEDS YOU</Text>
+        <Text style={[typography("chip"), { color: withAlpha(ink, 0.72) }]}>
+          {repoName} / {timeLabel}
+        </Text>
+        <View style={styles.spacer} />
+        <View style={[styles.actionTag, { backgroundColor: ink }]}>
+          <Text style={[typography("chip"), { color: bg }]}>NEEDS YOU</Text>
         </View>
       </View>
 
       <PressableScale onPress={onOpen} accessibilityLabel={`Open approval ${approval.title}`}>
-        <Text style={[styles.title, typography("title2"), { color: colors["text.primary"] }]}>
-          {approval.title}
-        </Text>
+        <Text style={[styles.title, { color: ink }]}>{approval.title}</Text>
         {approval.command ? (
-          <View
-            style={[
-              styles.commandBox,
-              { backgroundColor: colors["bg.surface2"], borderColor: colors["border.hairline"] },
-            ]}
-          >
-            <Text style={[styles.shellLabel, typography("chip"), { color: colors["text.tertiary"] }]}>
-              SHELL
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={[typography("code"), { color: colors["text.primary"] }]}
-            >
+          <View style={[styles.commandBox, { backgroundColor: ink }]}>
+            <Text style={[typography("chip"), { color: withAlpha(bg, 0.85) }]}>$</Text>
+            <Text numberOfLines={1} style={[styles.command, typography("code"), { color: bg }]}>
               {approval.command}
             </Text>
           </View>
         ) : null}
       </PressableScale>
 
-      {approval.risk.length > 0 ? (
-        <View style={styles.riskRow}>
-          {approval.risk.map((risk) => (
-            <RiskChip key={risk} risk={risk} mode={mode} />
-          ))}
-          <Text style={[typography("caption"), { color: colors["text.tertiary"], marginLeft: "auto" }]}>
-            tap to review
-          </Text>
-        </View>
-      ) : null}
+      <View style={styles.metaRow}>
+        {approval.risk.map((risk) => (
+          <View key={risk} style={[styles.riskTag, { borderColor: withAlpha(ink, 0.4) }]}>
+            <Text style={[typography("chip"), { color: ink }]}>
+              [{risk.replaceAll("_", " ").toUpperCase()}]
+            </Text>
+          </View>
+        ))}
+        <Text style={[typography("chip"), styles.reviewHint, { color: withAlpha(ink, 0.65) }]}>
+          TAP TO REVIEW
+        </Text>
+      </View>
 
       <View style={styles.actions}>
         <PressableScale
           onPress={onAllow}
           accessibilityLabel="Allow once"
-          outerStyle={styles.allowOuter}
-          style={[styles.allow, { backgroundColor: colors["primary.bg"] }]}
+          outerStyle={styles.actionOuter}
+          style={[styles.allow, { backgroundColor: ink }]}
         >
-          <Text style={[typography("button"), { color: colors["primary.fg"] }]}>✓ Allow once</Text>
+          <Text style={[typography("chip"), styles.buttonText, { color: bg }]}>ALLOW ONCE</Text>
         </PressableScale>
         <PressableScale
           onPress={onDeny}
           accessibilityLabel="Deny"
-          style={[
-            styles.deny,
-            { backgroundColor: withAlpha(colors["danger.fg"], 0.1), borderColor: colors["danger.border"] },
-          ]}
+          outerStyle={styles.denyOuter}
+          style={[styles.deny, { borderColor: ink }]}
         >
-          <Text style={[typography("button"), { color: colors["danger.fg"] }]}>Deny</Text>
+          <Text style={[typography("chip"), styles.buttonText, { color: ink }]}>DENY</Text>
         </PressableScale>
       </View>
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: 12,
+  ticket: {
+    borderWidth: 1,
     padding: 16,
-    borderRadius: 22,
+    gap: 12,
   },
   topRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
   },
-  topMeta: {
-    flex: 1,
-    gap: 1,
+  agentTag: {
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
   },
-  actionPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
+  actionTag: {
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
   },
-  actionDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 999,
+  spacer: {
+    flex: 1,
   },
   title: {
+    fontSize: 24,
+    lineHeight: 28,
+    fontWeight: "800",
+    letterSpacing: -0.5,
+    marginBottom: 10,
     marginTop: 2,
-    marginBottom: 8,
   },
   commandBox: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    borderRadius: tokens.radius.cardSmall,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 12,
+    gap: 8,
+    paddingHorizontal: 10,
     paddingVertical: 10,
   },
-  shellLabel: {
-    letterSpacing: 1,
+  command: {
+    flex: 1,
   },
-  riskRow: {
+  metaRow: {
     flexDirection: "row",
     alignItems: "center",
     flexWrap: "wrap",
-    gap: 8,
+    gap: 6,
+  },
+  riskTag: {
+    borderWidth: 1,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+  },
+  reviewHint: {
+    marginLeft: "auto",
   },
   actions: {
     flexDirection: "row",
-    gap: 10,
-    marginTop: 2,
+    gap: 8,
   },
-  allowOuter: {
+  actionOuter: {
     flex: 1,
   },
+  denyOuter: {
+    width: 96,
+  },
   allow: {
-    height: 46,
-    borderRadius: 14,
+    height: 42,
     alignItems: "center",
     justifyContent: "center",
   },
   deny: {
-    height: 46,
-    paddingHorizontal: 22,
-    borderRadius: 14,
+    height: 42,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+  },
+  buttonText: {
+    letterSpacing: 1.2,
   },
 });

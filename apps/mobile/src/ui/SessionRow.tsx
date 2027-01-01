@@ -47,7 +47,10 @@ export function SessionRow({ session, timeLabel, index, onPress, mode = "dark" }
           <Text style={[typography("chip"), { color: accent }]}>
             [{session.agent.toUpperCase()}]
           </Text>
-          <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.metaText, typography("chip"), { color: colors["text.tertiary"] }]}
+          >
             {session.repo?.name ?? "repo"} / {timeLabel}
             {typeof session.costUsd === "number" ? ` / $${session.costUsd.toFixed(2)}` : ""}
           </Text>
@@ -55,7 +58,6 @@ export function SessionRow({ session, timeLabel, index, onPress, mode = "dark" }
       </View>
       <View style={styles.right}>
         <StatusChip status={session.status} mode={mode} />
-        <Text style={[typography("body"), { color: colors["text.tertiary"] }]}>›</Text>
       </View>
     </PressableScale>
   );
@@ -85,8 +87,10 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 2,
   },
+  metaText: {
+    flexShrink: 1,
+  },
   right: {
     alignItems: "flex-end",
-    gap: 6,
   },
 });
