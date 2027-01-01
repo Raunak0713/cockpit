@@ -1428,7 +1428,7 @@ loses nothing.
            input: event.input,
            cwd: ctx.cwd,
          });
-         const raw = await ctx.ui.input(TITLE, payload);
+         const raw = await ctx.ui.input(TITLE, payload, { signal: ctx.signal });
          let answer: { decision?: string; message?: string } = {};
          try {
            answer = JSON.parse(raw ?? "{}");
@@ -1447,6 +1447,9 @@ loses nothing.
      ```json
      {"type":"extension_ui_response","id":"<same id>","value":"{\"decision\":\"allow\"}"}
      ```
+
+     Keep the `signal`. Without it, pressing Stop while an approval is open hangs pi until someone
+     answers. M0-07 found this, and the gate file now has a test for it.
 
   2. Replace `any` with pi's exported types.
   3. Keep `lock`. It stops other extensions from changing what you approved. If one tries, pi blocks the
@@ -2568,7 +2571,7 @@ Tick a task in the same commit that finishes it.
 - [x] M0-04 Handle the new fields in the reducer
 - [x] M0-05 Strengthen the risk labels
 - [x] M0-06 Close the redaction gaps and protect the public repo
-- [ ] M0-07 Record real pi conversations (your Mac)
+- [x] M0-07 Record real pi conversations (your Mac)
 
 **M1 Daemon core**
 - [ ] M1-01 Logging and child processes
