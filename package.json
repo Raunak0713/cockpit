@@ -9,8 +9,8 @@
   ],
   "scripts": {
     "typecheck": "tsc -p packages/protocol --noEmit && tsc -p packages/daemon --noEmit && tsc -p apps/mobile --noEmit",
-    "lint": "biome check packages scripts mutation.config.ts",
-    "format": "biome format --write packages scripts mutation.config.ts",
+    "lint": "biome check packages scripts apps/mobile/app apps/mobile/src mutation.config.ts",
+    "format": "biome format --write packages scripts apps/mobile/app apps/mobile/src mutation.config.ts",
     "test": "bun test packages scripts apps/mobile",
     "test:watch": "bun test --watch packages scripts apps/mobile",
     "coverage": "bun test --coverage --coverage-reporter=lcov --coverage-dir=.gate/coverage packages scripts apps/mobile",

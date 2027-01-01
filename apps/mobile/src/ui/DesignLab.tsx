@@ -1,8 +1,8 @@
 import type { Session, TimelineItem } from "@cockpit/protocol";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { palette, tokens, type ThemeMode } from "../theme/tokens.ts";
 import { mockApproval } from "../state/mock.ts";
+import { palette, type ThemeMode } from "../theme/tokens.ts";
 import { AgentBadge } from "./AgentBadge.tsx";
 import { AmbientBackground } from "./AmbientBackground.tsx";
 import { CockpitMark } from "./CockpitMark.tsx";
@@ -93,12 +93,22 @@ export function DesignLab() {
         stickyHeaderIndices={[0]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.header, { backgroundColor: colors["bg.canvas"], borderBottomColor: colors["border.hairline"] }]}>
+        <View
+          style={[
+            styles.header,
+            { backgroundColor: colors["bg.canvas"], borderBottomColor: colors["border.hairline"] },
+          ]}
+        >
           <View style={styles.headerLeft}>
             <CockpitMark size={30} mode={theme} />
             <View>
-              <Text style={[typography("title2"), { color: colors["text.primary"] }]}>DESIGN LAB</Text>
-              <Text numberOfLines={1} style={[typography("chip"), { color: colors["text.secondary"] }]}>
+              <Text style={[typography("title2"), { color: colors["text.primary"] }]}>
+                DESIGN LAB
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={[typography("chip"), { color: colors["text.secondary"] }]}
+              >
                 TOKENS / PRIMITIVES
               </Text>
             </View>
@@ -156,8 +166,13 @@ export function DesignLab() {
 
         <SectionHeader label="02 / TYPE" right="SF PRO + MENLO" mode={theme} />
         {roles.map((role) => (
-          <View key={role} style={[styles.typeRow, { borderBottomColor: colors["border.hairline"] }]}>
-            <Text style={[typography("chip"), styles.typeLabel, { color: colors["text.tertiary"] }]}>
+          <View
+            key={role}
+            style={[styles.typeRow, { borderBottomColor: colors["border.hairline"] }]}
+          >
+            <Text
+              style={[typography("chip"), styles.typeLabel, { color: colors["text.tertiary"] }]}
+            >
               {role}
             </Text>
             <Text
@@ -195,14 +210,25 @@ export function DesignLab() {
         <SectionHeader label="05 / QUEUE ROW" mode={theme} />
         <SessionRow session={SAMPLE_SESSION} timeLabel="0:42" index="01" mode={theme} />
         <SessionRow
-          session={{ ...SAMPLE_SESSION, id: "s_idle", agent: "codex", status: "idle", title: "Fix flaky test in payments", lastLine: "Completed · 2m 14s" }}
+          session={{
+            ...SAMPLE_SESSION,
+            id: "s_idle",
+            agent: "codex",
+            status: "idle",
+            title: "Fix flaky test in payments",
+            lastLine: "Completed · 2m 14s",
+          }}
           timeLabel="2H AGO"
           index="02"
           mode={theme}
         />
 
         <SectionHeader label="06 / LOG PANELS" mode={theme} />
-        <ThinkingDisclosure text="Inspect schema, write migration, run bun test." durationMs={6000} mode={theme} />
+        <ThinkingDisclosure
+          text="Inspect schema, write migration, run bun test."
+          durationMs={6000}
+          mode={theme}
+        />
         <ToolCard item={SAMPLE_TOOL} mode={theme} />
         <CodeBlock mode={theme} code={"bun run migrate\nbun test --bail"} />
 

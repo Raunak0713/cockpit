@@ -133,7 +133,6 @@ mutation target above its 80% floor.
 | No way to run the daemon | The root `package.json` has no `daemon` script | M1-09 |
 | A weakened test | Commit `9b93581` lowered one dark-mode contrast floor from 6 to 4.5, inside a commit labelled Docs | M0-02 |
 | Branch coverage | The rules promise 80%. The report contains no branch data, so nothing checks it | M0-02 |
-| App linting | `bun run lint` covers `packages` and `scripts`, not `apps` | M0-02 |
 | Config defaults | They point at the old design: overlay addresses, Expo push, and Claude's raw stream | M0-02 |
 
 ---

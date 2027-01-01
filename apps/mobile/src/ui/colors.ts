@@ -1,5 +1,5 @@
 import type { AgentKind, SessionStatus } from "@cockpit/protocol";
-import { tokens, type ColorTokens } from "../theme/tokens.ts";
+import { type ColorTokens, tokens } from "../theme/tokens.ts";
 
 export function withAlpha(color: string, alpha: number): string {
   const clamped = Math.max(0, Math.min(1, alpha));

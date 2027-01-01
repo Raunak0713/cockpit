@@ -36,9 +36,7 @@ export function PulseDot({
   }, [pulse, anim]);
   return (
     <View style={[styles.wrap, { width: size, height: size }]}>
-      <Animated.View
-        style={{ width: size, height: size, backgroundColor: color, opacity: anim }}
-      />
+      <Animated.View style={{ width: size, height: size, backgroundColor: color, opacity: anim }} />
     </View>
   );
 }

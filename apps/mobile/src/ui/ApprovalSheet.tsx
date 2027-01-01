@@ -21,7 +21,12 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
   const lime = colors["status.needsYou"];
   const ink = colors["primary.fg"];
   return (
-    <View style={[styles.sheet, { backgroundColor: colors["bg.surface"], borderColor: colors["border.strong"] }]}>
+    <View
+      style={[
+        styles.sheet,
+        { backgroundColor: colors["bg.surface"], borderColor: colors["border.strong"] },
+      ]}
+    >
       <View style={[styles.signalBar, { backgroundColor: lime }]} />
       <View style={styles.inner}>
         <View style={styles.header}>
@@ -51,12 +56,22 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
         ) : null}
 
         {approval.command ? (
-          <View style={[styles.commandBox, { backgroundColor: colors["bg.canvas"], borderColor: colors["border.hairline"] }]}>
+          <View
+            style={[
+              styles.commandBox,
+              { backgroundColor: colors["bg.canvas"], borderColor: colors["border.hairline"] },
+            ]}
+          >
             <View style={[styles.commandHeader, { borderBottomColor: colors["border.hairline"] }]}>
               <Text style={[typography("chip"), { color: lime }]}>$ COMMAND</Text>
-              <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>READ ONLY</Text>
+              <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+                READ ONLY
+              </Text>
             </View>
-            <Text selectable style={[styles.commandText, typography("code"), { color: colors["text.primary"] }]}>
+            <Text
+              selectable
+              style={[styles.commandText, typography("code"), { color: colors["text.primary"] }]}
+            >
               {approval.command}
             </Text>
           </View>
@@ -89,7 +104,10 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
             onPress={() => onResolve?.("allow_always")}
             accessibilityLabel="Always allow in this repo"
             outerStyle={styles.halfOuter}
-            style={[styles.secondary, { backgroundColor: colors["bg.surface2"], borderColor: colors["border.strong"] }]}
+            style={[
+              styles.secondary,
+              { backgroundColor: colors["bg.surface2"], borderColor: colors["border.strong"] },
+            ]}
           >
             <Text style={[typography("chip"), styles.btnText, { color: colors["text.primary"] }]}>
               ALWAYS IN REPO
@@ -101,7 +119,9 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
             outerStyle={styles.halfOuter}
             style={[styles.secondary, { borderColor: withAlpha("#FF5A3C", 0.6) }]}
           >
-            <Text style={[typography("chip"), styles.btnText, { color: colors["danger.fg"] }]}>DENY</Text>
+            <Text style={[typography("chip"), styles.btnText, { color: colors["danger.fg"] }]}>
+              DENY
+            </Text>
           </PressableScale>
         </View>
 
@@ -135,7 +155,10 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
             <PressableScale
               onPress={() => onResolve?.("deny_with_message", denyText)}
               accessibilityLabel="Send denial"
-              style={[styles.smallDanger, { backgroundColor: colors["danger.bg"], borderColor: colors["danger.border"] }]}
+              style={[
+                styles.smallDanger,
+                { backgroundColor: colors["danger.bg"], borderColor: colors["danger.border"] },
+              ]}
             >
               <Text style={[typography("chip"), styles.btnText, { color: colors["danger.fg"] }]}>
                 SEND DENIAL

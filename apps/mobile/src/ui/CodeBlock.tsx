@@ -9,13 +9,23 @@ export interface CodeBlockProps {
   label?: string;
 }
 
-export function CodeBlock({ code, mode = "dark", maxLines = 12, label = "$ COMMAND" }: CodeBlockProps) {
+export function CodeBlock({
+  code,
+  mode = "dark",
+  maxLines = 12,
+  label = "$ COMMAND",
+}: CodeBlockProps) {
   const colors = palette(mode);
   const lines = code.split("\n");
   const clamped = lines.slice(0, maxLines).join("\n");
   const truncated = lines.length > maxLines;
   return (
-    <View style={[styles.block, { backgroundColor: colors["bg.canvas"], borderColor: colors["border.hairline"] }]}>
+    <View
+      style={[
+        styles.block,
+        { backgroundColor: colors["bg.canvas"], borderColor: colors["border.hairline"] },
+      ]}
+    >
       <View style={[styles.header, { borderBottomColor: colors["border.hairline"] }]}>
         <Text style={[typography("chip"), { color: colors["status.needsYou"] }]}>{label}</Text>
       </View>

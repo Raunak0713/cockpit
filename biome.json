@@ -10,6 +10,9 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "a11y": {
+        "useValidAriaRole": { "level": "error", "options": { "ignoreNonDom": true } }
+      },
       "suspicious": {
         "noExplicitAny": "error"
       },
@@ -29,6 +32,8 @@
     "includes": [
       "packages/**",
       "scripts/**",
+      "apps/mobile/app/**",
+      "apps/mobile/src/**",
       "mutation.config.ts",
       "!**/node_modules",
       "!**/.gate",

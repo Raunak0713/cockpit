@@ -220,7 +220,11 @@ export function buildMockEvents(): DaemonEvent[] {
         kind: "turn_summary",
         createdAt: T0 + 6_400,
         status: "done",
-        notice: { code: "completed", text: "Completed · 14s · 8.2k tokens · $0.14", severity: "info" },
+        notice: {
+          code: "completed",
+          text: "Completed · 14s · 8.2k tokens · $0.14",
+          severity: "info",
+        },
       },
     },
     {
@@ -280,7 +284,11 @@ export function buildMockEvents(): DaemonEvent[] {
 
 /** Events for the interactive live-session mock: approval pending + streamed text + diff card. */
 export function buildMockLiveSessionEvents(): DaemonEvent[] {
-  const session: Session = { ...piSession, status: "running", lastLine: "Editing src/db/schema.ts…" };
+  const session: Session = {
+    ...piSession,
+    status: "running",
+    lastLine: "Editing src/db/schema.ts…",
+  };
   const approval: Approval = { ...mockApproval, createdAt: T0 + 1_000, status: "pending" };
   return [
     { seq: 1, type: "session_upsert", session },

@@ -1,11 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildMockLiveSessionEvents } from "./mock.ts";
-import {
-  applyEvents,
-  initialState,
-  pendingApprovalForSession,
-  sessionItems,
-} from "./reducer.ts";
+import { applyEvents, initialState, pendingApprovalForSession, sessionItems } from "./reducer.ts";
 
 describe("mock live session stream", () => {
   test("produces a pending approval, streaming text and a diff card", () => {

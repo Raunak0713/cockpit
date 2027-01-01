@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { blendOver, contrastRatio, parseColor, relativeLuminance } from "./contrast.ts";
-import { tokens, type ColorTokens } from "./tokens.ts";
+import { type ColorTokens, tokens } from "./tokens.ts";
 
 function over(fg: string, bg: string): string {
   const blended = blendOver(parseColor(fg), parseColor(bg));

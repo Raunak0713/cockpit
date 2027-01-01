@@ -1,7 +1,13 @@
 import { StyleSheet, View } from "react-native";
 import { palette } from "../theme/tokens.ts";
 
-export function CockpitMark({ size = 32, mode = "dark" }: { size?: number; mode?: "dark" | "light" }) {
+export function CockpitMark({
+  size = 32,
+  mode = "dark",
+}: {
+  size?: number;
+  mode?: "dark" | "light";
+}) {
   const colors = palette(mode);
   const mark = Math.max(4, Math.round(size * 0.17));
   return (

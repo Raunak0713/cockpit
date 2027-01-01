@@ -1,4 +1,4 @@
-import { StyleSheet, View, type DimensionValue } from "react-native";
+import { type DimensionValue, StyleSheet, View } from "react-native";
 import { palette } from "../theme/tokens.ts";
 
 export interface SkeletonProps {
@@ -8,7 +8,12 @@ export interface SkeletonProps {
   mode?: "dark" | "light";
 }
 
-export function Skeleton({ width = "100%", height = 14, radius = 0, mode = "dark" }: SkeletonProps) {
+export function Skeleton({
+  width = "100%",
+  height = 14,
+  radius = 0,
+  mode = "dark",
+}: SkeletonProps) {
   const colors = palette(mode);
   return (
     <View
@@ -26,7 +31,12 @@ export function Skeleton({ width = "100%", height = 14, radius = 0, mode = "dark
 export function SessionRowSkeleton({ mode = "dark" }: { mode?: "dark" | "light" }) {
   const colors = palette(mode);
   return (
-    <View style={[styles.row, { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] }]}>
+    <View
+      style={[
+        styles.row,
+        { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] },
+      ]}
+    >
       <Skeleton width={28} height={28} mode={mode} />
       <View style={styles.lines}>
         <Skeleton width="60%" height={12} mode={mode} />

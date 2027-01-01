@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { useRef } from "react";
 import {
+  type AccessibilityRole,
   Animated,
   Pressable,
   type StyleProp,
   type ViewStyle,
-  type AccessibilityRole,
 } from "react-native";
 
 export interface PressableScaleProps {

@@ -1,6 +1,6 @@
 import type { Approval } from "@cockpit/protocol";
 import { StyleSheet, Text, View } from "react-native";
-import { palette, type ColorTokens } from "../theme/tokens.ts";
+import { type ColorTokens, palette } from "../theme/tokens.ts";
 import { typography, withAlpha } from "./colors.ts";
 
 export type Risk = Approval["risk"][number];

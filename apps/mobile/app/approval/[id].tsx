@@ -1,8 +1,8 @@
 import type { Approval } from "@cockpit/protocol";
 import { useRouter } from "expo-router";
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from "react-native";
-import { palette } from "../../src/theme/tokens.ts";
 import { mockApproval } from "../../src/state/mock.ts";
+import { palette } from "../../src/theme/tokens.ts";
 import { AmbientBackground } from "../../src/ui/AmbientBackground.tsx";
 import { ApprovalSheet } from "../../src/ui/ApprovalSheet.tsx";
 

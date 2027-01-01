@@ -15,7 +15,12 @@ export function DiffCard({
   const deletions = diff.deletions ?? diff.files.reduce((sum, f) => sum + f.deletions, 0);
   const total = Math.max(1, additions + deletions);
   return (
-    <View style={[styles.card, { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] }]}>
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] },
+      ]}
+    >
       <View style={styles.header}>
         <Text style={[typography("chip"), { color: colors["text.primary"] }]}>
           DIFF / {String(diff.files.length).padStart(2, "0")} FILES
@@ -24,17 +29,32 @@ export function DiffCard({
         <Text style={[typography("chip"), { color: colors["diff.del.fg"] }]}>−{deletions}</Text>
       </View>
       <View style={styles.bar}>
-        <View style={{ width: `${Math.round((additions / total) * 100)}%`, backgroundColor: colors["diff.add.fg"] }} />
+        <View
+          style={{
+            width: `${Math.round((additions / total) * 100)}%`,
+            backgroundColor: colors["diff.add.fg"],
+          }}
+        />
         <View style={{ flex: 1, backgroundColor: colors["diff.del.fg"] }} />
       </View>
       {diff.files.map((file) => (
-        <View key={file.path} style={[styles.fileRow, { borderTopColor: colors["border.hairline"] }]}>
+        <View
+          key={file.path}
+          style={[styles.fileRow, { borderTopColor: colors["border.hairline"] }]}
+        >
           <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>M</Text>
-          <Text numberOfLines={1} style={[styles.path, typography("codeSmall"), { color: colors["text.secondary"] }]}>
+          <Text
+            numberOfLines={1}
+            style={[styles.path, typography("codeSmall"), { color: colors["text.secondary"] }]}
+          >
             {file.path}
           </Text>
-          <Text style={[typography("codeSmall"), { color: colors["diff.add.fg"] }]}>+{file.additions}</Text>
-          <Text style={[typography("codeSmall"), { color: colors["diff.del.fg"] }]}>−{file.deletions}</Text>
+          <Text style={[typography("codeSmall"), { color: colors["diff.add.fg"] }]}>
+            +{file.additions}
+          </Text>
+          <Text style={[typography("codeSmall"), { color: colors["diff.del.fg"] }]}>
+            −{file.deletions}
+          </Text>
         </View>
       ))}
     </View>

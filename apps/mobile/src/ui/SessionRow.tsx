@@ -36,10 +36,16 @@ export function SessionRow({ session, timeLabel, index, onPress, mode = "dark" }
         live={session.status === "running" || session.status === "needs_you"}
       />
       <View style={styles.body}>
-        <Text numberOfLines={1} style={[styles.title, typography("bodyStrong"), { color: colors["text.primary"] }]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.title, typography("bodyStrong"), { color: colors["text.primary"] }]}
+        >
           {session.title || "Untitled session"}
         </Text>
-        <Text numberOfLines={1} style={[styles.sub, typography("caption"), { color: colors["text.secondary"] }]}>
+        <Text
+          numberOfLines={1}
+          style={[styles.sub, typography("caption"), { color: colors["text.secondary"] }]}
+        >
           {statusLine}
         </Text>
         <View style={styles.metaRow}>

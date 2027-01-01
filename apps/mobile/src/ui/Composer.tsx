@@ -71,8 +71,15 @@ export function Composer({
           </Text>
         </View>
       ) : null}
-      <View style={[styles.bar, { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] }]}>
-        <Text style={[styles.prompt, typography("code"), { color: colors["status.needsYou"] }]}>›</Text>
+      <View
+        style={[
+          styles.bar,
+          { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] },
+        ]}
+      >
+        <Text style={[styles.prompt, typography("code"), { color: colors["status.needsYou"] }]}>
+          ›
+        </Text>
         <TextInput
           placeholder={`message ${agent}…`}
           placeholderTextColor={colors["text.tertiary"]}

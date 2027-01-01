@@ -1,6 +1,6 @@
 import type { ApprovalDecision, TimelineItem } from "@cockpit/protocol";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ScrollViewInstance } from "react-native";
 import {
   Keyboard,
@@ -12,7 +12,6 @@ import {
   Text,
   View,
 } from "react-native";
-import { palette } from "../theme/tokens.ts";
 import { buildMockLiveSessionEvents } from "../state/mock.ts";
 import {
   applyEvent,
@@ -21,16 +20,17 @@ import {
   pendingApprovalForSession,
   sessionItems,
 } from "../state/reducer.ts";
+import { palette } from "../theme/tokens.ts";
 import { AgentBadge } from "./AgentBadge.tsx";
 import { AmbientBackground } from "./AmbientBackground.tsx";
 import { ApprovalSheet } from "./ApprovalSheet.tsx";
 import { Composer } from "./Composer.tsx";
+import { agentMeta, typography, withAlpha } from "./colors.ts";
 import { MessageBubble } from "./MessageBubble.tsx";
 import { PressableScale } from "./PressableScale.tsx";
 import { StatusChip } from "./StatusChip.tsx";
 import { ThinkingDisclosure } from "./ThinkingDisclosure.tsx";
 import { ToolCard } from "./ToolCard.tsx";
-import { agentMeta, typography, withAlpha } from "./colors.ts";
 
 function pad(n: number): string {
   return String(n).padStart(2, "0");
@@ -51,14 +51,14 @@ export function SessionScreen({ id }: { id: string }) {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const lastHeight = useRef(0);
   const snapTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
-  const snapToBottom = () => {
+  const snapToBottom = useCallback(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
-  };
-  const snapAfterLayout = () => {
+  }, []);
+  const snapAfterLayout = useCallback(() => {
     requestAnimationFrame(snapToBottom);
     for (const timer of snapTimers.current) clearTimeout(timer);
     snapTimers.current = [90, 240].map((ms) => setTimeout(snapToBottom, ms));
-  };
+  }, [snapToBottom]);
   useEffect(() => {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
     const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
@@ -74,12 +74,14 @@ export function SessionScreen({ id }: { id: string }) {
       hideSub.remove();
       for (const timer of snapTimers.current) clearTimeout(timer);
     };
-  }, []);
+  }, [snapAfterLayout]);
   const session = state.sessions[id] ?? state.sessions.s_pi_migrate;
   if (!session) {
     return (
       <View style={[styles.screen, styles.center, { backgroundColor: colors["bg.canvas"] }]}>
-        <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>SESSION NOT FOUND</Text>
+        <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+          SESSION NOT FOUND
+        </Text>
       </View>
     );
   }
@@ -145,7 +147,10 @@ export function SessionScreen({ id }: { id: string }) {
           <PressableScale
             onPress={() => router.back()}
             accessibilityLabel="Back to inbox"
-            style={[styles.backButton, { borderColor: colors["border.strong"], backgroundColor: colors["bg.surface"] }]}
+            style={[
+              styles.backButton,
+              { borderColor: colors["border.strong"], backgroundColor: colors["bg.surface"] },
+            ]}
           >
             <Text style={[typography("bodyStrong"), { color: colors["text.primary"] }]}>←</Text>
           </PressableScale>
@@ -199,53 +204,59 @@ export function SessionScreen({ id }: { id: string }) {
           .map((item, index) => ({ item, number: index + 1 }))
           .reverse()
           .map(({ item, number }, revIndex, ordered) => {
-          const isVisualTop = revIndex === ordered.length - 1;
-          return (
-            <View key={item.id} style={[styles.logRow, styles.flip]}>
-              <View style={styles.gutter}>
-                <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
-                  {pad(number)}
-                </Text>
-                {!isVisualTop ? (
-                  <View style={[styles.rail, { backgroundColor: colors["border.hairline"] }]} />
-                ) : null}
+            const isVisualTop = revIndex === ordered.length - 1;
+            return (
+              <View key={item.id} style={[styles.logRow, styles.flip]}>
+                <View style={styles.gutter}>
+                  <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+                    {pad(number)}
+                  </Text>
+                  {!isVisualTop ? (
+                    <View style={[styles.rail, { backgroundColor: colors["border.hairline"] }]} />
+                  ) : null}
+                </View>
+                <View style={styles.logContent}>
+                  {hasLabel(item) ? (
+                    item.kind === "assistant_text" ? (
+                      <View style={styles.agentMark}>
+                        <AgentBadge agent={session.agent} size={20} />
+                      </View>
+                    ) : (
+                      <Text
+                        style={[
+                          styles.itemLabel,
+                          typography("chip"),
+                          { color: colors["text.tertiary"] },
+                        ]}
+                      >
+                        [ YOU ]
+                      </Text>
+                    )
+                  ) : null}
+                  {item.kind === "user_message" ? (
+                    <MessageBubble role="user" text={item.text ?? ""} />
+                  ) : null}
+                  {item.kind === "assistant_text" ? (
+                    <MessageBubble
+                      role="assistant"
+                      text={item.text ?? ""}
+                      streaming={item.status === "streaming"}
+                      streamingColor={lime}
+                    />
+                  ) : null}
+                  {item.kind === "thinking" ? (
+                    <ThinkingDisclosure text={item.text} durationMs={item.durationMs} />
+                  ) : null}
+                  {item.kind === "tool_call" || item.kind === "diff" ? (
+                    <ToolCard item={item} />
+                  ) : null}
+                  {item.kind === "turn_summary" || item.kind === "notice" ? (
+                    <MessageBubble role="system" text={item.notice?.text ?? "COMPLETED"} />
+                  ) : null}
+                </View>
               </View>
-              <View style={styles.logContent}>
-                {hasLabel(item) ? (
-                  item.kind === "assistant_text" ? (
-                    <View style={styles.agentMark}>
-                      <AgentBadge agent={session.agent} size={20} />
-                    </View>
-                  ) : (
-                    <Text style={[styles.itemLabel, typography("chip"), { color: colors["text.tertiary"] }]}>
-                      [ YOU ]
-                    </Text>
-                  )
-                ) : null}
-                {item.kind === "user_message" ? (
-                  <MessageBubble role="user" text={item.text ?? ""} />
-                ) : null}
-                {item.kind === "assistant_text" ? (
-                  <MessageBubble
-                    role="assistant"
-                    text={item.text ?? ""}
-                    streaming={item.status === "streaming"}
-                    streamingColor={lime}
-                  />
-                ) : null}
-                {item.kind === "thinking" ? (
-                  <ThinkingDisclosure text={item.text} durationMs={item.durationMs} />
-                ) : null}
-                {item.kind === "tool_call" || item.kind === "diff" ? (
-                  <ToolCard item={item} />
-                ) : null}
-                {item.kind === "turn_summary" || item.kind === "notice" ? (
-                  <MessageBubble role="system" text={item.notice?.text ?? "COMPLETED"} />
-                ) : null}
-              </View>
-            </View>
-          );
-        })}
+            );
+          })}
       </ScrollView>
 
       {approval ? (
@@ -268,7 +279,9 @@ export function SessionScreen({ id }: { id: string }) {
             >
               <View style={styles.alertTop}>
                 <Text style={[typography("chip"), { color: ink }]}>! APPROVAL REQUIRED</Text>
-                <Text style={[typography("chip"), { color: withAlpha(ink, 0.6) }]}>TAP TO REVIEW</Text>
+                <Text style={[typography("chip"), { color: withAlpha(ink, 0.6) }]}>
+                  TAP TO REVIEW
+                </Text>
               </View>
               <Text style={[styles.alertTitle, { color: ink }]}>{approval.title}</Text>
               {approval.command ? (

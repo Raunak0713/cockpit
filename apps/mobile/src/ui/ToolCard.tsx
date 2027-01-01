@@ -33,29 +33,48 @@ export function ToolCard({ item, mode = "dark" }: { item: TimelineItem; mode?: "
         : "";
   return (
     <View style={styles.wrap}>
-      <View style={[styles.card, { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] }]}>
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] },
+        ]}
+      >
         <View style={styles.headerRow}>
           <View style={[styles.tagBox, { borderColor: accent }]}>
             <Text style={[typography("chip"), { color: accent }]}>{tag}</Text>
           </View>
           <View style={styles.body}>
-            <Text numberOfLines={1} style={[typography("bodyStrong"), { color: colors["text.primary"] }]}>
+            <Text
+              numberOfLines={1}
+              style={[typography("bodyStrong"), { color: colors["text.primary"] }]}
+            >
               {tool?.title ?? "Tool call"}
             </Text>
             {tool?.subtitle ? (
-              <Text numberOfLines={1} style={[typography("chip"), { color: colors["text.secondary"] }]}>
+              <Text
+                numberOfLines={1}
+                style={[typography("chip"), { color: colors["text.secondary"] }]}
+              >
                 {tool.subtitle}
               </Text>
             ) : null}
           </View>
-          <Text style={[typography("chip"), { color: isError ? colors["status.error"] : colors["text.tertiary"] }]}>
+          <Text
+            style={[
+              typography("chip"),
+              { color: isError ? colors["status.error"] : colors["text.tertiary"] },
+            ]}
+          >
             {isError ? "ERROR" : duration}
           </Text>
         </View>
         {tool?.resultPreview && !isError ? (
           <View style={[styles.resultRow, { borderTopColor: colors["border.hairline"] }]}>
             <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>RESULT</Text>
-            <Text numberOfLines={1} style={[typography("chip"), { color: colors["status.needsYou"] }]}>
+            <Text
+              numberOfLines={1}
+              style={[typography("chip"), { color: colors["status.needsYou"] }]}
+            >
               {tool.resultPreview.toUpperCase()}
             </Text>
           </View>

@@ -28,7 +28,7 @@ export function initialState(): AppState {
 }
 
 function advance(state: AppState, seq: number): number {
-  return seq > state.lastSeq ? seq : state.lastSeq;
+  return Math.max(seq, state.lastSeq);
 }
 
 function upsertItem(items: TimelineItem[], item: TimelineItem): TimelineItem[] {
@@ -206,7 +206,9 @@ export interface InboxSections {
 }
 
 function approvalTimestamp(state: AppState, session: Session): number {
-  const approval = session.pendingApprovalId ? state.approvals[session.pendingApprovalId] : undefined;
+  const approval = session.pendingApprovalId
+    ? state.approvals[session.pendingApprovalId]
+    : undefined;
   return approval?.createdAt ?? session.updatedAt;
 }
 

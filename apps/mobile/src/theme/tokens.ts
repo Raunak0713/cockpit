@@ -69,14 +69,7 @@ export interface DesignTokens {
   >;
   motion: Record<"spring" | "sheet" | "quick" | "standard", MotionPreset>;
   haptics: Record<
-    | "send"
-    | "approvalArrive"
-    | "allow"
-    | "deny"
-    | "stop"
-    | "done"
-    | "error"
-    | "pullThreshold",
+    "send" | "approvalArrive" | "allow" | "deny" | "stop" | "done" | "error" | "pullThreshold",
     string
   >;
 }

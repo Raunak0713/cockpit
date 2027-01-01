@@ -15,8 +15,8 @@ import {
 import { palette } from "../theme/tokens.ts";
 import { AgentLogo } from "./AgentLogo.tsx";
 import { AmbientBackground } from "./AmbientBackground.tsx";
-import { PressableScale } from "./PressableScale.tsx";
 import { typography } from "./colors.ts";
+import { PressableScale } from "./PressableScale.tsx";
 
 const AGENTS: Array<{ key: AgentKind; label: string }> = [
   { key: "pi", label: "PI" },
@@ -92,7 +92,12 @@ export function NewSessionScreen() {
                 ]}
               >
                 <AgentLogo agent={a.key} size={24} />
-                <Text style={[typography("chip"), { color: selected ? colors["text.primary"] : colors["text.secondary"] }]}>
+                <Text
+                  style={[
+                    typography("chip"),
+                    { color: selected ? colors["text.primary"] : colors["text.secondary"] },
+                  ]}
+                >
                   {a.label}
                 </Text>
               </Pressable>
@@ -101,11 +106,20 @@ export function NewSessionScreen() {
         </View>
 
         <StepLabel step="02" label="REPOSITORY" />
-        <Pressable style={[styles.panel, { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] }]}>
+        <Pressable
+          style={[
+            styles.panel,
+            { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] },
+          ]}
+        >
           <View style={styles.panelRow}>
             <View style={styles.panelText}>
-              <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>ACTIVE REPO</Text>
-              <Text style={[typography("bodyStrong"), { color: colors["text.primary"] }]}>crypt</Text>
+              <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+                ACTIVE REPO
+              </Text>
+              <Text style={[typography("bodyStrong"), { color: colors["text.primary"] }]}>
+                crypt
+              </Text>
               <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>
                 ~/Documents/Code/crypt
               </Text>
@@ -118,7 +132,12 @@ export function NewSessionScreen() {
         </Pressable>
 
         <StepLabel step="03" label="MODEL / THINKING" />
-        <Pressable style={[styles.panel, { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] }]}>
+        <Pressable
+          style={[
+            styles.panel,
+            { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] },
+          ]}
+        >
           <View style={styles.panelRow}>
             <View style={styles.panelText}>
               <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>MODEL</Text>

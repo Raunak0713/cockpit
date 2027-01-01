@@ -58,7 +58,11 @@ describe("reducer", () => {
   test("session upsert, status and patch mutate immutably", () => {
     const s0 = initialState();
     expect(s0.connected).toBe(false);
-    const s1 = applyEvent(s0, { seq: 1, type: "session_upsert", session: baseSession({ id: "s_1" }) });
+    const s1 = applyEvent(s0, {
+      seq: 1,
+      type: "session_upsert",
+      session: baseSession({ id: "s_1" }),
+    });
     expect(s1.sessions.s_1?.title).toBe("Session");
     expect(s0.sessions).toEqual({});
     expect(s1.lastSeq).toBe(1);
@@ -229,7 +233,11 @@ describe("reducer", () => {
       resolution: { decision: "deny", by: "phone", at: 11 },
     });
     // approval_request round-trip where session has different pending id
-    state = applyEvent(state, { seq: 7, type: "approval_request", approval: baseApproval({ id: "a_3", createdAt: 3 }) });
+    state = applyEvent(state, {
+      seq: 7,
+      type: "approval_request",
+      approval: baseApproval({ id: "a_3", createdAt: 3 }),
+    });
     state = applyEvent(state, {
       seq: 8,
       type: "approval_resolved",
@@ -256,7 +264,11 @@ describe("reducer", () => {
   test("approval_resolved when session pending id differs keeps the pending link", () => {
     let state = initialState();
     state = applyEvent(state, { seq: 1, type: "session_upsert", session: baseSession() });
-    state = applyEvent(state, { seq: 2, type: "approval_request", approval: baseApproval({ id: "a_1" }) });
+    state = applyEvent(state, {
+      seq: 2,
+      type: "approval_request",
+      approval: baseApproval({ id: "a_1" }),
+    });
     state = applyEvent(state, {
       seq: 3,
       type: "approval_resolved",
@@ -322,14 +334,56 @@ describe("reducer", () => {
   test("inbox sections ordering follows the daemon rules", () => {
     let state = initialState();
     const events: DaemonEvent[] = [
-      { seq: 1, type: "session_upsert", session: baseSession({ id: "s_old", status: "needs_you", updatedAt: 100, pendingApprovalId: "a_old" }) },
-      { seq: 2, type: "session_upsert", session: baseSession({ id: "s_new", status: "needs_you", updatedAt: 200, pendingApprovalId: "a_new" }) },
-      { seq: 3, type: "approval_request", approval: baseApproval({ id: "a_old", sessionId: "s_old", createdAt: 50 }) },
-      { seq: 4, type: "approval_request", approval: baseApproval({ id: "a_new", sessionId: "s_new", createdAt: 300 }) },
-      { seq: 5, type: "session_upsert", session: baseSession({ id: "s_run1", status: "running", updatedAt: 10 }) },
-      { seq: 6, type: "session_upsert", session: baseSession({ id: "s_run2", status: "running", updatedAt: 30 }) },
-      { seq: 7, type: "session_upsert", session: baseSession({ id: "s_recent1", status: "idle", updatedAt: 5 }) },
-      { seq: 8, type: "session_upsert", session: baseSession({ id: "s_recent2", status: "error", updatedAt: 25 }) },
+      {
+        seq: 1,
+        type: "session_upsert",
+        session: baseSession({
+          id: "s_old",
+          status: "needs_you",
+          updatedAt: 100,
+          pendingApprovalId: "a_old",
+        }),
+      },
+      {
+        seq: 2,
+        type: "session_upsert",
+        session: baseSession({
+          id: "s_new",
+          status: "needs_you",
+          updatedAt: 200,
+          pendingApprovalId: "a_new",
+        }),
+      },
+      {
+        seq: 3,
+        type: "approval_request",
+        approval: baseApproval({ id: "a_old", sessionId: "s_old", createdAt: 50 }),
+      },
+      {
+        seq: 4,
+        type: "approval_request",
+        approval: baseApproval({ id: "a_new", sessionId: "s_new", createdAt: 300 }),
+      },
+      {
+        seq: 5,
+        type: "session_upsert",
+        session: baseSession({ id: "s_run1", status: "running", updatedAt: 10 }),
+      },
+      {
+        seq: 6,
+        type: "session_upsert",
+        session: baseSession({ id: "s_run2", status: "running", updatedAt: 30 }),
+      },
+      {
+        seq: 7,
+        type: "session_upsert",
+        session: baseSession({ id: "s_recent1", status: "idle", updatedAt: 5 }),
+      },
+      {
+        seq: 8,
+        type: "session_upsert",
+        session: baseSession({ id: "s_recent2", status: "error", updatedAt: 25 }),
+      },
     ];
     state = applyEvents(state, events);
     const sections = inboxSections(state);
@@ -338,7 +392,16 @@ describe("reducer", () => {
     expect(sections.recent.map((s) => s.id)).toEqual(["s_recent2", "s_recent1"]);
     // fallback when approval record is missing uses session.updatedAt
     const noApproval = applyEvents(initialState(), [
-      { seq: 1, type: "session_upsert", session: baseSession({ id: "s_x", status: "needs_you", updatedAt: 999, pendingApprovalId: "missing" }) },
+      {
+        seq: 1,
+        type: "session_upsert",
+        session: baseSession({
+          id: "s_x",
+          status: "needs_you",
+          updatedAt: 999,
+          pendingApprovalId: "missing",
+        }),
+      },
     ]);
     expect(inboxSections(noApproval).needsYou[0]?.id).toBe("s_x");
   });

@@ -2,7 +2,6 @@ import type { AgentKind, Approval, ApprovalDecision } from "@cockpit/protocol";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { palette } from "../theme/tokens.ts";
 import { buildMockEvents } from "../state/mock.ts";
 import {
   applyEvent,
@@ -11,6 +10,7 @@ import {
   initialState,
   pendingApprovalForSession,
 } from "../state/reducer.ts";
+import { palette } from "../theme/tokens.ts";
 import { AmbientBackground } from "./AmbientBackground.tsx";
 import { CockpitMark } from "./CockpitMark.tsx";
 import { typography } from "./colors.ts";
@@ -79,7 +79,9 @@ export function InboxScreen() {
         <View style={styles.brandRow}>
           <CockpitMark size={34} />
           <View>
-            <Text style={[styles.brand, typography("largeTitle"), { color: colors["text.primary"] }]}>
+            <Text
+              style={[styles.brand, typography("largeTitle"), { color: colors["text.primary"] }]}
+            >
               COCKPIT
             </Text>
             <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>
@@ -169,7 +171,11 @@ export function InboxScreen() {
 
         {sections.needsYou.length > 0 ? (
           <>
-            <SectionHeader label="NEEDS YOU" count={sections.needsYou.length} right="OLDEST FIRST" />
+            <SectionHeader
+              label="NEEDS YOU"
+              count={sections.needsYou.length}
+              right="OLDEST FIRST"
+            />
             {sections.needsYou.map((session) => {
               const approval = pendingApprovalForSession(state, session.id);
               if (!approval) return null;
@@ -225,9 +231,14 @@ export function InboxScreen() {
       <PressableScale
         onPress={() => router.push("/new-session")}
         accessibilityLabel="New session"
-        style={[styles.newSession, { backgroundColor: colors["bg.surface"], borderColor: colors["border.strong"] }]}
+        style={[
+          styles.newSession,
+          { backgroundColor: colors["bg.surface"], borderColor: colors["border.strong"] },
+        ]}
       >
-        <Text style={[typography("chip"), styles.newPlus, { color: colors["status.needsYou"] }]}>+</Text>
+        <Text style={[typography("chip"), styles.newPlus, { color: colors["status.needsYou"] }]}>
+          +
+        </Text>
         <Text style={[typography("chip"), styles.newLabel, { color: colors["text.primary"] }]}>
           NEW SESSION
         </Text>
