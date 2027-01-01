@@ -12,7 +12,9 @@ The current plan is [`PLAN.md`](./PLAN.md). Work on one task at a time and tick 
 4. Write tests first (TDD red → green → refactor); adapters are fixture-first.
 5. Forbidden in test files: `.skip`/`.only`/todo, `expect(true)`, empty catch, `@ts-ignore`, `as any`,
    biome-ignore, sleeps/retries to hide flakiness, mocking the unit under test.
-6. Coverage floors: repo 85% lines / 80% branches; adapters ≥ 95%; reducers ≥ 90%; theme 100%.
+6. Coverage floors: repo 85% lines; adapter mappings ≥ 95%; reducers ≥ 90%; theme 100%.
+   Branch coverage is not checked, because Bun's report has no branch data. Mutation testing (rule 7)
+   covers that gap on critical modules.
 7. Mutation kill-rate ≥ 80% on critical modules (see `docs/COCKPIT_PLAN.md` Section 14.14).
 8. Any new test is welcome. More coverage, more fixtures, more property tests = better.
 9. When the gate fails, read the failing test and fix the CODE, not the test.

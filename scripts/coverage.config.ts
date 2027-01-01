@@ -1,5 +1,7 @@
 // Coverage floors from docs/COCKPIT_PLAN.md Section 14.10.
-// `branches: null` means "no branch floor configured" (or no branch data source).
+// Daemon module names follow PLAN.md Section 6.3.
+// `branches: null` means "no branch floor configured". The other branch floors only apply when the
+// report has branch data. Bun's lcov output has none today, so mutation testing covers this instead.
 export type SfMatcher = (sf: string) => boolean;
 
 export interface ThresholdRow {
@@ -23,10 +25,10 @@ const exact =
     files.some((f) => sf === f || sf.endsWith(`/${f}`));
 
 const DAEMON_CORE_FILES = [
-  "packages/daemon/src/events.ts",
+  "packages/daemon/src/hub.ts",
   "packages/daemon/src/store.ts",
   "packages/daemon/src/pairing.ts",
-  "packages/daemon/src/push.ts",
+  "packages/daemon/src/notify.ts",
 ];
 
 export const THRESHOLDS: ThresholdRow[] = [
@@ -97,6 +99,8 @@ export const THRESHOLDS: ThresholdRow[] = [
     functions: 95,
   },
   {
+    // Not active yet. The components live in apps/mobile/src/ui and have no tests. Point this row
+    // there in M2-09, when component tests exist.
     name: "app/components",
     existsPaths: ["apps/mobile/src/components"],
     match: under("apps/mobile/src/components/"),

@@ -94,6 +94,10 @@ hairline rules, alert strips), **#5 SNAB** (hard 1px black/white borders, tabula
   Agents are distinguished by **shape** (● pi, ■ Codex, ◆ Claude) and monochrome value, not hue.
 - **Typography is the interface.** 40px tight display headlines, 11px monospace uppercase
   telemetry labels (`NEEDS YOU / 01 / 3 AGENTS`), tabular numbers, heavy tracking on labels.
+- **Contrast floor for accents is 4.5:1 in dark mode.** Commit `9b93581` lowered it from 6 when this
+  palette arrived. 4.5:1 is the WCAG AA minimum for normal text, so it stays. Only the Claude grey
+  `#8A887C` is below 6, at 5.3:1 on `#101010`. Restoring 6 would mean lightening it towards the
+  Codex grey, and the two agents need to stay distinguishable by value.
 - **Squared geometry.** Radius 2–4px, pill = 2px; hard blocks; ticket-stub approval sheet with
   dashed rule; full-bleed black/lime banners instead of soft cards.
 - **Rows over cards.** 1px rule separators, numbered indices (`01`), left gutter cursors and
