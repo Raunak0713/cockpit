@@ -22,7 +22,7 @@ step "scrub" "fixture secret scan"
 bun run scrub:check
 
 step "tests" "unit + contract + integration"
-bun test packages scripts --bail
+bun test packages scripts apps/mobile --bail
 
 step "coverage" "thresholds"
 bun run coverage > .gate/coverage.log 2>&1
