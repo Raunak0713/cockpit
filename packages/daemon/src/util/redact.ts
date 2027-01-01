@@ -6,7 +6,37 @@ interface Redactor {
   replace: (match: string, ...groups: string[]) => string;
 }
 
+/** Field names whose value is always secret, in snake_case and camelCase. */
+const SECRET_FIELD =
+  "authorization|cookie|set-cookie|api_?key|password|secret|topic|(?:(?:access|refresh|device|push)_?)?token";
+
 const TEXT_REDACTORS: Redactor[] = [
+  {
+    pattern: /\b(cockpit:\/\/pair\?)[^\s"'<>]+/gi,
+    replace: (_m, prefix) => `${prefix}${REDACTED}`,
+  },
+  {
+    pattern: /\b(Expo(?:nent)?PushToken\[)[^\]\s[]+\]/g,
+    replace: (_m, prefix) => `${prefix}${REDACTED}]`,
+  },
+  {
+    // `<deviceId>.<secret>`. The id alone is not secret and helps when reading a log.
+    pattern: /\b(d_[A-Za-z0-9_-]{12,}\.)[A-Za-z0-9_-]{8,}/g,
+    replace: (_m, prefix) => `${prefix}${REDACTED}`,
+  },
+  {
+    pattern: /\b((?:pair(?:ing)?[_ ]?)?code"?(?:\s*[:=]\s*|\s+is\s+|\s+)"?)\d{3}[ -]?\d{3}\b/gi,
+    replace: (_m, prefix) => `${prefix}${REDACTED}`,
+  },
+  {
+    // Anyone who knows an ntfy topic can read it.
+    pattern: /\b(ntfy\.[a-z0-9.-]+(?::\d+)?\/)[^\s"'<>[]+/gi,
+    replace: (_m, prefix) => `${prefix}${REDACTED}`,
+  },
+  {
+    pattern: /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net\b/gi,
+    replace: () => `${REDACTED}.ts.net`,
+  },
   {
     pattern: /\b(Authorization\s*:\s*)[^\r\n]+/gi,
     replace: (_m, prefix) => `${prefix}${REDACTED}`,
@@ -40,8 +70,7 @@ const TEXT_REDACTORS: Redactor[] = [
     replace: () => REDACTED,
   },
   {
-    pattern:
-      /"((?:api_?key|access_token|refresh_token|token|password|secret|authorization|cookie))"\s*:\s*"[^"]*"/gi,
+    pattern: new RegExp(`"(${SECRET_FIELD})"\\s*:\\s*"[^"]*"`, "gi"),
     replace: (_m, key) => `"${key}":"${REDACTED}"`,
   },
   {
@@ -50,8 +79,8 @@ const TEXT_REDACTORS: Redactor[] = [
   },
 ];
 
-const SENSITIVE_KEY =
-  /^(?:authorization|cookie|set-cookie|token|api_?key|password|secret|access_token|refresh_token)$/i;
+const SENSITIVE_KEY = new RegExp(`^(?:${SECRET_FIELD})$`, "i");
+const PAIRING_CODE_KEY = /^(?:pair(?:ing)?_?)?code$/i;
 const MAX_DEPTH = 6;
 const DEEP_MARKER = "[TRUNCATED_DEPTH]";
 
@@ -72,7 +101,8 @@ export function redactValue(value: unknown, depth = 0): unknown {
   }
   const out: Record<string, unknown> = {};
   for (const [key, val] of Object.entries(value)) {
-    if (SENSITIVE_KEY.test(key)) {
+    const isPairingCode = PAIRING_CODE_KEY.test(key) && /^\d{3}[ -]?\d{3}$/.test(String(val));
+    if (SENSITIVE_KEY.test(key) || isPairingCode) {
       out[key] = REDACTED;
     } else {
       out[key] = redactValue(val, depth + 1);

@@ -47,7 +47,10 @@ const config: MutationConfig = {
     {
       name: "daemon/util-redact",
       file: "packages/daemon/src/util/redact.ts",
-      test: "packages/daemon/test/util/redact.test.ts",
+      test: [
+        "packages/daemon/test/util/redact.test.ts",
+        "packages/daemon/test/util/redact-cockpit.test.ts",
+      ],
       threshold: 80,
     },
     {
