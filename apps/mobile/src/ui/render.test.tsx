@@ -16,6 +16,7 @@ import {
 import type { OutMessage } from "../state/outbox.ts";
 import { applyEvents, initialState, pendingApprovalForSession } from "../state/reducer.ts";
 import { type InboxState, inboxState } from "../state/selectors.ts";
+import type { NewSessionViewProps } from "./NewSessionScreen.tsx";
 import type { SessionViewProps } from "./SessionScreen.tsx";
 
 plugin({
@@ -67,7 +68,8 @@ const { DiffCard, splitPath } = await import("./DiffCard.tsx");
 const { InboxScreen, InboxView } = await import("./InboxScreen.tsx");
 const { DesignLab } = await import("./DesignLab.tsx");
 const { NeedsYouCard } = await import("./NeedsYouCard.tsx");
-const { NewSessionScreen } = await import("./NewSessionScreen.tsx");
+const { ChoicePicker } = await import("./ChoicePicker.tsx");
+const { NewSessionScreen, NewSessionView } = await import("./NewSessionScreen.tsx");
 const { PairScreen, PairStepView } = await import("./PairScreen.tsx");
 const { SessionRow } = await import("./SessionRow.tsx");
 const { SessionScreen, SessionView } = await import("./SessionScreen.tsx");
@@ -107,7 +109,16 @@ const inbox = (extra: Partial<InboxState> = {}, now = 0): string => {
   return html(
     <InboxView
       state={{
-        ...inboxState({ ...link, app, answers: {}, reading: null, outbox: [], stops: {} }),
+        ...inboxState({
+          ...link,
+          app,
+          answers: {},
+          reading: null,
+          outbox: [],
+          stops: {},
+          choices: null,
+          starting: null,
+        }),
         ...extra,
       }}
       now={now}
@@ -675,12 +686,92 @@ describe("screens", () => {
     expect(seen).not.toContain("Migrate payments schema");
   });
 
-  test("a new session can't start without a task", () => {
-    const seen = text(html(<NewSessionScreen />));
-    expect(seen).toContain("Describe the task to start");
-    expect(seen).toContain("This is a preview");
-    expect(seen).not.toContain("Start pi in crypt");
-    expect(seen).toContain("Claude Fable 5");
+  describe("a new chat", () => {
+    const folders = [
+      { path: "/code/alpha", name: "alpha" },
+      { path: "/code/shop", name: "shop", branch: "main" },
+    ];
+    const price = { input: 5, output: 25 };
+    const models = [
+      { ...{ id: "a/big", name: "Big", provider: "a", isFree: false, thinks: true }, price },
+      { ...{ id: "hub/small", name: "Small", provider: "hub" }, isFree: true, thinks: false },
+    ];
+    const last = { ...session, cwd: "/code/shop", model: "a/big" };
+    const form = (extra: Partial<NewSessionViewProps> = {}) =>
+      html(
+        <NewSessionView
+          choices={{ state: "ready", folders, models }}
+          starting={null}
+          sessions={{ s: last }}
+          draft="Fix it"
+          onDraft={() => undefined}
+          onCancel={() => undefined}
+          onTryAgain={() => undefined}
+          onStart={() => undefined}
+          {...extra}
+        />,
+      );
+
+    test("can't start without a task", () => {
+      for (const markup of [html(<NewSessionScreen />), form({ draft: " " })]) {
+        expect(text(markup)).toContain("Describe the task to start");
+        expect(text(markup)).not.toContain("Start pi in");
+      }
+    });
+
+    test("begins with the folder and model of the last one, and says what it costs", () => {
+      const markup = form();
+      expect(labels(markup)).toContain("Change folder: shop");
+      expect(labels(markup)).toContain("Change model: Big");
+      expect(labels(markup)).toContain("High thinking");
+      expect(text(markup)).toContain("Big from a. $5 in, $25 out per million tokens");
+      expect(text(markup)).toContain("Start pi in shop");
+    });
+
+    test("never picks a model or folder by itself", () => {
+      const first = form({ sessions: {} });
+      expect(text(first)).toContain("Pick a folder to start");
+      expect(labels(first)).toContain("alpha, /code/alpha");
+      expect(labels(first)).toContain("Small, hub · Free");
+      expect(labels(first)).not.toContain("High thinking");
+      const old = form({ sessions: { s: { ...last, model: "gone" } } });
+      expect(text(old)).toContain("Pick a model to start");
+    });
+
+    test("has no thinking choice for a model that can't", () => {
+      const markup = form({ sessions: { s: { ...last, model: "hub/small" } } });
+      expect(text(markup)).toContain("Small from hub. Free.");
+      expect(labels(markup)).not.toContain("High thinking");
+    });
+
+    test("says that it waits, and what went wrong", () => {
+      const nothing = { folders: [], models: [] };
+      const loading = form({ choices: { ...nothing, state: "loading" } });
+      expect(labels(loading)).toContain("Loading folders and models");
+      expect(text(loading)).toContain("Waiting for your Mac");
+      const problem = "pi is not installed.";
+      const failed = form({ choices: { ...nothing, state: "failed", problem } });
+      expect(text(failed)).toContain(problem);
+      expect(labels(failed)).toContain("Try again");
+      expect(text(form({ starting: { isSending: true } }))).toContain("Starting…");
+      const refused = form({ starting: { isSending: false, problem } });
+      expect(text(refused)).toContain("The chat was not started. pi is not installed.");
+      expect(text(refused)).toContain("Start pi in shop");
+    });
+
+    test("a long list shows its start and says how much more there is", () => {
+      const choices = Array.from({ length: 35 }, (_, n) => ({
+        ...{ id: `f${n}`, title: `folder ${n}`, detail: "/code" },
+      }));
+      const seen = text(
+        html(<ChoicePicker what="folder" choices={choices} onSelect={() => undefined} />),
+      );
+      expect(seen).toContain("folder 29");
+      expect(seen).not.toContain("folder 30");
+      expect(seen).toContain("5 more. Search to find them.");
+      const none = html(<ChoicePicker what="folder" choices={[]} onSelect={() => undefined} />);
+      expect(text(none)).toContain("Nothing found");
+    });
   });
 
   test("the design lab draws every part", () => {

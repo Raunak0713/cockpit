@@ -19,6 +19,8 @@ test("text that streams in doesn't draw the inbox again, and a new title does", 
         reading: null,
         outbox: [],
         stops: {},
+        choices: null,
+        starting: null,
       },
     });
   const answers = {};

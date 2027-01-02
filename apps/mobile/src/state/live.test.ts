@@ -5,7 +5,7 @@ import { approval, item, session } from "../../../../packages/daemon/test/helper
 import { createApi } from "../net/api.ts";
 import { LOGIN_KEY, type Login, type Vault } from "../net/login.ts";
 import type { Line } from "../net/socket.ts";
-import { Live, PAGE_ITEMS, RESEND_MS, SHOW_EVERY_MS } from "./live.ts";
+import { Live, NEW_CHAT, type NewChat, PAGE_ITEMS, RESEND_MS, SHOW_EVERY_MS } from "./live.ts";
 import type { PersonResult } from "./person.ts";
 
 const agent = { available: true };
@@ -28,6 +28,8 @@ const closed = (seq: number, approvalId = "a_1"): DaemonEvent => ({
 const title = (seq: number, to: string): DaemonEvent => ({
   ...{ seq, type: "session_patch", sessionId: "s_1", patch: { title: to } },
 });
+const FOLDER = { path: "/work/fruit", name: "fruit" };
+const MODEL = { id: "hub/free", name: "Free", provider: "hub", isFree: true, thinks: true };
 const refusal = (code: string, message: string, status: number) =>
   Response.json({ error: { code, message } }, { status });
 
@@ -49,6 +51,9 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
     me: () => Response.json({}),
     messages: async (): Promise<Response> => Response.json({ status: "sent" }),
     stop: async (): Promise<Response> => Response.json({ clearedQueue: [] }),
+    folders: async (): Promise<Response> => Response.json({ folders: [FOLDER] }),
+    models: async (): Promise<Response> => Response.json({ models: [MODEL] }),
+    sessions: async (): Promise<Response> => Response.json({ session: session("s_new") }),
     items: async (path: string): Promise<Response> => {
       const isOlder = path.includes("before=");
       const items = [isOlder ? item("i_1", 1) : item("i_5", 5)];
@@ -76,6 +81,9 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
           calls.push({ path, body: body ? JSON.parse(String(body)) : undefined });
           if (path === "/v1/snapshot") return Response.json(SNAPSHOT);
           if (path === "/v1/me") return replies.me();
+          if (path === "/v1/folders") return replies.folders();
+          if (path === "/v1/agents/pi/models") return replies.models();
+          if (path === "/v1/sessions") return replies.sessions();
           if (path.endsWith("/messages")) return replies.messages();
           if (path.endsWith("/stop")) return replies.stop();
           if (path.endsWith("/resolve")) return replies.resolve();
@@ -137,6 +145,17 @@ describe("opening the app", () => {
       await live.start();
       expect([now().phase, lines.length]).toEqual(["unpaired", 0]);
     }
+  });
+
+  test("starting twice reads the login only once", async () => {
+    let reads = 0;
+    const get = async () => {
+      reads += 1;
+      return JSON.stringify(LOGIN);
+    };
+    const { live, lines } = start(LOGIN, { get });
+    await Promise.all([live.start(), live.start()]);
+    expect([reads, lines.length]).toEqual([1, 1]);
   });
 
   test("a pairing that is quicker than the keychain wins", async () => {
@@ -421,7 +440,7 @@ describe("a message", () => {
 });
 
 describe("a stop", () => {
-  const runs = (seq: number, status: "running" | "idle"): DaemonEvent => ({
+  const runs = (seq: number, status: "running" | "needs_you" | "idle"): DaemonEvent => ({
     ...{ seq, type: "session_status", sessionId: "s_1", status },
   });
 
@@ -455,7 +474,10 @@ describe("a stop", () => {
     say(title(12, "New"));
     await settle();
     expect(now().stops.s_1?.problem).toBe("Broken.");
-    say(runs(13, "idle"));
+    say(runs(13, "needs_you"));
+    await settle();
+    expect(now().stops.s_1?.problem).toBe("Broken.");
+    say(runs(14, "idle"));
     await settle();
     expect(now().stops).toEqual({});
   });
@@ -622,5 +644,100 @@ describe("an answer", () => {
     calls.length = 0;
     await live.answer("a_9", ONCE);
     expect(calls).toEqual([]);
+  });
+});
+
+describe("a new chat", () => {
+  const CHAT: NewChat = { cwd: "/work/fruit", model: "hub/free", prompt: "Hello", thinking: "low" };
+  const unreachable = async (): Promise<Response> => {
+    throw new Error("no network");
+  };
+  const ready = async () => {
+    const all = start();
+    await all.load();
+    all.calls.length = 0;
+    const ids = () =>
+      all.calls.map(({ body }) => (body as { clientReqId?: string } | undefined)?.clientReqId);
+    return { ...all, ids };
+  };
+
+  test("loads folders and models, and keeps them while it looks again", async () => {
+    const { live, now, replies } = await ready();
+    expect(now().choices).toBeNull();
+    const loading = live.loadChoices();
+    expect(now().choices).toEqual({ state: "loading", folders: [], models: [] });
+    await loading;
+    const loaded = { state: "ready" as const, folders: [FOLDER], models: [MODEL] };
+    expect(now().choices).toEqual(loaded);
+    replies.folders = unreachable;
+    const again = live.loadChoices();
+    expect(now().choices).toEqual(loaded);
+    await again;
+    expect(now().choices).toEqual(loaded);
+  });
+
+  test("says why they could not be loaded, and can try again", async () => {
+    const { live, now, replies } = await ready();
+    const { models } = replies;
+    replies.models = async () => refusal("agent_unavailable", "pi is not installed.", 503);
+    await live.loadChoices();
+    expect(now().choices).toMatchObject({ state: "failed", problem: "pi is not installed." });
+    replies.models = models;
+    await live.loadChoices();
+    expect(now().choices?.state).toBe("ready");
+  });
+
+  test("starts once, however often Start is tapped, and forgets the draft", async () => {
+    const { live, now, calls } = await ready();
+    live.drafts.set(NEW_CHAT, "Hello");
+    const both = [live.startChat(CHAT), live.startChat(CHAT)];
+    expect(now().starting).toEqual({ isSending: true });
+    expect(await Promise.all(both)).toEqual(["s_new", null]);
+    expect(calls).toEqual([
+      { path: "/v1/sessions", body: { ...CHAT, agent: "pi", clientReqId: "cm_1" } },
+    ]);
+    expect([now().starting, live.drafts.has(NEW_CHAT)]).toEqual([null, false]);
+  });
+
+  test("keeps its ID until it is known to have started, so that no second one can", async () => {
+    const { live, now, replies, ids } = await ready();
+    const { sessions } = replies;
+    live.drafts.set(NEW_CHAT, "Hello");
+    replies.sessions = unreachable;
+    expect(await live.startChat(CHAT)).toBeNull();
+    expect(now().starting).toEqual({ isSending: false, problem: "Can't reach your Mac." });
+    expect(live.drafts.get(NEW_CHAT)).toBe("Hello");
+    replies.sessions = sessions;
+    expect(await live.startChat(CHAT)).toBe("s_new");
+    await live.startChat(CHAT);
+    expect(ids()).toEqual(["cm_1", "cm_1", "cm_1", "cm_2"]);
+  });
+
+  test("gets a new ID if it is another chat, or if the Mac can't tell what happened", async () => {
+    const { live, now, replies, ids } = await ready();
+    replies.sessions = async () => refusal("conflict", "This may have started already.", 409);
+    await live.startChat(CHAT);
+    expect(now().starting?.problem).toBe("This may have started already.");
+    replies.sessions = async () => refusal("bad_request", "No.", 400);
+    await live.startChat(CHAT);
+    await live.startChat(CHAT);
+    await live.startChat({ ...CHAT, prompt: "Bye" });
+    expect(ids()).toEqual(["cm_1", "cm_2", "cm_2", "cm_3"]);
+    await live.loadChoices();
+    expect(now().starting).toBeNull();
+  });
+
+  test("does nothing without a Mac, and forgets everything with the next one", async () => {
+    const lonely = start(null);
+    await lonely.live.start();
+    await lonely.live.loadChoices();
+    expect(await lonely.live.startChat(CHAT)).toBeNull();
+    expect([lonely.calls, lonely.now().choices]).toEqual([[], null]);
+
+    const { live, now } = await ready();
+    const both = [live.loadChoices(), live.startChat(CHAT)];
+    live.connect({ ...LOGIN, token: "new" });
+    expect((await Promise.all(both))[1]).toBeNull();
+    expect([now().choices, now().starting]).toEqual([null, null]);
   });
 });

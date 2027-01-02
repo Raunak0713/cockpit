@@ -1652,6 +1652,10 @@ use it for a few days before M4.
   6. Start sends a `clientReqId`, opens the session at once and shows it connecting.
   7. On failure, return to the form with everything still filled in.
 - **Done when:** a double tap on Start creates one session.
+- **So far:** steps 1, 6 and 7 work, with pi only. Each model shows its provider and price. The model of
+  the last chat in the folder is picked at first, or that of the last chat anywhere. A first chat has to
+  pick one, because most models cost money. Left: the context size, the thinking levels of each model,
+  and the other agents.
 
 ### M4-03 Resume and history
 

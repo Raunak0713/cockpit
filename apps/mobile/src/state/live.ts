@@ -2,10 +2,13 @@
 import {
   type ApprovalResponse,
   isApproval,
+  isFoldersResponse,
   isInboxSnapshot,
   isItemsPage,
+  isModelsResponse,
   isRecord,
   isSendMessageResponse,
+  isSessionResponse,
   isStopResponse,
   type ResolveApprovalInput,
 } from "@cockpit/protocol";
@@ -16,6 +19,7 @@ import { Connection, type ConnectionStatus, type Line } from "../net/socket.ts";
 import { Sync } from "../net/sync.ts";
 import { type Schedule, withTimer } from "../util/schedule.ts";
 import type { Form } from "./answer-form.ts";
+import type { Choices, Thinking } from "./new-chat.ts";
 import {
   afterError,
   afterReply,
@@ -35,6 +39,16 @@ export const SHOW_EVERY_MS = 16;
 export const PAGE_ITEMS = 100;
 /** How soon a message is sent again if the connection seems fine. */
 export const RESEND_MS = 5_000;
+
+/** The draft of a chat that doesn't exist yet is kept under this name. */
+export const NEW_CHAT = "new";
+
+export interface NewChat {
+  cwd: string;
+  model: string;
+  prompt: string;
+  thinking?: Thinking;
+}
 
 /** An answer that was given here. It goes away once the daemon confirms that the request is closed. */
 export interface Answer {
@@ -66,6 +80,10 @@ export interface LiveState {
   outbox: OutMessage[];
   /** Runs that were stopped here, by session, until the Mac says that they ended. */
   stops: Record<string, Answer>;
+  /** What a new chat can be made of. Null until somebody wants to know. */
+  choices: Choices | null;
+  /** The new chat that is being started, or why that did not work. */
+  starting: Answer | null;
 }
 
 export interface LiveOptions {
@@ -83,7 +101,11 @@ export interface LiveOptions {
 const NOTHING: LiveState = {
   ...{ phase: "opening", macName: "", status: "connecting", hasLoaded: false },
   ...{ app: initialState(), answers: {}, reading: null, outbox: [], stops: {} },
+  ...{ choices: null, starting: null },
 };
+
+const problemOf = (error: unknown): string =>
+  error instanceof ApiError ? error.message : "Something went wrong.";
 
 const isApprovalResponse = (v: unknown): v is ApprovalResponse =>
   isRecord(v) && isApproval(v.approval);
@@ -107,6 +129,8 @@ export class Live {
   private link: Link | null = null;
   /** Sessions whose messages are being sent, one after the other. */
   private readonly sending = new Set<string>();
+  /** The ID of a new chat that may or may not have reached the Mac. */
+  private attempt: { chat: string; clientReqId: string } | null = null;
   private callOffResend: () => void = () => undefined;
   private inFront = true;
   private hasStarted = false;
@@ -186,6 +210,7 @@ export class Live {
       this.callOffResend();
       this.sending.clear();
       this.drafts.clear();
+      this.attempt = null;
       this.forms.clear();
       sync.lineLost();
       connection.stop();
@@ -279,8 +304,7 @@ export class Live {
       await link.api.post(path, input, isApprovalResponse);
       this.forms.delete(id);
     } catch (error) {
-      const problem = error instanceof ApiError ? error.message : "Something went wrong.";
-      if (this.link === link) this.note(id, { isSending: false, problem });
+      if (this.link === link) this.note(id, { isSending: false, problem: problemOf(error) });
     }
   }
 
@@ -321,12 +345,62 @@ export class Live {
       const outbox = withCleared(this.store.getState().outbox, sessionId, clearedQueue);
       this.store.setState({ outbox });
     } catch (error) {
-      const problem = error instanceof ApiError ? error.message : "Something went wrong.";
-      result = { isSending: false, problem };
+      result = { isSending: false, problem: problemOf(error) };
     }
     if (this.link !== link) return;
     const { [sessionId]: _done, ...others } = this.store.getState().stops;
     this.store.setState({ stops: result ? { ...others, [sessionId]: result } : others });
+  }
+
+  /** Loads the folders and models. What is there already stays on screen meanwhile. */
+  async loadChoices(): Promise<void> {
+    const { link } = this;
+    if (!link) return;
+    const before = this.store.getState().choices;
+    const nothing = { folders: [], models: [] };
+    if (before?.state !== "ready") {
+      this.store.setState({ choices: { ...nothing, state: "loading" }, starting: null });
+    } else this.store.setState({ starting: null });
+    let choices: Choices;
+    try {
+      const [{ folders }, { models }] = await Promise.all([
+        link.api.get("/v1/folders", isFoldersResponse),
+        link.api.get("/v1/agents/pi/models", isModelsResponse),
+      ]);
+      choices = { state: "ready", folders, models };
+    } catch (error) {
+      if (before?.state === "ready") return;
+      choices = { ...nothing, state: "failed", problem: problemOf(error) };
+    }
+    if (this.link === link) this.store.setState({ choices });
+  }
+
+  /** Starts a chat and returns its ID, or null if that did not work. */
+  async startChat(chat: NewChat): Promise<string | null> {
+    const { link } = this;
+    if (!link || this.store.getState().starting?.isSending) return null;
+    this.store.setState({ starting: { isSending: true } });
+    // The same chat keeps its ID, so that trying again can't start a second one.
+    const same = JSON.stringify(chat);
+    if (this.attempt?.chat !== same) {
+      this.attempt = { chat: same, clientReqId: this.options.newId() };
+    }
+    const { clientReqId } = this.attempt;
+    try {
+      const body = { ...chat, agent: "pi", clientReqId };
+      const { session } = await link.api.post("/v1/sessions", body, isSessionResponse);
+      if (this.link !== link) return null;
+      this.attempt = null;
+      this.drafts.delete(NEW_CHAT);
+      this.store.setState({ starting: null });
+      return session.id;
+    } catch (error) {
+      if (this.link !== link) return null;
+      // The Mac can't tell what became of this one, so the next try is the person's decision.
+      if (error instanceof ApiError && error.code === "conflict") this.attempt = null;
+      this.store.setState({ starting: { isSending: false, problem: problemOf(error) } });
+      return null;
+    }
   }
 
   /** One at a time, so that they arrive in the order they were written. */
