@@ -151,7 +151,7 @@ class FakeSession implements AttachedSession {
     } catch (reason) {
       error = reason;
     }
-    this.endOpenItems();
+    this.endOpenItems(error instanceof Stopped);
     this.run = null;
     if (error instanceof Crashed) {
       this.alive = false;
@@ -266,7 +266,7 @@ class FakeSession implements AttachedSession {
     const card = this.item({ kind: "tool_call", status: "streaming", tool, approvalId });
     const answer = await this.ask(approvalId, question, signal);
     if (answer.decision !== "allow_once" && answer.decision !== "allow_always") {
-      this.end(card, { tool: { ...tool, resultPreview: "Denied" } });
+      this.end(card, { tool: { ...tool, resultPreview: "Denied", outcome: "denied" } });
       const why = answer.message ? ` You said: ${answer.message}` : "";
       return this.stream("assistant_text", `I did not do it.${why}`, signal);
     }
@@ -400,8 +400,12 @@ class FakeSession implements AttachedSession {
     });
   }
 
-  private endOpenItems(): void {
-    for (const item of [...this.openItems.values()]) this.end(item, { status: "error" });
+  private endOpenItems(isStopped: boolean): void {
+    for (const item of [...this.openItems.values()]) {
+      const tool =
+        isStopped && item.tool ? { ...item.tool, outcome: "stopped" as const } : item.tool;
+      this.end(item, { status: "error", tool });
+    }
   }
 
   private status(status: "running" | "idle" | "error", error?: string): void {

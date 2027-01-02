@@ -123,7 +123,7 @@ export function adapterSuite(name: string, options: SuiteOptions): void {
       await approvals.resolve(first, answer, "d_1");
       expect(await settled(id)).toBe("idle");
       expect(options.didRun(cwd)).toBe(false);
-      expect(card()).toMatchObject({ status: "done", tool: { resultPreview: "Denied" } });
+      expect(card()).toMatchObject({ status: "done", tool: { outcome: "denied" } });
       expect(card()?.tool?.isError).not.toBe(true);
       expect(texts(id, "assistant_text").join(" ")).toContain("Use bun instead");
     });
@@ -174,6 +174,8 @@ export function adapterSuite(name: string, options: SuiteOptions): void {
       expect(await sessions.stop(id)).toEqual({ clearedQueue: ["more"] });
       expect(status(id)).toBe("idle");
       expect(items(id).filter((item) => item.status === "streaming")).toEqual([]);
+      const card = items(id).find((item) => item.kind === "tool_call");
+      expect(card?.tool).toMatchObject({ outcome: "stopped" });
     });
 
     test("C32 stop during an approval finishes within 2 seconds, and nothing runs", async () => {
@@ -251,7 +253,7 @@ export function adapterSuite(name: string, options: SuiteOptions): void {
       await approvals.resolve(open[0]?.id ?? "", ALLOW, "d_1");
       expect(await settled(id)).toBe("idle");
       const cards = items(id).filter((item) => item.kind === "tool_call");
-      expect(cards.map((item) => item.tool?.resultPreview === "Denied")).toEqual([false, true]);
+      expect(cards.map((item) => item.tool?.outcome === "denied")).toEqual([false, true]);
     });
   });
 }

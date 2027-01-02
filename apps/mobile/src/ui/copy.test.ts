@@ -244,6 +244,7 @@ describe("tool summary", () => {
       detail: "bun test --bail",
       meta: "1.2s",
       failed: false,
+      done: true,
     });
     expect(toolSummary({ ...item, status: "streaming" }).meta).toBe("");
     expect(toolSummary({ ...item, durationMs: undefined }).meta).toBe("");
@@ -256,6 +257,16 @@ describe("tool summary", () => {
     });
     const tool = { callId: "c", name: "test" as const, title: "Ran bun test", isError: true };
     expect(toolSummary({ ...item, tool }).failed).toBe(true);
+  });
+
+  test("regression: a denied or stopped step looks neither done nor failed", () => {
+    const tool = { callId: "c", name: "bash", title: "sleep" };
+    const denied = { ...item, tool: { ...tool, outcome: "denied" } } as const;
+    expect(toolSummary(denied)).toMatchObject({ meta: "Denied", failed: false, done: false });
+    const stopped = { ...item, status: "error", tool: { ...tool, outcome: "stopped" } } as const;
+    expect(toolSummary(stopped)).toMatchObject({ meta: "Stopped", failed: false, done: false });
+    expect(toolSummary(item).done).toBe(true);
+    expect(toolSummary({ ...item, status: "error" }).done).toBe(false);
   });
 
   test("a diff replaces the subtitle, and a missing tool still has a title", () => {

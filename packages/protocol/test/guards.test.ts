@@ -515,6 +515,11 @@ describe("guard edge cases (full branch coverage)", () => {
     expect(isTimelineItem({ ...item, tool: { callId: 1, name: "edit", title: "x" } })).toBe(false);
     expect(isTimelineItem({ ...item, tool: { callId: "c", name: 1, title: "x" } })).toBe(false);
     expect(isTimelineItem({ ...item, tool: { callId: "c", name: "edit", title: 1 } })).toBe(false);
+    const tool = { callId: "c", name: "edit", title: "x" };
+    for (const outcome of ["denied", "stopped", undefined]) {
+      expect(isTimelineItem({ ...item, tool: { ...tool, outcome } })).toBe(true);
+    }
+    expect(isTimelineItem({ ...item, tool: { ...tool, outcome: "lost" } })).toBe(false);
     expect(isTimelineItem({ ...item, diff: "nope" })).toBe(false);
     expect(isTimelineItem({ ...item, diff: { files: "nope" } })).toBe(false);
     expect(isTimelineItem({ ...item, image: "nope" })).toBe(false);

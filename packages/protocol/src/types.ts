@@ -144,6 +144,8 @@ export interface TimelineItem {
     output?: string;
     truncated?: boolean;
     isError?: boolean;
+    /** Why it did not run to its end, if a person decided that. */
+    outcome?: "denied" | "stopped";
   };
   diff?: {
     files: Array<{

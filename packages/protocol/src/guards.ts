@@ -397,7 +397,13 @@ function isDiff(v: unknown): boolean {
 }
 
 function isTool(v: unknown): boolean {
-  return isRecord(v) && isString(v.callId) && isString(v.name) && isString(v.title);
+  return (
+    isRecord(v) &&
+    isString(v.callId) &&
+    isString(v.name) &&
+    isString(v.title) &&
+    (v.outcome === undefined || isOneOf(v.outcome, ["denied", "stopped"]))
+  );
 }
 
 function isImage(v: unknown): boolean {

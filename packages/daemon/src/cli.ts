@@ -120,7 +120,7 @@ function describeItem(item: TimelineItem): string | null {
     case "notice":
       return item.notice ? `notice: ${item.notice.text}` : null;
     case "tool_call":
-      return `${item.tool?.title ?? "tool"} -> ${item.tool?.resultPreview?.trim() ?? "done"}`;
+      return `${item.tool?.title ?? "tool"} -> ${item.tool?.resultPreview?.trim() ?? item.tool?.outcome ?? "done"}`;
     default:
       return null;
   }

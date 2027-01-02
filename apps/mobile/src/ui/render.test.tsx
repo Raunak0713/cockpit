@@ -375,6 +375,10 @@ describe("session parts", () => {
     expect(text(html(<ToolCard item={item} />))).toContain("Ran bun test|1.2s|12 passed");
     expect(text(html(<ToolCard item={{ ...item, status: "error" }} />))).toContain("Failed");
     expect(text(html(<ToolCard item={{ ...item, status: "streaming" }} />))).not.toContain("1.2s");
+    const tool = { ...item.tool, callId: "c", name: "edit", title: "a.ts" };
+    const denied = { ...tool, resultPreview: "Denied", outcome: "denied" } as const;
+    // Said once, next to the title.
+    expect(text(html(<ToolCard item={{ ...item, tool: denied }} />))).toBe("|a.ts|Denied|");
   });
 
   test("a changed file leads with its name and hides empty counts", () => {
@@ -547,6 +551,7 @@ describe("screens", () => {
     expect(event({ kind: "notice", notice })).toContain("Look here");
     expect(event({ kind: "notice", notice: { ...notice, severity: "info" } })).toContain("Look");
     expect(event({ kind: "turn_summary" })).toContain("Completed");
+    expect(event({ kind: "turn_summary", text: "Stopped" })).toBe("|Stopped|");
     expect(event({ kind: "image" })).toContain("A picture");
     expect(event({ kind: "approval" })).toBe("");
   });

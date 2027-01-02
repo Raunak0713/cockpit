@@ -11,9 +11,11 @@ import { Icon } from "./Icon.tsx";
 /** One step the agent took: outcome mark, what it did, how long, and its files or result. */
 export function ToolCard({ item, mode = "dark" }: { item: TimelineItem; mode?: "dark" | "light" }) {
   const colors = palette(mode);
-  const { title, detail, meta, failed } = toolSummary(item);
+  const { title, detail, meta, failed, done } = toolSummary(item);
   const [open, setOpen] = useState(false);
-  const { resultPreview, output = resultPreview, truncated } = item.tool ?? {};
+  const { tool } = item;
+  const resultPreview = tool?.resultPreview === meta ? undefined : tool?.resultPreview;
+  const { output = resultPreview, truncated } = tool ?? {};
   const result = item.diff ? undefined : open ? output : resultPreview;
   const markColor = failed ? colors["status.error"] : colors["text.tertiary"];
   return (
@@ -30,7 +32,7 @@ export function ToolCard({ item, mode = "dark" }: { item: TimelineItem; mode?: "
           {item.status === "streaming" ? (
             <ActivityBars color={colors["status.running"]} size={12} />
           ) : (
-            <Icon name={failed ? "close" : "check"} color={markColor} size={13} />
+            <Icon name={done ? "check" : "close"} color={markColor} size={13} />
           )}
         </View>
         <Text

@@ -35,7 +35,7 @@ export const TimelineEntry = memo(function TimelineEntry({ item }: { item: Timel
       if (notice?.severity === "error") return <Problem text={notice.text} />;
       return <MessageBubble role="system" text={notice?.text ?? text} />;
     case "turn_summary":
-      return <MessageBubble role="system" text={notice?.text ?? "Completed"} />;
+      return <MessageBubble role="system" text={notice?.text || text || "Completed"} />;
     case "image":
       return <MessageBubble role="system" text="A picture, which the app can't show yet" />;
     default:
