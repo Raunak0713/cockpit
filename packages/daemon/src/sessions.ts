@@ -4,6 +4,7 @@ import { basename, relative, sep } from "node:path";
 import {
   type AgentKind,
   type Approval,
+  type ApprovalMode,
   type CreateSessionInput,
   type Folder,
   type ModelChoice,
@@ -228,6 +229,15 @@ export class SessionManager {
     if (!entry) return;
     await this.stop(id);
     if (this.entries.get(id) === entry) await this.release(entry);
+  }
+
+  /** From now on. What is being asked already still waits for its answer. */
+  setMode(id: string, approvalMode: ApprovalMode): Session {
+    this.get(id);
+    if (!this.hub.emit({ type: "session_patch", sessionId: id, patch: { approvalMode } })) {
+      throw new CockpitError("internal", "This could not be saved.");
+    }
+    return this.get(id);
   }
 
   /** True only for the stand-in agent. */

@@ -1,6 +1,6 @@
 // The pi adapter with the real pi program and a stand-in model. Spec: PLAN.md M3-04 and M3-06.
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PiAdapter, type PiAdapterOptions, readModel } from "../../src/adapters/pi.ts";
 import { whyAllowed } from "../../src/approvals.ts";
@@ -41,6 +41,7 @@ const model = startModel((request) => {
       ["bash", { command: `echo one >> ${MARKER}` }],
       ["bash", { command: `echo two >> ${MARKER}` }],
     ],
+    put: [["write", { path: rest.join(" "), content: "new" }]],
     look: [["bash", { command: rest.join(" ") }]],
     fail: { status: 400 },
   };
@@ -270,6 +271,32 @@ describe("pi's own ways", () => {
     expect((await pending(id))[0]?.command).toBe(`ls -l; touch ${MARKER}`);
     await sessions.stop(id);
     expect(existsSync(join(cwd, MARKER))).toBe(false);
+  });
+
+  test("auto edits change ordinary files without a question, and no protected ones", async () => {
+    const { create, send, settled, items, hub, pending, cwd, sessions } = start();
+    const { id } = await create("put early.ts");
+    await pending(id);
+    await sessions.stop(id);
+    sessions.setMode(id, "auto_edits");
+    await send(id, "put src/new.ts");
+    await settled(id);
+    expect(readFileSync(join(cwd, "src/new.ts"), "utf8")).toBe("new");
+    expect(items(id).flatMap(({ diff }) => diff?.files ?? [])).toMatchObject([
+      { path: "src/new.ts", additions: 1 },
+    ]);
+    for (const path of [".env", "package.json", "../away.ts"]) {
+      await send(id, `put ${path}`);
+      await pending(id);
+      await sessions.stop(id);
+      expect(existsSync(join(cwd, path))).toBe(false);
+    }
+    sessions.setMode(id, "ask");
+    await send(id, "put src/other.ts");
+    expect(await pending(id)).toHaveLength(1);
+    expect(hub.getSession(id)?.status).toBe("needs_you");
+    await sessions.stop(id);
+    expect(existsSync(join(cwd, "src/other.ts"))).toBe(false);
   });
 
   test("lists the models of this pi", async () => {

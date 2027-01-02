@@ -714,3 +714,31 @@ describe("always allow", () => {
     expect(told).toEqual([["a", ALLOW]]);
   });
 });
+
+describe("auto edits", () => {
+  const cwd = realpathSync(folders.make());
+  const edit = (path: string, extra: Partial<Approval> = {}) =>
+    approval("a", {
+      ...{ kind: "file_change", command: undefined, cwd, files: [{ path }] },
+      ...{ risk: ["writes_files"], ...extra },
+    });
+  const why = (asked: Approval, approvalMode?: "ask" | "auto_edits") =>
+    whyAllowed(asked, session("s_1", { cwd, ...(approvalMode ? { approvalMode } : {}) }));
+
+  test("only count where they were turned on", () => {
+    expect(why(edit("a.ts"), "auto_edits")).toBe("auto edits");
+    expect([why(edit("a.ts"), "ask"), why(edit("a.ts"))]).toEqual([null, null]);
+  });
+
+  test("never cover protected files, other folders, commands, or what is hard to check", () => {
+    const others = [
+      ...[edit(".env"), edit("package.json"), edit("../a.ts"), edit("a.ts", { files: [] })],
+      edit("a.ts", { files: [{ path: "a.ts" }, { path: "AGENTS.md" }] }),
+      edit("a.ts", { risk: ["writes_files", "opaque"] }),
+      edit("a.ts", { cwd: "/" }),
+      approval("a", { cwd, command: "touch a.ts" }),
+      edit("a.ts", { kind: "confirm" }),
+    ];
+    for (const other of others) expect([other, why(other, "auto_edits")]).toEqual([other, null]);
+  });
+});

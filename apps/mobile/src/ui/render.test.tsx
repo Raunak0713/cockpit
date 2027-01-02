@@ -120,6 +120,7 @@ const inbox = (extra: Partial<InboxState> = {}, now = 0): string => {
           outbox: [],
           stops: {},
           choices: null,
+          modes: {},
           rules: null,
           starting: null,
         }),
@@ -144,7 +145,7 @@ const conversation = (id: string, extra: Partial<SessionViewProps> = {}): string
       hasLoaded
       {...{ onBack: nothing, onReview: nothing, onAnswer: nothing, onSend: nothing }}
       {...{ onDraft: nothing, onStop: nothing, onOlder: nothing, onTryAgain: nothing }}
-      {...{ onSendAgain: nothing, onDiscard: nothing }}
+      {...{ onSendAgain: nothing, onDiscard: nothing, onAutoEdits: nothing }}
       {...extra}
     />,
   );
@@ -609,6 +610,20 @@ describe("screens", () => {
     }
     expect(labels(markup).filter((label) => label === "Send again").length).toBe(1);
     expect(labels(markup).filter((label) => label === "Remove").length).toBe(2);
+  });
+
+  test("a chat with pi shows whether edits ask first, and why that could not be changed", () => {
+    const id = "s_pi_migrate";
+    const pi = applyEvents(initialState(), buildMockSessionEvents(id)).sessions[id];
+    if (!pi) throw new Error("no sample session");
+    const show = (approvalMode: "ask" | "auto_edits", mode?: Answer) =>
+      conversation(pi.id, { session: { ...pi, approvalMode }, mode });
+    expect(text(show("ask"))).toContain("Asks first");
+    expect(labels(show("ask"))).toContain("Edit files without asking");
+    expect(text(show("auto_edits"))).toContain("Auto edits");
+    expect(text(show("ask", { isSending: false, problem: "Broken." }))).toContain("Broken.");
+    const codex = conversation(pi.id, { session: { ...pi, agent: "codex" } });
+    expect(labels(codex)).not.toContain("Edit files without asking");
   });
 
   test("a conversation says when it loads, failed, goes on or is empty", () => {

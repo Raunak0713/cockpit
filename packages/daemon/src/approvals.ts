@@ -20,6 +20,7 @@ import type { Logger } from "./util/log.ts";
 import { looksOnly } from "./util/look-only.ts";
 import { redactForLog } from "./util/redact.ts";
 import { isPathOutsideRepo, normalizeRisks, riskChipsForApproval } from "./util/risk.ts";
+import { isSafeEdit } from "./util/safe-edit.ts";
 
 /** Hands the answer to the agent. Resolves once the agent has it. */
 export type Deliver = (approval: Approval, answer: ResolveApprovalInput) => Promise<void>;
@@ -122,10 +123,15 @@ export function canRemember(approval: Approval, { cwd }: Session): boolean {
 }
 
 /** What may happen without a question, for the daemon. Anything that looks like a risk still asks. */
-export function whyAllowed(approval: Approval, { cwd }: Session): string | null {
-  const { kind, command = "", risk } = approval;
-  if (kind !== "command" || risk.join() !== "runs_command" || approval.cwd !== cwd) return null;
-  return looksOnly(command, cwd) ? "only looks" : null;
+export function whyAllowed(approval: Approval, { cwd, approvalMode }: Session): string | null {
+  const { kind, command = "", files = [], risk } = approval;
+  if (approval.cwd !== cwd) return null;
+  if (kind === "command" && risk.join() === "runs_command") {
+    return looksOnly(command, cwd) ? "only looks" : null;
+  }
+  const isEdit = kind === "file_change" && risk.join() === "writes_files" && files.length > 0;
+  if (!isEdit || approvalMode !== "auto_edits") return null;
+  return files.every(({ path }) => isSafeEdit(path, cwd)) ? "auto edits" : null;
 }
 
 export class ApprovalManager {

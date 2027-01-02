@@ -546,3 +546,20 @@ test("lists what is always allowed, and removes one for good", async () => {
     { action: "rule.remove", deviceId: phone.id, detail: "bun test" },
   ]);
 });
+
+test("auto edits are turned on and off for one chat, and that is written down", async () => {
+  const { call, create, hub, store, phone } = start();
+  const { id } = await create();
+  const other = await create();
+  const on = await call(`POST /v1/sessions/${id}/mode`, { approvalMode: "auto_edits" });
+  expect(on.body).toMatchObject({ session: { id, approvalMode: "auto_edits" } });
+  expect(hub.getSession(other.id)?.approvalMode).toBe("ask");
+  expect(store.listAudit(1)).toMatchObject([
+    { action: "mode.auto_edits", sessionId: id, deviceId: phone.id },
+  ]);
+  await call(`POST /v1/sessions/${id}/mode`, { approvalMode: "ask" });
+  expect(hub.getSession(id)?.approvalMode).toBe("ask");
+  expectError(await call(`POST /v1/sessions/${id}/mode`, { approvalMode: "all" }), "bad_request");
+  const gone = await call("POST /v1/sessions/s_x/mode", { approvalMode: "auto_edits" });
+  expectError(gone, "not_found");
+});

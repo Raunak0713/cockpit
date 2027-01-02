@@ -52,6 +52,7 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
     me: () => Response.json({}),
     messages: async (): Promise<Response> => Response.json({ status: "sent" }),
     stop: async (): Promise<Response> => Response.json({ clearedQueue: [] }),
+    mode: async (): Promise<Response> => Response.json({ session: session() }),
     rules: async (): Promise<Response> => Response.json({ rules: [RULE] }),
     unrule: async (): Promise<Response> => new Response(null, { status: 204 }),
     folders: async (): Promise<Response> => Response.json({ folders: [FOLDER] }),
@@ -84,6 +85,7 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
           calls.push({ path, body: body ? JSON.parse(String(body)) : undefined });
           if (path === "/v1/snapshot") return Response.json(SNAPSHOT);
           if (path === "/v1/me") return replies.me();
+          if (path.endsWith("/mode")) return replies.mode();
           if (path === "/v1/rules") return replies.rules();
           if (path.startsWith("/v1/rules/")) return replies.unrule();
           if (path === "/v1/folders") return replies.folders();
@@ -803,5 +805,60 @@ describe("what is always allowed", () => {
     await lonely.live.loadRules();
     await lonely.live.removeRule("r_1");
     expect([lonely.calls, lonely.now().rules]).toEqual([[], null]);
+  });
+});
+
+describe("auto edits", () => {
+  const PATH = "/v1/sessions/s_1/mode";
+
+  test("take the owner of the phone to turn on, and nobody to turn off", async () => {
+    const { live, load, calls, asked, person, now } = start();
+    await load();
+    calls.length = 0;
+    person.says = async () => ({ success: false, error: "user_cancel" });
+    await live.setAutoEdits("s_1", true);
+    expect(asked).toEqual(['Let the agent edit files in "Fruit shop" without asking?']);
+    expect([calls.length, now().modes.s_1?.isSending]).toEqual([0, false]);
+    expect(now().modes.s_1?.problem).toContain("didn't confirm");
+    person.says = async () => ({ success: true });
+    const both = [live.setAutoEdits("s_1", true), live.setAutoEdits("s_1", true)];
+    expect(now().modes).toEqual({ s_1: { isSending: true } });
+    await Promise.all(both);
+    await live.setAutoEdits("s_1", false);
+    expect(asked.length).toBe(2);
+    expect(calls).toEqual([
+      { path: PATH, body: { approvalMode: "auto_edits" } },
+      { path: PATH, body: { approvalMode: "ask" } },
+    ]);
+    expect(now().modes).toEqual({});
+  });
+
+  test("say why it did not work, and do nothing for a chat that isn't there", async () => {
+    const { live, load, calls, now, replies } = start();
+    await live.setAutoEdits("s_1", false);
+    await load();
+    calls.length = 0;
+    await live.setAutoEdits("s_9", false);
+    expect(calls).toEqual([]);
+    replies.mode = async () => refusal("internal", "Broken.", 500);
+    await live.setAutoEdits("s_1", false);
+    expect(now().modes).toEqual({ s_1: { isSending: false, problem: "Broken." } });
+  });
+
+  test("are not turned on at another Mac than the one that was meant", async () => {
+    const { live, load, calls, person, now } = start();
+    await load();
+    calls.length = 0;
+    let confirm = (_: PersonResult): void => undefined;
+    person.says = () =>
+      new Promise((resolve) => {
+        confirm = resolve;
+      });
+    const sent = live.setAutoEdits("s_1", true);
+    live.connect({ ...LOGIN, token: "new" });
+    confirm({ success: true });
+    await sent;
+    expect(calls.filter(({ path }) => path === PATH)).toEqual([]);
+    expect(now().modes).toEqual({});
   });
 });

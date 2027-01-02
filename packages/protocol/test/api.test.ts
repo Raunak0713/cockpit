@@ -14,6 +14,7 @@ import {
   isRulesResponse,
   isSendMessageResponse,
   isSessionResponse,
+  isSetModeRequest,
   isStopResponse,
   MAX_DEVICE_NAME_CHARS,
 } from "../src/api.ts";
@@ -242,6 +243,14 @@ describe("answers to a message and a stop", () => {
     for (const bad of [null, {}, { rules: {} }, { rules: [null] }]) {
       expect(isRulesResponse(bad)).toBe(false);
     }
+  });
+
+  test("isSetModeRequest takes the modes there are", () => {
+    for (const approvalMode of ["ask", "auto_edits"]) {
+      expect(isSetModeRequest({ approvalMode })).toBe(true);
+    }
+    for (const bad of [null, {}, { approvalMode: "all" }])
+      expect(isSetModeRequest(bad)).toBe(false);
   });
 
   test("isStopResponse takes a list of texts", () => {

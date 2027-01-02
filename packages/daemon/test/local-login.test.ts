@@ -77,3 +77,18 @@ test("only the real token works, and the device is in no list", async () => {
   expect(LOCAL_DEVICE_ID).toBe("local");
   await stop();
 });
+
+test("an agent can't turn off its own questions with that token, but may turn them on", async () => {
+  const { call, token, phone, hub, cwd, stop } = await setup(new RealAgent());
+  const [{ id } = { id: "" }] = hub.inboxSnapshot().sessions;
+  const set = (as: string, approvalMode: string) =>
+    call(`/v1/sessions/${id}/mode`, as, { approvalMode });
+  expect((await set(token, "auto_edits")).status).toBe(403);
+  const fresh = { agent: "pi", cwd, approvalMode: "auto_edits" };
+  expect((await call("/v1/sessions", token, fresh)).status).toBe(403);
+  expect(hub.inboxSnapshot().sessions.map(({ approvalMode }) => approvalMode)).toEqual(["ask"]);
+  expect((await set(phone.token, "auto_edits")).status).toBe(200);
+  expect((await set(token, "ask")).status).toBe(200);
+  expect(hub.getSession(id)?.approvalMode).toBe("ask");
+  await stop();
+});

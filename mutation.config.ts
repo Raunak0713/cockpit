@@ -123,6 +123,12 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "daemon/util-safe-edit",
+      file: "packages/daemon/src/util/safe-edit.ts",
+      test: "packages/daemon/test/util/safe-edit.test.ts",
+      threshold: 80,
+    },
+    {
       name: "daemon/sessions",
       file: "packages/daemon/src/sessions.ts",
       test: "packages/daemon/test/sessions.test.ts",

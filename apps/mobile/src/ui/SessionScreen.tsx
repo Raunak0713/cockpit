@@ -55,11 +55,12 @@ export function SessionScreen({ id }: { id: string }) {
     live.read(id);
     return () => live.read(null);
   }, [id]);
-  const state = useLive(({ app, answers, stops, outbox, reading, status, hasLoaded }) => {
+  const state = useLive(({ app, answers, stops, modes, outbox, reading, status, hasLoaded }) => {
     const approval = pendingApprovalForSession(app, id);
     return {
       ...{ session: app.sessions[id], items: app.itemsBySession[id], approval, outbox },
       ...{ answer: approval ? answers[approval.id] : undefined, stop: stops[id] },
+      mode: modes[id],
       ...{ reading, status, hasLoaded },
     };
   });
@@ -75,6 +76,7 @@ export function SessionScreen({ id }: { id: string }) {
       onSend={(text, disposition) => live.send(id, text, disposition)}
       onDraft={(text) => void live.drafts.set(id, text)}
       onStop={() => void live.stop(id)}
+      onAutoEdits={(isOn) => void live.setAutoEdits(id, isOn)}
       onOlder={() => void live.readOlder()}
       onTryAgain={() => live.tryAgain()}
       onSendAgain={(message) => live.sendAgain(message)}
@@ -91,6 +93,8 @@ export interface ConversationProps {
   approval: Approval | null;
   answer?: Answer;
   stop?: Answer;
+  /** While auto edits are being turned on or off. */
+  mode?: Answer;
   status: ConnectionStatus;
   draft?: string;
   onBack: () => void;
@@ -99,6 +103,7 @@ export interface ConversationProps {
   onSend: (text: string, disposition: OutMessage["disposition"]) => void;
   onDraft: (text: string) => void;
   onStop: () => void;
+  onAutoEdits: (isOn: boolean) => void;
   onOlder: () => void;
   onTryAgain: () => void;
   onSendAgain: (clientMsgId: string) => void;
@@ -130,6 +135,7 @@ function Conversation({
   approval,
   answer,
   stop,
+  mode,
   status,
   draft,
   ...on
@@ -168,6 +174,7 @@ function Conversation({
     };
   }, [snapAfterLayout]);
 
+  const isAuto = session.approvalMode === "auto_edits";
   const isAway = awayFrom !== null;
   const newest = items.at(-1)?.id ?? "";
   const running = session.status === "running" || session.status === "needs_you";
@@ -206,7 +213,34 @@ function Conversation({
         {session.status === "needs_you" || (running && session.lastLine) ? null : (
           <StatusChip status={session.status} />
         )}
+        {session.agent === "pi" ? (
+          <PressableScale
+            accessibilityRole="switch"
+            accessibilityLabel="Edit files without asking"
+            selected={isAuto}
+            disabled={mode?.isSending}
+            onPress={() => on.onAutoEdits(!isAuto)}
+            style={styles.mode}
+          >
+            <Text
+              style={[
+                typography("caption"),
+                { color: isAuto ? colors["status.running"] : colors["text.tertiary"] },
+              ]}
+            >
+              {isAuto ? "Auto edits" : "Asks first"}
+            </Text>
+          </PressableScale>
+        ) : null}
       </View>
+      {mode?.problem ? (
+        <Text
+          accessibilityRole="alert"
+          style={[typography("caption"), styles.link, { color: colors["danger.fg"] }]}
+        >
+          {mode.problem}
+        </Text>
+      ) : null}
       {status === "live" ? null : (
         <Text
           accessibilityRole="alert"
@@ -460,6 +494,11 @@ const styles = StyleSheet.create({
     paddingLeft: 6,
     paddingRight: 16,
     paddingBottom: 8,
+  },
+  mode: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 8,
   },
   backButton: {
     width: 44,

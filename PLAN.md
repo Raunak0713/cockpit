@@ -1720,14 +1720,17 @@ use it for a few days before M4.
      | Auto edits | Ask | Allowed, shown as a diff | Ask |
 
   2. Auto edits never covers `.git`, `.env`, git hooks, CI files, `package.json`, or agent config such
-     as `AGENTS.md` and `.pi/`. Editing those can lead to code running later.
+     as `AGENTS.md` and `.pi/`. Editing those can lead to code running later. `src/util/safe-edit.ts`
+     goes further: every name that starts with a dot, lock files, `Makefile` and the like, links,
+     programs, and names with unusual characters ask too.
   3. Resolve links before deciding whether a file is inside the repo.
   4. Decide in the daemon, not in the extension. The gate always asks, and the daemon answers at once
      when the mode or a rule allows it. That keeps one audit trail.
   5. "Always allow" for pi creates a rule for one exact command in one repo. No wildcards.
-  6. Never offer it for destructive or opaque commands.
+  6. Never offer it for destructive or opaque commands, for places outside the project, for secrets, or
+     for a command with a variable or a wildcard.
   7. Turning on Auto edits or adding a rule needs Face ID.
-  8. List rules in Settings, each with a remove button. Write their use to the audit log.
+  8. List rules on a screen of their own, each with a remove button. Write their use to the audit log.
   9. Show the mode in the session header whenever it isn't Ask.
   10. Done: in every mode, a few commands that only look run without asking: `pwd`, `ls`, `git status`,
       `git branch` and `git log`, each with a few known options. `src/util/look-only.ts` has the list.
@@ -2643,7 +2646,7 @@ Tick a task in the same commit that finishes it.
 - [ ] M4-03 Resume and history
 - [ ] M4-04 Hand off to the Mac
 - [ ] M4-05 Session controls
-- [ ] M4-06 Approval modes and rules
+- [x] M4-06 Approval modes and rules
 - [ ] M4-07 Readable output
 - [ ] M4-08 Settings
 - [ ] M4-09 Errors and empty states

@@ -5,6 +5,7 @@ import {
   isAgentKind,
   isAnswers,
   isApproval,
+  isApprovalMode,
   isBoolean,
   isNonEmptyString,
   isOptionalString,
@@ -17,6 +18,7 @@ import {
 import type {
   AgentKind,
   Approval,
+  ApprovalMode,
   ClientFrame,
   InboxSnapshot,
   ItemsPage,
@@ -102,6 +104,11 @@ export type SendMessageRequest = Omit<SendMessageInput, "sessionId">;
 /** `maybe_sent`: the daemon crashed before saving the result, so the person decides. */
 export interface SendMessageResponse {
   status: "sent" | "maybe_sent";
+}
+
+/** `POST /v1/sessions/:id/mode` */
+export interface SetModeRequest {
+  approvalMode: ApprovalMode;
 }
 
 /** `POST /v1/sessions/:id/stop`. The messages that were still queued, so the text isn't lost. */
@@ -227,6 +234,10 @@ export function isResolveApprovalInput(v: unknown): v is ResolveApprovalInput {
 
 export function isSendMessageResponse(v: unknown): v is SendMessageResponse {
   return isRecord(v) && (v.status === "sent" || v.status === "maybe_sent");
+}
+
+export function isSetModeRequest(v: unknown): v is SetModeRequest {
+  return isRecord(v) && isApprovalMode(v.approvalMode);
 }
 
 export function isStopResponse(v: unknown): v is StopResponse {

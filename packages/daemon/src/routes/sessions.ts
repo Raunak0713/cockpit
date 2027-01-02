@@ -1,19 +1,32 @@
 import {
+  type AgentKind,
   type ItemsPage,
   isCreateSessionInput,
   isRecord,
   isSendMessageInput,
+  isSetModeRequest,
   type SendMessageResponse,
   type Session,
   type SessionResponse,
   type StopResponse,
 } from "@cockpit/protocol";
+import { LOCAL_DEVICE_ID } from "../auth.ts";
 import { CockpitError } from "../errors.ts";
 import { type Hub, PAGE_ITEMS } from "../hub.ts";
 import { pageSize, wholeNumber } from "./query.ts";
-import type { Route } from "./route.ts";
+import type { Route, RouteContext } from "./route.ts";
 
 const MAX_PAGE_ITEMS = 200;
+
+/**
+ * Agents run as the same user, so they can read the token of the command line tool. They must not get
+ * to decide that nobody has to be asked.
+ */
+function checkMayRelax({ sessions, device }: RouteContext, agent: AgentKind): void {
+  if (device.id === LOCAL_DEVICE_ID && !sessions.isFake(agent)) {
+    throw new CockpitError("forbidden", "Only your phone can turn this on.");
+  }
+}
 
 function find(hub: Hub, id: string): Session {
   const session = hub.getSession(id);
@@ -39,10 +52,12 @@ export const sessionRoutes: Route[] = [
   {
     method: "POST",
     path: "/v1/sessions",
-    handle: async ({ hub, sessions, requests, body }): Promise<SessionResponse> => {
+    handle: async (context): Promise<SessionResponse> => {
+      const { hub, sessions, requests, body } = context;
       if (!isCreateSessionInput(body)) {
         throw new CockpitError("bad_request", "That is not a valid session.");
       }
+      if (body.approvalMode === "auto_edits") checkMayRelax(context, body.agent);
       const { clientReqId } = body;
       if (!clientReqId) return { session: await sessions.create(body) };
       // Only the ID is kept, so that a repeat gets the session as it is now.
@@ -78,6 +93,20 @@ export const sessionRoutes: Route[] = [
       };
       const result = await requests.once(`message:${id}:${message.clientMsgId}`, work);
       return result.known ? result.value : { status: "maybe_sent" };
+    },
+  },
+  {
+    method: "POST",
+    path: "/v1/sessions/:id/mode",
+    handle: (context): SessionResponse => {
+      const { hub, sessions, store, device, id, body } = context;
+      if (!isSetModeRequest(body)) throw new CockpitError("bad_request", "There is no such mode.");
+      const { approvalMode } = body;
+      if (approvalMode === "auto_edits") checkMayRelax(context, find(hub, id).agent);
+      const session = sessions.setMode(id, approvalMode);
+      const action = `mode.${approvalMode}`;
+      store.addAudit({ at: Date.now(), action, sessionId: id, deviceId: device.id });
+      return { session };
     },
   },
   {

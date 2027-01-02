@@ -90,6 +90,8 @@ export interface LiveState {
   outbox: OutMessage[];
   /** Runs that were stopped here, by session, until the Mac says that they ended. */
   stops: Record<string, Answer>;
+  /** Chats in which auto edits are being turned on or off here, and why that did not work. */
+  modes: Record<string, Answer>;
   /** What a new chat can be made of. Null until somebody wants to know. */
   choices: Choices | null;
   /** The new chat that is being started, or why that did not work. */
@@ -113,6 +115,7 @@ export interface LiveOptions {
 const NOTHING: LiveState = {
   ...{ phase: "opening", macName: "", status: "connecting", hasLoaded: false },
   ...{ app: initialState(), answers: {}, reading: null, outbox: [], stops: {} },
+  modes: {},
   ...{ choices: null, starting: null, rules: null },
 };
 
@@ -448,6 +451,34 @@ export class Live {
       if (error instanceof ApiError && error.code === "conflict") this.attempt = null;
       this.store.setState({ starting: { isSending: false, problem: problemOf(error) } });
       return null;
+    }
+  }
+
+  /** Turning it on takes the owner of the phone. The screens show it once the Mac says so. */
+  async setAutoEdits(sessionId: string, isOn: boolean): Promise<void> {
+    const { link } = this;
+    const { modes, app } = this.store.getState();
+    const session = app.sessions[sessionId];
+    if (!link || !session || modes[sessionId]?.isSending) return;
+    const show = (mode: Answer | null) => {
+      if (this.link !== link) return;
+      const { [sessionId]: _before, ...others } = this.store.getState().modes;
+      this.store.setState({ modes: mode ? { ...others, [sessionId]: mode } : others });
+    };
+    show({ isSending: true });
+    if (isOn) {
+      const question = `Let the agent edit files in "${session.title}" without asking?`;
+      const problem = await checkPerson(this.options.askPerson, question);
+      if (problem) return show({ isSending: false, problem });
+      if (this.link !== link) return;
+    }
+    try {
+      const path = `/v1/sessions/${encodeURIComponent(sessionId)}/mode`;
+      const body = { approvalMode: isOn ? "auto_edits" : "ask" };
+      await link.api.post(path, body, isSessionResponse);
+      show(null);
+    } catch (error) {
+      show({ isSending: false, problem: problemOf(error) });
     }
   }
 
