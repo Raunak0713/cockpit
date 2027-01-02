@@ -177,6 +177,14 @@ export function isResolveApprovalInput(v: unknown): v is ResolveApprovalInput {
   return isAnswers(v.answers) && Object.values(v.answers).flat().every(isShortText);
 }
 
+export function isSendMessageResponse(v: unknown): v is SendMessageResponse {
+  return isRecord(v) && (v.status === "sent" || v.status === "maybe_sent");
+}
+
+export function isStopResponse(v: unknown): v is StopResponse {
+  return isRecord(v) && Array.isArray(v.clearedQueue) && v.clearedQueue.every(isString);
+}
+
 export function isInboxSnapshot(v: unknown): v is InboxSnapshot {
   if (!isRecord(v)) return false;
   if (!isNonEmptyString(v.daemonId) || !isSeq(v.seq)) return false;

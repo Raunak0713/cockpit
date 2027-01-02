@@ -38,6 +38,7 @@ mock.module("expo-secure-store", () => ({
   setItemAsync: async () => undefined,
   deleteItemAsync: async () => undefined,
 }));
+mock.module("expo-crypto", () => ({ randomUUID: () => crypto.randomUUID() }));
 /** What iOS says about the camera. Null means that it has not answered yet. */
 let camera: { granted: boolean; canAskAgain: boolean } | null = null;
 mock.module("expo-camera", () => ({
@@ -94,7 +95,10 @@ const inbox = (extra: Partial<InboxState> = {}, now = 0): string => {
   const link = { phase: "paired", macName: "My Mac", status: "live", hasLoaded: true } as const;
   return html(
     <InboxView
-      state={{ ...inboxState({ ...link, app, answers: {}, reading: null }), ...extra }}
+      state={{
+        ...inboxState({ ...link, app, answers: {}, reading: null, outbox: [], stops: {} }),
+        ...extra,
+      }}
       now={now}
     />,
   );

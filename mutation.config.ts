@@ -212,6 +212,12 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "app/state-outbox",
+      file: "apps/mobile/src/state/outbox.ts",
+      test: ["apps/mobile/src/state/outbox.test.ts"],
+      threshold: 80,
+    },
+    {
       name: "app/state-live",
       file: "apps/mobile/src/state/live.ts",
       test: ["apps/mobile/src/state/live.test.ts"],

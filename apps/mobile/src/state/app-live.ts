@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { createApi } from "../net/api.ts";
@@ -10,6 +11,8 @@ export const live = new Live({
   vault: keychain,
   api: (login) => createApi(login),
   openLine: (login) => openLine(login),
+  // Hermes has no crypto of its own.
+  newId: () => `cm_${randomUUID()}`,
 });
 
 /** Draws again only if one of the values in the picked object is a different one. */

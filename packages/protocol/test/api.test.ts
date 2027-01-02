@@ -9,6 +9,8 @@ import {
   isPairExchangeRequest,
   isPairExchangeResponse,
   isResolveApprovalInput,
+  isSendMessageResponse,
+  isStopResponse,
   MAX_DEVICE_NAME_CHARS,
 } from "../src/api.ts";
 import { MAX_PROMPT_CHARS } from "../src/guards.ts";
@@ -175,6 +177,25 @@ describe("snapshots", () => {
   });
 });
 
+describe("answers to a message and a stop", () => {
+  test("isSendMessageResponse takes only the two results we know", () => {
+    for (const status of ["sent", "maybe_sent"]) {
+      expect(isSendMessageResponse({ status })).toBe(true);
+    }
+    for (const bad of [null, {}, { status: "lost" }, "sent"]) {
+      expect(isSendMessageResponse(bad)).toBe(false);
+    }
+  });
+
+  test("isStopResponse takes a list of texts", () => {
+    expect(isStopResponse({ clearedQueue: [] })).toBe(true);
+    expect(isStopResponse({ clearedQueue: ["a", ""] })).toBe(true);
+    for (const bad of [null, {}, { clearedQueue: "a" }, { clearedQueue: ["a", 1] }]) {
+      expect(isStopResponse(bad)).toBe(false);
+    }
+  });
+});
+
 describe("isClientFrame", () => {
   test("accepts resume, ping and presence", () => {
     expect(isClientFrame({ type: "resume", lastSeq: 0 })).toBe(true);
@@ -243,6 +264,8 @@ test("property: no API guard throws on random input", () => {
     isItemsPage,
     isClientFrame,
     isApiErrorBody,
+    isSendMessageResponse,
+    isStopResponse,
   ];
   fc.assert(
     fc.property(fc.anything(), fc.anything(), (value, inner) => {

@@ -2,7 +2,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isRecord } from "@cockpit/protocol";
+import { isRecord, newClientMsgId } from "@cockpit/protocol";
 import { createApi } from "../../../apps/mobile/src/net/api.ts";
 import type { Login, Vault } from "../../../apps/mobile/src/net/login.ts";
 import type { Line } from "../../../apps/mobile/src/net/socket.ts";
@@ -17,7 +17,7 @@ import { quietLog, tempFolders } from "./helpers/samples.ts";
 const folders = tempFolders();
 afterAll(folders.clean);
 
-test("the app shows a new session, answers its request, and notices that it was removed", async () => {
+test("the app shows a new session, answers and writes to it, and notices that it was removed", async () => {
   const root = realpathSync(folders.make());
   const home = join(root, "home");
   const cwd = join(root, "shop");
@@ -35,10 +35,19 @@ test("the app shows a new session, answers its request, and notices that it was 
   const nothing: Vault = {
     ...{ get: async () => null, set: async () => undefined, remove: async () => undefined },
   };
+  let answersGetLost = false;
   const live = new Live({
     vault: nothing,
-    api: (to) => createApi(to),
+    api: (to) =>
+      createApi(to, {
+        fetch: async (address, init) => {
+          const reply = await fetch(address, init);
+          if (!answersGetLost || init.method !== "POST") return reply;
+          throw new Error("the answer got lost");
+        },
+      }),
     // The same calls as on the phone. Only the types of Bun's events are wider.
+    newId: newClientMsgId,
     openLine: (to) => openSocket(to.url, to.token) as unknown as Line,
   });
   const until = (isSo: (state: LiveState) => boolean): Promise<LiveState> =>
@@ -74,6 +83,27 @@ test("the app shows a new session, answers its request, and notices that it was 
     const done = await until(({ app }) => app.sessions[sessionId]?.status === "idle");
     expect(done.answers).toEqual({});
     expect(existsSync(join(cwd, FAKE_MARKER))).toBe(true);
+
+    // The Mac gets this message several times, and the phone doesn't know that it did.
+    live.read(sessionId);
+    await until(({ reading }) => reading?.state === "ready");
+    answersGetLost = true;
+    live.send(sessionId, "say hello", "auto");
+    const isWaiting = ({ outbox }: LiveState) => outbox[0]?.state === "waiting";
+    const texts = (state: LiveState) =>
+      state.app.itemsBySession[sessionId]?.map(({ text }) => text ?? "") ?? [];
+    await until((state) => isWaiting(state) || texts(state).includes("hello"));
+    answersGetLost = false;
+    const told = await until((state) => texts(state).includes("hello") && !state.outbox.length);
+    expect(texts(told).filter((text) => text === "say hello")).toEqual(["say hello"]);
+
+    live.send(sessionId, "slow", "auto");
+    await until(({ app }) => app.sessions[sessionId]?.status === "running");
+    live.send(sessionId, "later", "follow_up");
+    await until(({ outbox }) => outbox.some(({ state }) => state === "sent"));
+    await live.stop(sessionId);
+    const stopped = await until(({ app }) => app.sessions[sessionId]?.status === "idle");
+    expect(stopped.outbox).toMatchObject([{ text: "later", state: "failed" }]);
 
     await fetch(`${url}/v1/devices/${deviceId}`, {
       ...{ method: "DELETE", headers: { Authorization: `Bearer ${token}` } },

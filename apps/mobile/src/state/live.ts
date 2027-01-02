@@ -5,6 +5,8 @@ import {
   isInboxSnapshot,
   isItemsPage,
   isRecord,
+  isSendMessageResponse,
+  isStopResponse,
   type ResolveApprovalInput,
 } from "@cockpit/protocol";
 import { createStore, type StoreApi } from "zustand/vanilla";
@@ -13,12 +15,23 @@ import { forgetLogin, type Login, loadLogin, type Vault } from "../net/login.ts"
 import { Connection, type ConnectionStatus, type Line } from "../net/socket.ts";
 import { Sync } from "../net/sync.ts";
 import { type Schedule, withTimer } from "../util/schedule.ts";
+import {
+  afterError,
+  afterReply,
+  change,
+  type OutMessage,
+  remove,
+  withCleared,
+  withoutShown,
+} from "./outbox.ts";
 import { type AppState, initialState } from "./reducer.ts";
 
 /** Changes that come in quick succession are shown together, about once per frame. */
 export const SHOW_EVERY_MS = 16;
 
 export const PAGE_ITEMS = 100;
+/** How soon a message is sent again if the connection seems fine. */
+export const RESEND_MS = 5_000;
 
 /** An answer that was given here. It goes away once the daemon confirms that the request is closed. */
 export interface Answer {
@@ -46,19 +59,25 @@ export interface LiveState {
   /** By the ID of the approval. */
   answers: Record<string, Answer>;
   reading: Reading | null;
+  /** Oldest first. */
+  outbox: OutMessage[];
+  /** Runs that were stopped here, by session, until the Mac says that they ended. */
+  stops: Record<string, Answer>;
 }
 
 export interface LiveOptions {
   vault: Vault;
   api: (login: Login) => Api;
   openLine: (login: Login) => Line;
+  /** For a message. No two may ever be the same. */
+  newId: () => string;
   schedule?: Schedule;
   random?: () => number;
 }
 
 const NOTHING: LiveState = {
   ...{ phase: "opening", macName: "", status: "connecting", hasLoaded: false },
-  ...{ app: initialState(), answers: {}, reading: null },
+  ...{ app: initialState(), answers: {}, reading: null, outbox: [], stops: {} },
 };
 
 const isApprovalResponse = (v: unknown): v is ApprovalResponse =>
@@ -73,10 +92,15 @@ interface Link {
 }
 
 export class Live {
+  /** What was typed but not sent, by session. */
+  readonly drafts = new Map<string, string>();
   readonly store: StoreApi<LiveState> = createStore(() => NOTHING);
   private readonly options: LiveOptions;
   private readonly schedule: Schedule;
   private link: Link | null = null;
+  /** Sessions whose messages are being sent, one after the other. */
+  private readonly sending = new Set<string>();
+  private callOffResend: () => void = () => undefined;
   private inFront = true;
   private hasStarted = false;
   private onScreen: string | null = null;
@@ -112,7 +136,12 @@ export class Live {
       const answers = Object.fromEntries(
         Object.entries(this.store.getState().answers).filter(isOpen),
       );
-      this.store.setState({ app, hasLoaded, answers });
+      const before = this.store.getState();
+      const isRunning = ([id]: [string, Answer]) =>
+        ["running", "needs_you"].includes(app.sessions[id]?.status ?? "");
+      const stops = Object.fromEntries(Object.entries(before.stops).filter(isRunning));
+      const outbox = withoutShown(before.outbox, app.itemsBySession);
+      this.store.setState({ app, hasLoaded, answers, stops, outbox });
       this.keepReading();
     };
     const sync = new Sync({
@@ -136,7 +165,10 @@ export class Live {
         if (status !== "live") sync.lineLost();
         if (status === "unpaired") void this.forget();
         else this.store.setState({ status });
-        if (status === "live") this.tryAgain();
+        if (status === "live") {
+          this.tryAgain();
+          this.sendWaiting();
+        }
       },
       schedule: this.schedule,
       ...(this.options.random ? { random: this.options.random } : {}),
@@ -144,6 +176,9 @@ export class Live {
     const end = () => {
       hasEnded = true;
       callOffShow?.();
+      this.callOffResend();
+      this.sending.clear();
+      this.drafts.clear();
       sync.lineLost();
       connection.stop();
     };
@@ -214,7 +249,8 @@ export class Live {
     const reading: Reading = {
       ...{ sessionId, state: "ready", hasOlder: sync.hasOlder(sessionId), isLoadingOlder: false },
     };
-    this.store.setState({ app: sync.state, reading });
+    const outbox = withoutShown(this.store.getState().outbox, sync.state.itemsBySession);
+    this.store.setState({ app: sync.state, reading, outbox });
   }
 
   /** Sends an answer. What the screens show changes only when the daemon says so. */
@@ -230,6 +266,103 @@ export class Live {
       const problem = error instanceof ApiError ? error.message : "Something went wrong.";
       if (this.link === link) this.note(id, { isSending: false, problem });
     }
+  }
+
+  /** Sends a message. It stays in the outbox until the timeline shows it. */
+  send(sessionId: string, text: string, disposition: OutMessage["disposition"]): void {
+    if (!this.link || text.trim() === "") return;
+    const clientMsgId = this.options.newId();
+    const message: OutMessage = {
+      ...{ clientMsgId, sessionId, text, disposition, state: "sending" },
+    };
+    this.store.setState({ outbox: [...this.store.getState().outbox, message] });
+    void this.sendNext(sessionId);
+  }
+
+  /** For a message that failed. The person decided this, so the Mac must not take it for a repeat. */
+  sendAgain(clientMsgId: string): void {
+    const message = this.store.getState().outbox.find((each) => each.clientMsgId === clientMsgId);
+    if (message?.state !== "failed" && message?.state !== "unsure") return;
+    this.discard(clientMsgId);
+    this.send(message.sessionId, message.text, message.disposition);
+  }
+
+  discard(clientMsgId: string): void {
+    this.store.setState({ outbox: remove(this.store.getState().outbox, clientMsgId) });
+  }
+
+  /** Stops the run. The session goes on saying that it runs until the Mac says otherwise. */
+  async stop(sessionId: string): Promise<void> {
+    const { link } = this;
+    const { stops, app } = this.store.getState();
+    if (!link || stops[sessionId]?.isSending || !app.sessions[sessionId]) return;
+    this.store.setState({ stops: { ...stops, [sessionId]: { isSending: true } } });
+    let result: Answer | null = null;
+    try {
+      const path = `/v1/sessions/${encodeURIComponent(sessionId)}/stop`;
+      const { clearedQueue } = await link.api.post(path, {}, isStopResponse);
+      if (this.link !== link) return;
+      const outbox = withCleared(this.store.getState().outbox, sessionId, clearedQueue);
+      this.store.setState({ outbox });
+    } catch (error) {
+      const problem = error instanceof ApiError ? error.message : "Something went wrong.";
+      result = { isSending: false, problem };
+    }
+    if (this.link !== link) return;
+    const { [sessionId]: _done, ...others } = this.store.getState().stops;
+    this.store.setState({ stops: result ? { ...others, [sessionId]: result } : others });
+  }
+
+  /** One at a time, so that they arrive in the order they were written. */
+  private async sendNext(sessionId: string): Promise<void> {
+    const { link } = this;
+    if (!link || this.sending.has(sessionId)) return;
+    this.sending.add(sessionId);
+    const isNext = (each: OutMessage) => each.sessionId === sessionId && each.state === "sending";
+    for (;;) {
+      const message = this.store.getState().outbox.find(isNext);
+      if (!message) break;
+      const { clientMsgId, text, disposition } = message;
+      const path = `/v1/sessions/${encodeURIComponent(sessionId)}/messages`;
+      const result = await link.api
+        .post(path, { clientMsgId, text, disposition }, isSendMessageResponse)
+        .then(afterReply, afterError);
+      if (this.link !== link) return;
+      const { outbox } = this.store.getState();
+      // A stop may have been quicker, and what it said still counts.
+      if (!outbox.some((each) => each.clientMsgId === clientMsgId && isNext(each))) continue;
+      this.store.setState({ outbox: change(outbox, clientMsgId, result) });
+      if (result.state === "waiting") {
+        this.holdAll(sessionId);
+        break;
+      }
+    }
+    this.sending.delete(sessionId);
+  }
+
+  /** The Mac can't be reached, so the rest of the messages has to wait too. */
+  private holdAll(sessionId: string): void {
+    const outbox = this.store.getState().outbox.map((each): OutMessage => {
+      const isHeld = each.sessionId === sessionId && each.state === "sending";
+      return isHeld ? { ...each, state: "waiting" } : each;
+    });
+    this.store.setState({ outbox });
+    this.link?.connection.hurry();
+    this.callOffResend();
+    this.callOffResend = this.schedule(() => this.sendWaiting(), RESEND_MS);
+  }
+
+  /** With the same IDs as before, so that what did arrive doesn't count twice. */
+  private sendWaiting(): void {
+    const { outbox, status } = this.store.getState();
+    const waiting = outbox.filter(({ state }) => state === "waiting");
+    if (status !== "live" || waiting.length === 0) return;
+    this.store.setState({
+      outbox: outbox.map((each) =>
+        each.state === "waiting" ? { ...each, state: "sending" } : each,
+      ),
+    });
+    for (const { sessionId } of waiting) void this.sendNext(sessionId);
   }
 
   private note(id: string, answer: Answer): void {

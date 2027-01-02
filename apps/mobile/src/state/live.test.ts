@@ -5,7 +5,7 @@ import { approval, item, session } from "../../../../packages/daemon/test/helper
 import { createApi } from "../net/api.ts";
 import { LOGIN_KEY, type Login, type Vault } from "../net/login.ts";
 import type { Line } from "../net/socket.ts";
-import { Live, PAGE_ITEMS, SHOW_EVERY_MS } from "./live.ts";
+import { Live, PAGE_ITEMS, RESEND_MS, SHOW_EVERY_MS } from "./live.ts";
 
 const agent = { available: true };
 const agents = { pi: agent, codex: agent, claude: agent };
@@ -46,14 +46,21 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
     resolve: async (): Promise<Response> =>
       Response.json({ approval: approval("a_1", { status: "resolved" }) }),
     me: () => Response.json({}),
+    messages: async (): Promise<Response> => Response.json({ status: "sent" }),
+    stop: async (): Promise<Response> => Response.json({ clearedQueue: [] }),
     items: async (path: string): Promise<Response> => {
       const isOlder = path.includes("before=");
       const items = [isOlder ? item("i_1", 1) : item("i_5", 5)];
       return Response.json({ items, hasMore: !isOlder, seq: 10 });
     },
   };
+  let ids = 0;
   const live = new Live({
     vault,
+    newId: () => {
+      ids += 1;
+      return `cm_${ids}`;
+    },
     api: (login) =>
       createApi(login, {
         schedule: clock.schedule,
@@ -62,6 +69,8 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
           calls.push({ path, body: body ? JSON.parse(String(body)) : undefined });
           if (path === "/v1/snapshot") return Response.json(SNAPSHOT);
           if (path === "/v1/me") return replies.me();
+          if (path.endsWith("/messages")) return replies.messages();
+          if (path.endsWith("/stop")) return replies.stop();
           if (path.endsWith("/resolve")) return replies.resolve();
           return replies.items(path);
         },
@@ -292,6 +301,175 @@ describe("reading a session", () => {
     await live.readOlder();
     expect(now().reading?.hasOlder).toBe(false);
   });
+});
+
+describe("a message", () => {
+  const SENT = { status: "sent" };
+  const sentTo = (calls: Array<{ path: string; body: unknown }>) =>
+    calls.filter(({ path }) => path.endsWith("/messages")).map(({ body }) => body);
+  const shown = (seq: number, clientMsgId: string): DaemonEvent => ({
+    ...{ seq, type: "item_start" },
+    item: item(`i_${seq}`, seq, { kind: "user_message", clientMsgId }),
+  });
+  const open = async () => {
+    const all = start();
+    await all.load();
+    all.live.read("s_1");
+    await all.settle();
+    all.calls.length = 0;
+    const states = () => all.now().outbox.map(({ text, state }) => `${text} ${state}`);
+    return { ...all, states };
+  };
+
+  test("is shown at once, and leaves the outbox when the timeline has it", async () => {
+    const { live, calls, settle, say, states, now } = await open();
+    live.send("s_1", "Hi", "steer");
+    live.send("s_1", "  ", "auto");
+    expect(states()).toEqual(["Hi sending"]);
+    await settle();
+    expect(states()).toEqual(["Hi sent"]);
+    expect(sentTo(calls)).toEqual([{ clientMsgId: "cm_1", text: "Hi", disposition: "steer" }]);
+    say(shown(11, "cm_1"));
+    await settle();
+    expect(now().outbox).toEqual([]);
+  });
+
+  test("messages arrive in the order they were written", async () => {
+    const { live, calls, settle, states, replies } = await open();
+    let answer = (_: Response): void => undefined;
+    replies.messages = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    live.send("s_1", "One", "auto");
+    live.send("s_1", "Two", "auto");
+    await settle();
+    expect(sentTo(calls).length).toBe(1);
+    answer(Response.json(SENT));
+    await settle();
+    expect(sentTo(calls)).toMatchObject([{ text: "One" }, { text: "Two" }]);
+    expect(states()).toEqual(["One sent", "Two sending"]);
+  });
+
+  test("written without a network, it is sent with the same ID once the Mac is back", async () => {
+    const { live, calls, settle, states, replies, line, say, clock } = await open();
+    const works = replies.messages;
+    replies.messages = async () => {
+      throw new Error("no network");
+    };
+    live.send("s_1", "One", "auto");
+    live.send("s_1", "Two", "auto");
+    await settle();
+    expect(states()).toEqual(["One waiting", "Two waiting"]);
+    line().onclose?.({ code: 1006 });
+    replies.messages = works;
+    calls.length = 0;
+    clock.advance(1_000);
+    expect(sentTo(calls)).toEqual([]);
+    say(HELLO);
+    await settle();
+    expect(sentTo(calls)).toMatchObject([{ clientMsgId: "cm_1" }, { clientMsgId: "cm_2" }]);
+    expect(states()).toEqual(["One sent", "Two sent"]);
+  });
+
+  test("is sent again by itself if only the request failed", async () => {
+    const { live, settle, states, replies, clock, say } = await open();
+    const works = replies.messages;
+    replies.messages = async () => {
+      throw new Error("no network");
+    };
+    live.send("s_1", "Hi", "auto");
+    await settle();
+    say({ type: "heartbeat", seq: 10, at: 1 });
+    replies.messages = works;
+    clock.advance(RESEND_MS - 2 * SHOW_EVERY_MS);
+    expect(states()).toEqual(["Hi waiting"]);
+    clock.advance(2 * SHOW_EVERY_MS);
+    await settle();
+    expect(states()).toEqual(["Hi sent"]);
+    expect(RESEND_MS).toBe(5_000);
+  });
+
+  test("that failed or may have arrived is sent again only by hand, as a new one", async () => {
+    const { live, calls, settle, states, replies, now } = await open();
+    const works = replies.messages;
+    replies.messages = async () => refusal("agent_unavailable", "No agent.", 503);
+    live.send("s_1", "A", "auto");
+    replies.messages = async () => refusal("agent_unavailable", "No agent.", 503);
+    await settle();
+    expect(now().outbox[0]).toMatchObject({ state: "failed", problem: "No agent." });
+    replies.messages = async () => Response.json({ status: "maybe_sent" });
+    live.send("s_1", "B", "auto");
+    await settle();
+    expect(states()).toEqual(["A failed", "B unsure"]);
+    replies.messages = works;
+    calls.length = 0;
+    for (const id of ["cm_1", "cm_2", "cm_2"]) live.sendAgain(id);
+    await settle();
+    expect(sentTo(calls)).toMatchObject([{ clientMsgId: "cm_3" }, { clientMsgId: "cm_4" }]);
+    live.sendAgain("cm_3");
+    live.discard("cm_4");
+    expect(states()).toEqual(["A sent"]);
+  });
+});
+
+describe("a stop", () => {
+  const runs = (seq: number, status: "running" | "idle"): DaemonEvent => ({
+    ...{ seq, type: "session_status", sessionId: "s_1", status },
+  });
+
+  test("shows that it is on its way, and gives back what was queued", async () => {
+    const { live, load, say, settle, now, calls, replies } = start();
+    await load();
+    say(runs(11, "running"));
+    await settle();
+    live.send("s_1", "Later", "follow_up");
+    await settle();
+    replies.stop = async () => Response.json({ clearedQueue: ["Later"] });
+    const done = live.stop("s_1");
+    await live.stop("s_1");
+    expect(now().stops).toEqual({ s_1: { isSending: true } });
+    await done;
+    expect(calls.filter(({ path }) => path === "/v1/sessions/s_1/stop").length).toBe(1);
+    expect(now().stops).toEqual({});
+    expect(now().outbox).toMatchObject([{ text: "Later", state: "failed" }]);
+    await live.stop("s_9");
+    expect(now().stops).toEqual({});
+  });
+
+  test("that fails says why until the run ends", async () => {
+    const { live, load, say, settle, now, replies } = start();
+    await load();
+    say(runs(11, "running"));
+    await settle();
+    replies.stop = async () => refusal("internal", "Broken.", 500);
+    await live.stop("s_1");
+    expect(now().stops).toEqual({ s_1: { isSending: false, problem: "Broken." } });
+    say(title(12, "New"));
+    await settle();
+    expect(now().stops.s_1?.problem).toBe("Broken.");
+    say(runs(13, "idle"));
+    await settle();
+    expect(now().stops).toEqual({});
+  });
+});
+
+test("nothing that was written for one Mac goes to another", async () => {
+  const { live, load, replies, settle, calls, now, say, clock } = start();
+  await load();
+  live.drafts.set("s_1", "half a");
+  replies.messages = async () => {
+    throw new Error("no network");
+  };
+  live.send("s_1", "Hi", "auto");
+  await settle();
+  live.connect({ ...LOGIN, token: "new" });
+  calls.length = 0;
+  say(HELLO);
+  clock.advance(RESEND_MS);
+  await settle();
+  expect([now().outbox, live.drafts.size]).toEqual([[], 0]);
+  expect(calls.filter(({ path }) => path.endsWith("/messages"))).toEqual([]);
 });
 
 describe("an answer", () => {
