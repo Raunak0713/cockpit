@@ -192,6 +192,18 @@ export class Store {
     return this.items(this.read("SELECT id, data FROM items WHERE id = $id", { id }))[0] ?? null;
   }
 
+  /** Items that an agent never finished, oldest first. */
+  streamingItems(sessionId: string): TimelineItem[] {
+    // CASE, because SQLite may otherwise look inside broken JSON, and fail.
+    const rows = this.read(
+      `SELECT id, data FROM items WHERE session_id = $sessionId
+         AND CASE WHEN json_valid(data) THEN json_extract(data, '$.status') END = 'streaming'
+       ORDER BY seq`,
+      { sessionId },
+    );
+    return this.items(rows);
+  }
+
   /** The newest `limit` items before seq `before`, or the newest of all. Returns oldest first. */
   listItems(
     sessionId: string,

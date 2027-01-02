@@ -408,3 +408,16 @@ describe("cleanUp", () => {
     expect(store.getItem("text")).toEqual(item("text", 3, { createdAt: old }));
   });
 });
+
+test("finds the items that were never finished, and only those of one session", () => {
+  const { store, raw } = openWithSession();
+  store.upsertSession(session("s_2"));
+  store.upsertItem(item("i_2", 2, { status: "streaming" }));
+  store.upsertItem(item("i_1", 1, { status: "streaming" }));
+  store.upsertItem(item("done", 3, { status: "done" }));
+  store.upsertItem(item("none", 4));
+  store.upsertItem(item("broken", 5, { status: "streaming" }));
+  store.upsertItem(item("other", 6, { sessionId: "s_2", status: "streaming" }));
+  raw("UPDATE items SET data = '{\"status\":' WHERE id = 'broken'");
+  expect(store.streamingItems("s_1").map((i) => i.id)).toEqual(["i_1", "i_2"]);
+});

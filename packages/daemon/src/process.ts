@@ -1,6 +1,8 @@
 // Runs an agent as a child process that speaks JSON lines. Spec: PLAN.md M1-01.
+import type { Children } from "./children.ts";
 import { JsonlStreamReader, JsonlWriter } from "./util/jsonl.ts";
 import type { Logger } from "./util/log.ts";
+import { within } from "./util/within.ts";
 
 export interface ProcessExit {
   code: number | null;
@@ -16,6 +18,8 @@ export interface ProcessOptions {
   /** The child's whole environment. Nothing is inherited. */
   env: Record<string, string>;
   log: Logger;
+  /** Where the child is noted down, in case the daemon crashes. */
+  children?: Pick<Children, "add" | "remove">;
   onRecord: (record: unknown) => void;
   /** Called exactly once, after the last record. */
   onExit: (exit: ProcessExit) => void;
@@ -41,21 +45,6 @@ const MAX_STDERR_LINE = 2_000;
 /** A grandchild can keep the output open after the child has gone. Don't wait for it for ever. */
 const DRAIN_MS = 1_000;
 
-/** True when the promise settles in time. */
-async function within(promise: Promise<unknown>, ms: number): Promise<boolean> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => resolve(false), ms);
-  });
-  const settled = promise.then(
-    () => true,
-    () => true,
-  );
-  const inTime = await Promise.race([settled, late]);
-  clearTimeout(timer);
-  return inTime;
-}
-
 /** Throws if the program can't be started, for example because it isn't installed. */
 export function startProcess(options: ProcessOptions): ManagedProcess {
   const log = options.log.child({ process: options.name });
@@ -67,11 +56,19 @@ export function startProcess(options: ProcessOptions): ManagedProcess {
     stderr: "pipe",
   });
 
+  const { children } = options;
+  children?.add(child.pid);
+  let hasTalked = false;
+
   const reader = new JsonlStreamReader();
   const deliver = ({ records, issues }: ReturnType<typeof reader.feed>): void => {
     // The text itself is left out, because it could hold anything.
     for (const { kind, line } of issues)
       log.warn("skipped a bad line from the agent", { kind, line });
+    if (!hasTalked && records.length > 0) {
+      hasTalked = true;
+      children?.add(child.pid);
+    }
     for (const { value } of records) {
       try {
         options.onRecord(value);
@@ -104,6 +101,7 @@ export function startProcess(options: ProcessOptions): ManagedProcess {
   const output = Promise.all([readOutput(), readErrors()]);
   const exited = (async (): Promise<ProcessExit> => {
     await child.exited;
+    children?.remove(child.pid);
     if (!(await within(output, DRAIN_MS))) log.warn("output stayed open after exit");
     const signal = child.signalCode === null ? null : String(child.signalCode);
     const exit = { code: child.exitCode, signal };

@@ -36,6 +36,8 @@ export interface RunningServer {
   port: number;
   /** Its token stops working, and its connections close at once. Returns false if it was not there. */
   removeDevice: (id: string) => boolean;
+  /** Takes no new connections. The ones that are there go on. */
+  pause: () => void;
   /** Stops listening, says goodbye to the phones, and lets the current requests finish. */
   stop: () => Promise<void>;
 }
@@ -129,9 +131,12 @@ export function startServer(options: ServerOptions): RunningServer {
   const sockets = new Sockets({ hub, log, daemon, now });
   const handle = createHandler(options, sockets);
   const servers: Array<Server<Connection>> = [];
-  const stop = async (): Promise<void> => {
+  const pause = (): void => {
     // `stop` is never awaited: in Bun it may not end once there was a WebSocket.
     for (const server of servers) void server.stop();
+  };
+  const stop = async (): Promise<void> => {
+    pause();
     sockets.stop();
     const end = performance.now() + STOP_MS;
     const isBusy = () => servers.some((server) => server.pendingRequests > 0);
@@ -160,5 +165,5 @@ export function startServer(options: ServerOptions): RunningServer {
     sockets.closeDevice(id);
     return removed;
   };
-  return { port, removeDevice, stop };
+  return { port, removeDevice, pause, stop };
 }

@@ -33,6 +33,9 @@ const DAEMON_CORE_FILES = [
   "packages/daemon/src/body.ts",
   "packages/daemon/src/requests.ts",
   "packages/daemon/src/ws.ts",
+  "packages/daemon/src/lock.ts",
+  "packages/daemon/src/children.ts",
+  "packages/daemon/src/daemon.ts",
   "packages/daemon/src/pairing.ts",
   "packages/daemon/src/notify.ts",
 ];

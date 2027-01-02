@@ -11,14 +11,14 @@ describe("daemon entry", () => {
     expect(banner()).toBe(`${DAEMON_NAME} ${DAEMON_VERSION}`);
   });
 
-  test("main logs the banner exactly once", () => {
+  test("the version command prints the banner exactly once", async () => {
     const calls: string[] = [];
     const original = console.log;
     console.log = (...args: unknown[]) => {
       calls.push(args.map(String).join(" "));
     };
     try {
-      main();
+      await main(["version"]);
     } finally {
       console.log = original;
     }

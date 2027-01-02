@@ -5,8 +5,8 @@
   "main": "src/main.ts",
   "private": true,
   "scripts": {
-    "dev": "bun --watch run src/main.ts",
-    "start": "bun run src/main.ts",
+    "dev": "bun --watch run src/main.ts start",
+    "start": "bun run src/main.ts start",
     "test": "bun test",
     "gen:codex": "bun run scripts/gen-codex-types.ts"
   },

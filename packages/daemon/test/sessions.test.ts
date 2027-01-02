@@ -6,7 +6,7 @@ import { checkFolder, SWEEP_MS } from "../src/sessions.ts";
 import { fakeClock } from "./helpers/clock.ts";
 import { type Core, type CoreOptions, startCore } from "./helpers/core.ts";
 import { PuppetAdapter } from "./helpers/puppet.ts";
-import { approval, item, tempFolders } from "./helpers/samples.ts";
+import { approval, item, session, tempFolders } from "./helpers/samples.ts";
 
 const folders = tempFolders();
 const cores: Core[] = [];
@@ -469,5 +469,61 @@ describe("shutdown", () => {
     const { sessions } = start();
     const answer = sessions.deliver(approval("a"), ALLOW);
     await expect(answer).rejects.toBeInstanceOf(NotDeliveredError);
+  });
+});
+
+describe("after a crash", () => {
+  test("nothing stays open, and a run that was cut off says so", () => {
+    const { hub, sessions, items, events } = start();
+    for (const status of [
+      "running",
+      "needs_you",
+      "idle",
+      "connecting",
+      "error",
+      "closed",
+    ] as const) {
+      const extra = status === "error" ? { error: "The model refused." } : {};
+      hub.emit({ type: "session_upsert", session: session(status, { status, ...extra }) });
+    }
+    const { seq: _seq, ...open } = item("i_1", 0, { sessionId: "running", status: "streaming" });
+    hub.emit({ type: "item_start", item: open });
+    hub.emit({ type: "approval_request", approval: approval("a_1", { sessionId: "needs_you" }) });
+    const before = events.length;
+
+    sessions.recover();
+    const after = hub.inboxSnapshot();
+    expect(after.approvals).toEqual([]);
+    expect(Object.fromEntries(after.sessions.map((s) => [s.id, s.status]))).toEqual({
+      ...{ running: "closed", needs_you: "closed", idle: "closed", connecting: "closed" },
+      ...{ error: "error", closed: "closed" },
+    });
+    expect(hub.getSession("error")?.error).toBe("The model refused.");
+    const notice = {
+      ...{ kind: "notice", status: "done" },
+      notice: {
+        code: "restarted",
+        text: "Cockpit restarted during this run.",
+        severity: "warn",
+      },
+    };
+    expect(items("running")).toMatchObject([{ id: "i_1", status: "error", text: "i_1" }, notice]);
+    expect(items("needs_you")).toMatchObject([notice]);
+    for (const id of ["idle", "connecting", "error", "closed"]) expect(items(id)).toEqual([]);
+
+    const count = events.length;
+    expect(count).toBeGreaterThan(before);
+    sessions.recover();
+    expect(events).toHaveLength(count);
+  });
+
+  test("new limits count from then on", async () => {
+    const { create, sessions, hub, roots } = start();
+    const { id } = await create();
+    sessions.configure({ roots: [roots], maxAttached: 1, idleDetachMinutes: 0 });
+    await create();
+    expect(hub.getSession(id)?.status).toBe("closed");
+    sessions.configure({ roots: [], maxAttached: 1, idleDetachMinutes: 0 });
+    expect(create()).rejects.toThrow("outside the ones Cockpit may use");
   });
 });

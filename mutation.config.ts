@@ -147,6 +147,18 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "daemon/lock",
+      file: "packages/daemon/src/lock.ts",
+      test: "packages/daemon/test/lock.test.ts",
+      threshold: 80,
+    },
+    {
+      name: "daemon/children",
+      file: "packages/daemon/src/children.ts",
+      test: "packages/daemon/test/children.test.ts",
+      threshold: 80,
+    },
+    {
       name: "app/state-reducer",
       file: "apps/mobile/src/state/reducer.ts",
       test: [

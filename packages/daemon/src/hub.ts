@@ -183,6 +183,11 @@ export class Hub {
     return { seq: this.seq, items: items.map((item) => this.live.get(item.id) ?? item), hasMore };
   }
 
+  /** Items that are still streaming, oldest first, also those from before a crash. */
+  unfinished(sessionId: string): TimelineItem[] {
+    return this.store.streamingItems(sessionId).map((item) => this.live.get(item.id) ?? item);
+  }
+
   /** What a client needs that last saw `lastSeq`. */
   resume(lastSeq: number): Resume {
     const resync = (reason: string): Resume => ({ type: "resync", fromSeq: this.seq, reason });

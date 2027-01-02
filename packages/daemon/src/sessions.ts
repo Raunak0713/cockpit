@@ -5,6 +5,7 @@ import {
   type Approval,
   type CreateSessionInput,
   newClientMsgId,
+  newItemId,
   newSessionId,
   type ResolveApprovalInput,
   type SendMessageInput,
@@ -21,18 +22,23 @@ import type { Logger } from "./util/log.ts";
 export const SWEEP_MS = 60_000;
 const TITLE_CHARS = 60;
 const LAST_LINE_CHARS = 200;
+const RESTARTED = "Cockpit restarted during this run.";
 const DENY: ResolveApprovalInput = { decision: "deny" };
 
-export interface SessionManagerOptions {
-  hub: Hub;
-  approvals: ApprovalManager;
-  adapters: AdapterRegistry;
-  log: Logger;
+/** What can change while the daemon runs. */
+export interface SessionLimits {
   /** Agents may only start inside these folders. */
   roots: string[];
   maxAttached: number;
   /** 0 keeps idle sessions open for good. */
   idleDetachMinutes: number;
+}
+
+export interface SessionManagerOptions extends SessionLimits {
+  hub: Hub;
+  approvals: ApprovalManager;
+  adapters: AdapterRegistry;
+  log: Logger;
   schedule?: Schedule;
   now?: () => number;
 }
@@ -85,7 +91,7 @@ export function checkFolder(folder: string, roots: string[]): string {
 }
 
 export class SessionManager {
-  private readonly options: SessionManagerOptions;
+  private options: SessionManagerOptions;
   private readonly hub: Hub;
   private readonly approvals: ApprovalManager;
   private readonly log: Logger;
@@ -105,6 +111,21 @@ export class SessionManager {
     this.schedule = options.schedule ?? withTimer;
     this.now = options.now ?? Date.now;
     this.cancelSweep = this.planSweep();
+  }
+
+  configure(limits: SessionLimits): void {
+    this.options = { ...this.options, ...limits };
+  }
+
+  /** For the start of the daemon: no agent is open, whatever the database says. */
+  recover(): void {
+    for (const { id, status } of this.hub.inboxSnapshot().sessions) {
+      this.interrupt(id);
+      // A failure stays visible. It is not open either, and a message opens it again.
+      if (status !== "closed" && status !== "error") {
+        this.hub.emit({ type: "session_status", sessionId: id, status: "closed" });
+      }
+    }
   }
 
   /** Starts an agent, or opens one of its earlier sessions. */
@@ -196,7 +217,11 @@ export class SessionManager {
   async shutdown(): Promise<void> {
     this.down = true;
     this.cancelSweep();
-    await Promise.all([...this.entries.values()].map((entry) => this.release(entry)));
+    const closed = [...this.entries.values()].map((entry) => {
+      this.interrupt(entry.id);
+      return this.release(entry);
+    });
+    await Promise.all(closed);
     await Promise.all(this.closing.values());
   }
 
@@ -339,6 +364,7 @@ export class SessionManager {
     // From here on, anything the agent still says is ignored.
     this.entries.delete(id);
     this.approvals.cancelAll(id, "The session was closed.");
+    this.endItems(id);
     this.hub.emit({ type: "session_status", sessionId: id, status: "closed" });
     const closed = (async () => {
       try {
@@ -352,6 +378,30 @@ export class SessionManager {
     this.closing.set(id, closed);
     await closed;
     this.closing.delete(id);
+  }
+
+  /** For a run that the daemon itself cuts off. */
+  private interrupt(id: string): void {
+    const status = this.hub.getSession(id)?.status;
+    this.approvals.cancelAll(id, RESTARTED);
+    this.endItems(id);
+    if (status !== "running" && status !== "needs_you") return;
+    this.hub.emit({
+      type: "item_start",
+      item: {
+        ...{ id: newItemId(), sessionId: id, createdAt: this.now() },
+        ...{ kind: "notice", status: "done" },
+        notice: { code: "restarted", text: RESTARTED, severity: "warn" },
+      },
+    });
+  }
+
+  /** Nobody will finish these any more, so they must not look busy for ever. */
+  private endItems(sessionId: string): void {
+    for (const { seq: _seq, ...item } of this.hub.unfinished(sessionId)) {
+      const ended = { ...item, status: "error" } as const;
+      this.hub.emit({ type: "item_end", sessionId, itemId: item.id, item: ended });
+    }
   }
 
   private isQuiet(entry: Entry): boolean {
