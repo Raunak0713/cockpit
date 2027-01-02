@@ -14,6 +14,7 @@ import {
   inboxTop,
   isHighRisk,
   needsValue,
+  outcomeText,
   plural,
   riskText,
   sessionContext,
@@ -60,6 +61,20 @@ describe("connection", () => {
     expect(top("live", false)).toEqual({ title: "Connecting", detail: "Looking for My Mac" });
     expect(top("offline", false).title).toBe("Can't reach your Mac");
   });
+});
+
+test.each([
+  [undefined, "This request is no longer waiting"],
+  [{ status: "expired" }, "The time to answer has passed"],
+  [{ status: "cancelled" }, "The agent no longer needs an answer"],
+  [
+    { status: "resolved", resolution: { decision: "allow_always", by: "phone", at: 1 } },
+    "This was allowed",
+  ],
+  [{ status: "resolved", resolution: { decision: "deny", by: "phone", at: 1 } }, "This was denied"],
+  [{ status: "resolved" }, "This was denied"],
+] as const)("a closed request %j says what became of it", (approval, shown) => {
+  expect(outcomeText(approval)).toBe(shown);
 });
 
 test("only choices and texts need more than a yes", () => {

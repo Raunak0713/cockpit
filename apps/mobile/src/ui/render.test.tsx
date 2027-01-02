@@ -5,6 +5,7 @@ import { type Approval, pairLink, type Session, type TimelineItem } from "@cockp
 import { plugin } from "bun";
 import type { ReactElement } from "react";
 import type { PairStep } from "../net/pair-steps.ts";
+import type { Answer } from "../state/live.ts";
 import { buildMockEvents, mockApproval, mockRiskyApproval } from "../state/mock.ts";
 import { applyEvents, initialState } from "../state/reducer.ts";
 import { type InboxState, inboxState } from "../state/selectors.ts";
@@ -47,6 +48,7 @@ mock.module("expo-camera", () => ({
 const { renderToStaticMarkup } = await load("react-dom/server");
 const { AgentLogo, logoSource } = await import("./AgentLogo.tsx");
 const { ApprovalSheet } = await import("./ApprovalSheet.tsx");
+const { ApprovalView } = await import("./ApprovalScreen.tsx");
 const { Button, buttonColors } = await import("./Button.tsx");
 const { Composer } = await import("./Composer.tsx");
 const { DiffCard, splitPath } = await import("./DiffCard.tsx");
@@ -55,6 +57,7 @@ const { DesignLab } = await import("./DesignLab.tsx");
 const { NeedsYouCard } = await import("./NeedsYouCard.tsx");
 const { NewSessionScreen } = await import("./NewSessionScreen.tsx");
 const { PairScreen, PairStepView } = await import("./PairScreen.tsx");
+const { SessionPreview } = await import("./SessionPreview.tsx");
 const { SessionRow } = await import("./SessionRow.tsx");
 const { SessionScreen } = await import("./SessionScreen.tsx");
 const { StatusChip } = await import("./StatusChip.tsx");
@@ -163,6 +166,51 @@ describe("approval sheet", () => {
     expect(names).toContain("Hold to allow once");
     expect(names).not.toContain("Allow once");
     expect(names).toContain("Deny");
+  });
+});
+
+describe("approval screen", () => {
+  const show = (approval?: Approval, answer?: Answer) =>
+    html(
+      <ApprovalView
+        approval={approval}
+        answer={answer}
+        onAnswer={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+
+  test("a waiting request can be answered", () => {
+    expect(labels(show(mockApproval))).toContain("Allow once");
+    expect(labels(show(mockApproval, { isSending: false, problem: "Gone" }))).toContain("Deny");
+  });
+
+  test("an answer on its way can't be changed", () => {
+    const markup = show(mockApproval, { isSending: true });
+    expect(text(markup)).toContain("Your answer is on its way");
+    for (const name of ["Allow once", "Deny"]) expect(labels(markup)).not.toContain(name);
+  });
+
+  test("a closed or unknown request can't be answered, and says why", () => {
+    const resolution = { decision: "allow_once", by: "phone", at: 1 } as const;
+    const closed = show({ ...mockApproval, status: "resolved", resolution });
+    expect(text(closed)).toContain("This was allowed");
+    expect(text(show())).toContain("This request is no longer waiting");
+    for (const markup of [closed, show()]) expect(labels(markup)).not.toContain("Deny");
+  });
+
+  test("a question that needs a choice can only be denied", () => {
+    const markup = show({ ...mockApproval, kind: "select" });
+    expect(labels(markup)).toContain("Deny");
+    expect(labels(markup)).not.toContain("Allow once");
+    expect(text(markup)).toContain("needs more than a yes");
+  });
+
+  test("a change to files names every file", () => {
+    const files = [{ path: "a.ts", additions: 2, deletions: 1 }, { path: "b.ts" }];
+    const seen = text(show({ ...mockApproval, kind: "file_change", files }));
+    expect(seen).toContain("a.ts (+2 −1)");
+    expect(seen).toContain("b.ts (+0 −0)");
   });
 });
 
@@ -383,6 +431,17 @@ describe("screens", () => {
     const seen = text(html(<SessionScreen id="s_pi_migrate" />));
     expect(seen).toContain("crypt · main · Claude Fable 5 · 12% context");
     expect(seen.split("Run migrations?").length - 1).toBe(1);
+  });
+
+  test("a real session shows what is known, and leads to its request", () => {
+    const real = { ...session, title: "Fix the shop", cwd: "/work/shop" };
+    const quiet = html(<SessionPreview session={real} />);
+    for (const part of ["Fix the shop", "/work/shop", "Editing src/auth.ts…", "come later"]) {
+      expect(text(quiet)).toContain(part);
+    }
+    expect(labels(quiet)).not.toContain("Review the request");
+    const asking = { ...real, pendingApprovalId: "a_1" };
+    expect(labels(html(<SessionPreview session={asking} />))).toContain("Review the request");
   });
 
   test("regression: every session opens as its own agent", () => {

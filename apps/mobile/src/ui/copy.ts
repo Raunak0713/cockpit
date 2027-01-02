@@ -105,6 +105,15 @@ export function needsValue({ kind }: Pick<Approval, "kind">): boolean {
   return ["select", "input", "editor", "question"].includes(kind);
 }
 
+/** What became of a request that can't be answered any more. */
+export function outcomeText(approval: Pick<Approval, "status" | "resolution"> | undefined): string {
+  if (approval?.status === "expired") return "The time to answer has passed";
+  if (approval?.status === "cancelled") return "The agent no longer needs an answer";
+  if (approval?.status !== "resolved") return "This request is no longer waiting";
+  const isAllowed = approval.resolution?.decision.startsWith("allow") === true;
+  return isAllowed ? "This was allowed" : "This was denied";
+}
+
 export function canAlwaysAllow(
   approval: Pick<Approval, "risk" | "destructive" | "allowAlways">,
 ): boolean {

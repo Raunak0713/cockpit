@@ -1,4 +1,4 @@
-import type { Approval, ApprovalDecision } from "@cockpit/protocol";
+import type { Approval, ResolveApprovalInput } from "@cockpit/protocol";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { palette, tokens } from "../theme/tokens.ts";
@@ -11,6 +11,7 @@ import {
   askText,
   canAlwaysAllow,
   isHighRisk,
+  needsValue,
   riskText,
   sortedRisks,
 } from "./copy.ts";
@@ -20,7 +21,7 @@ import { useScreenInsets } from "./use-screen-insets.ts";
 export interface ApprovalSheetProps {
   approval: Approval;
   mode?: "dark" | "light";
-  onResolve?: (decision: ApprovalDecision, message?: string) => void;
+  onResolve?: (decision: ResolveApprovalInput["decision"], message?: string) => void;
 }
 
 /** Everything needed to decide, in reading order: who, what exactly, what it can do, then answer. */
@@ -41,7 +42,11 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
   const risks = sortedRisks(approval);
   const highRisk = isHighRisk(approval);
   const agent = agentMeta(approval.agent).label;
+  const files = approval.files?.map(
+    ({ path, additions = 0, deletions = 0 }) => `${path} (+${additions} −${deletions})`,
+  );
   const facts = [
+    { label: "Files", value: files?.join("\n"), mono: true },
     { label: "Folder", value: approval.cwd, mono: true },
     { label: "Why", value: approval.reason ?? approval.message, mono: false },
   ].filter((fact) => fact.value);
@@ -121,7 +126,11 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
       ))}
 
       <View style={styles.answers}>
-        {highRisk ? (
+        {needsValue(approval) ? (
+          <Text style={[typography("body"), { color: colors["text.primary"] }]}>
+            This needs more than a yes, and the app can't send that yet. You can only deny it here.
+          </Text>
+        ) : highRisk ? (
           <HoldButton
             label="Hold to allow once"
             disabled={!ready}
