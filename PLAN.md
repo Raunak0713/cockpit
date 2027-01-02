@@ -1202,6 +1202,10 @@ fake agent you control. No phone and no AI cost.
 - **If WebSockets fail:** listen on the Mac's Tailscale address as well, set explicitly in the config.
   Tailscale already encrypts that traffic. Test plain `ws://` from Expo Go before choosing this, and
   record the choice in section 5.
+- **Status, 2 January 2027:** `/health` works from the phone on Wi-Fi, and WebSockets work through
+  Serve. A short run dropped after 20 seconds and came back. The 10-minute test was skipped on purpose,
+  so a steady connection is unproven, and mobile data is untested. The app therefore reconnects by itself
+  and always shows its status.
 - **Done when:** the result is written in `docs/PROTOCOL.md`, with your real host name left out.
 
 ### M2-02 App foundations

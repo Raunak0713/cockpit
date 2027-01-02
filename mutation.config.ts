@@ -194,6 +194,18 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "app/net-api",
+      file: "apps/mobile/src/net/api.ts",
+      test: "apps/mobile/src/net/api.test.ts",
+      threshold: 80,
+    },
+    {
+      name: "app/net-socket",
+      file: "apps/mobile/src/net/socket.ts",
+      test: "apps/mobile/src/net/socket.test.ts",
+      threshold: 80,
+    },
+    {
       name: "app/state-reducer",
       file: "apps/mobile/src/state/reducer.ts",
       test: [
