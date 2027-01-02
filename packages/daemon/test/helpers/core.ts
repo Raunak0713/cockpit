@@ -13,6 +13,7 @@ import { quietLog } from "./samples.ts";
 export interface CoreOptions {
   maxAttached?: number;
   idleDetachMinutes?: number;
+  ringSize?: number;
   schedule?: Schedule;
   now?: () => number;
 }
@@ -23,7 +24,7 @@ export function startCore(home: string, agents: AgentAdapter[], options: CoreOpt
   mkdirSync(cwd, { recursive: true });
   const { log, warnings } = quietLog();
   const store = new Store({ path: join(home, "state.db"), log });
-  const hub = new Hub({ store, log, ringSize: 5_000 });
+  const hub = new Hub({ store, log, ringSize: options.ringSize ?? 5_000 });
   const adapters = new AdapterRegistry(agents, log);
   const approvals: ApprovalManager = new ApprovalManager({
     ...{ hub, store, log },

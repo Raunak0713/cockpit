@@ -2581,7 +2581,7 @@ Tick a task in the same commit that finishes it.
 - [x] M1-04 Approval manager
 - [x] M1-05 Adapter interface and fake agent
 - [x] M1-06 HTTP server and login
-- [ ] M1-07 WebSocket
+- [x] M1-07 WebSocket
 - [ ] M1-08 Startup, shutdown and crash recovery
 - [ ] M1-09 Command line tool
 - [ ] M1-10 End-to-end script

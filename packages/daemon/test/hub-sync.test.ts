@@ -7,6 +7,7 @@ import { type AppState, applyEvent, initialState } from "../../../apps/mobile/sr
 import { Hub } from "../src/hub.ts";
 import { Store } from "../src/store.ts";
 import { fakeClock } from "./helpers/clock.ts";
+import { view } from "./helpers/phone.ts";
 import { approval, item, quietLog, session, tempFolders } from "./helpers/samples.ts";
 
 const folders = tempFolders();
@@ -49,24 +50,6 @@ class Phone {
       ),
     };
   }
-}
-
-/** What can be compared: no empty lists, and no approvals that are already closed. */
-function view(state: Pick<AppState, "sessions" | "itemsBySession" | "approvals">) {
-  return JSON.parse(
-    JSON.stringify({
-      sessions: state.sessions,
-      items: Object.fromEntries(
-        Object.entries(state.itemsBySession).filter(
-          ([id, items]) => items.length > 0 && state.sessions[id],
-        ),
-      ),
-      approvals: Object.values(state.approvals)
-        .filter((a) => a.status === "pending")
-        .map((a) => a.id)
-        .sort(),
-    }),
-  );
 }
 
 const pick = fc.nat({ max: 2 });

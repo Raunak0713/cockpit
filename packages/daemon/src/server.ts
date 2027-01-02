@@ -10,9 +10,13 @@ import { approvalRoutes } from "./routes/approvals.ts";
 import type { Route, Services } from "./routes/route.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
 import { systemRoutes } from "./routes/system.ts";
+import { type Connection, SOCKET_PATH, Sockets } from "./ws.ts";
 
 /** Starting an agent can take a while. Bun would hang up after 10 seconds. */
-const IDLE_SECONDS = 120;
+export const IDLE_SECONDS = 120;
+/** How long `stop` waits for the current requests. */
+export const STOP_MS = 2_000;
+const STOP_CHECK_MS = 10;
 
 const ROUTES: Route[] = [...systemRoutes, ...sessionRoutes, ...approvalRoutes];
 
@@ -30,7 +34,9 @@ export interface ServerOptions extends Services {
 
 export interface RunningServer {
   port: number;
-  /** Stops listening, and lets the current requests finish. */
+  /** Its token stops working, and its connections close at once. Returns false if it was not there. */
+  removeDevice: (id: string) => boolean;
+  /** Stops listening, says goodbye to the phones, and lets the current requests finish. */
   stop: () => Promise<void>;
 }
 
@@ -61,14 +67,16 @@ function match(pattern: string, path: string): string | null {
   return id.includes("/") ? null : id;
 }
 
-function createHandler(options: ServerOptions): (request: Request) => Promise<Response> {
+type Handler = (request: Request, server: Server<Connection>) => Promise<Response | undefined>;
+
+function createHandler(options: ServerOptions, sockets: Sockets): Handler {
   const { port: _port, hosts, allowPlainHttp: _plain, names = [], now, ...services } = options;
   const { log, store, version } = services;
   const auth = new Authenticator(store, now);
   const requests = new Requests(store, now);
   const known = new Set([...LOOPBACK, ...hosts, ...names].map((name) => name.toLowerCase()));
 
-  const answer = async (request: Request): Promise<Response> => {
+  const answer: Handler = async (request, server) => {
     checkAddress(request.headers, known);
     checkSize(request.headers);
 
@@ -78,6 +86,11 @@ function createHandler(options: ServerOptions): (request: Request) => Promise<Re
       return Response.json(health, { headers: HEADERS });
     }
     const device = auth.check(request.headers.get("authorization"));
+    if (request.method === "GET" && pathname === SOCKET_PATH) {
+      sockets.upgrade(request, server, device);
+      // The request is a connection now, so there is nothing to answer.
+      return undefined;
+    }
     for (const { method, path, handle } of ROUTES) {
       const id = method === request.method ? match(path, pathname) : null;
       if (id === null) continue;
@@ -90,9 +103,9 @@ function createHandler(options: ServerOptions): (request: Request) => Promise<Re
     throw new CockpitError("not_found", "This is no longer available.");
   };
 
-  return async (request) => {
+  return async (request, server) => {
     try {
-      return await answer(request);
+      return await answer(request, server);
     } catch (error) {
       if (error instanceof CockpitError) return reply(error);
       log.error("a request failed", { method: request.method, error });
@@ -111,20 +124,29 @@ export function startServer(options: ServerOptions): RunningServer {
       `Refusing to listen on ${open.join(", ")}: others on the network could read everything. Use Tailscale, or set security.allowPlainHttp.`,
     );
   }
-  const handle = createHandler(options);
-  const servers: Array<Server<undefined>> = [];
+  const { hub, log, store, name, version, now = Date.now } = options;
+  const daemon = { id: store.daemonId, name, version };
+  const sockets = new Sockets({ hub, log, daemon, now });
+  const handle = createHandler(options, sockets);
+  const servers: Array<Server<Connection>> = [];
   const stop = async (): Promise<void> => {
-    await Promise.all(servers.map((server) => server.stop()));
+    // `stop` is never awaited: in Bun it may not end once there was a WebSocket.
+    for (const server of servers) void server.stop();
+    sockets.stop();
+    const end = performance.now() + STOP_MS;
+    const isBusy = () => servers.some((server) => server.pendingRequests > 0);
+    while (isBusy() && performance.now() < end) await Bun.sleep(STOP_CHECK_MS);
   };
   let { port } = options;
   try {
     for (const hostname of options.hosts) {
-      const server = Bun.serve({
+      const server = Bun.serve<Connection>({
         ...{ hostname, port, idleTimeout: IDLE_SECONDS, development: false },
         // Bun turns this on outside development. Then another program could take over our port.
         reusePort: false,
         maxRequestBodySize: MAX_DISCARD_BYTES,
         fetch: handle,
+        websocket: sockets.handler,
       });
       servers.push(server);
       port = server.port ?? port;
@@ -133,5 +155,10 @@ export function startServer(options: ServerOptions): RunningServer {
     void stop();
     throw error;
   }
-  return { port, stop };
+  const removeDevice = (id: string): boolean => {
+    const removed = store.revokeDevice(id, now());
+    sockets.closeDevice(id);
+    return removed;
+  };
+  return { port, removeDevice, stop };
 }

@@ -9,7 +9,7 @@ import {
 import { FakeAdapter } from "../src/adapters/fake.ts";
 import { addDevice, MAX_FAILURES } from "../src/auth.ts";
 import { MAX_BODY_BYTES, MAX_DISCARD_BYTES } from "../src/body.ts";
-import { type RunningServer, startServer } from "../src/server.ts";
+import { IDLE_SECONDS, type RunningServer, startServer } from "../src/server.ts";
 import { type Core, startCore } from "./helpers/core.ts";
 import { PuppetAdapter } from "./helpers/puppet.ts";
 import { approval, tempFolders } from "./helpers/samples.ts";
@@ -447,6 +447,32 @@ describe("where it listens", () => {
     expect(response.status).toBe(200);
     await server.stop();
     await core.stop();
+  });
+
+  test("a request that is being answered is finished before it stops", async () => {
+    const agent = new PuppetAdapter();
+    const { call, cwd, server } = start(agent);
+    const ready = Promise.withResolvers<void>();
+    const asked = new Promise<void>((resolve) => {
+      agent.onAttach = () => {
+        resolve();
+        return ready.promise;
+      };
+    });
+    const reply = call("POST /v1/sessions", { agent: "pi", cwd });
+    await asked;
+    const done: string[] = [];
+    const answered = reply.then(({ status }) => void done.push(`answered ${status}`));
+    const stopped = server.stop().then(() => void done.push("stopped"));
+    // Long enough to notice a stop that doesn't wait.
+    await Bun.sleep(50);
+    expect(done).toEqual([]);
+    ready.resolve();
+    await Promise.all([answered, stopped]);
+    expect(done.toSorted()).toEqual(["answered 200", "stopped"]);
+    // An agent may need this long to start, and Bun's own limit is 10 seconds.
+    expect(IDLE_SECONDS).toBe(120);
+    expect(call("GET /health")).rejects.toThrow();
   });
 
   test("a port that is taken is an error, and stop frees it", async () => {

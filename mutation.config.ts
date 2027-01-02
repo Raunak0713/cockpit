@@ -137,7 +137,13 @@ const config: MutationConfig = {
     {
       name: "daemon/server",
       file: "packages/daemon/src/server.ts",
-      test: "packages/daemon/test/server.test.ts",
+      test: ["packages/daemon/test/server.test.ts", "packages/daemon/test/ws.test.ts"],
+      threshold: 80,
+    },
+    {
+      name: "daemon/ws",
+      file: "packages/daemon/src/ws.ts",
+      test: "packages/daemon/test/ws.test.ts",
       threshold: 80,
     },
     {
