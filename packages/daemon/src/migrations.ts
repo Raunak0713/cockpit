@@ -113,8 +113,11 @@ export function schemaVersion(db: Database): number {
   return row.user_version;
 }
 
-/** Brings the database up to date. An existing one is copied first, to `<path>.v<old version>`. */
-export function migrate(db: Database, path: string, steps = MIGRATIONS): void {
+/**
+ * Brings the database up to date. An existing one is copied first, to `<path>.v<old version>`. One in
+ * memory has no path, and is always new.
+ */
+export function migrate(db: Database, path: string | null, steps = MIGRATIONS): void {
   const from = schemaVersion(db);
   if (from > steps.length) {
     throw new Error(
@@ -122,7 +125,7 @@ export function migrate(db: Database, path: string, steps = MIGRATIONS): void {
     );
   }
   if (from === steps.length) return;
-  if (from > 0) {
+  if (from > 0 && path !== null) {
     const copy = `${path}.v${from}`;
     rmSync(copy, { force: true });
     db.run("VACUUM INTO ?", [copy]);

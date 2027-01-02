@@ -445,3 +445,15 @@ test("a database in memory works, and leaves no file", () => {
   store.close();
   expect(readdirSync(".")).toEqual(before);
 });
+
+test("rules are kept once, newest first, until they are removed", () => {
+  const { store, reopen } = open();
+  const rule = { id: "r_1", agent: "pi" as const, cwd: "/a", command: "bun test", createdAt: 1 };
+  const other = { ...rule, id: "r_2", cwd: "/b", createdAt: 2 };
+  store.addRule(rule, "d_1");
+  store.addRule({ ...rule, id: "r_9", createdAt: 9 }, "d_1");
+  store.addRule(other, "d_1");
+  expect(store.listRules()).toEqual([other, rule]);
+  expect([store.removeRule("r_2"), store.removeRule("r_2")]).toEqual([true, false]);
+  expect(reopen().store.listRules()).toEqual([rule]);
+});

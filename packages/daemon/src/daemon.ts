@@ -3,7 +3,7 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { createRegistry } from "./adapters/registry.ts";
-import { ApprovalManager } from "./approvals.ts";
+import { ApprovalManager, whyAllowed } from "./approvals.ts";
 import { makeLocalLogin } from "./auth.ts";
 import { Children } from "./children.ts";
 import { ConfigError, ConfigStore, type DaemonConfig } from "./config.ts";
@@ -105,6 +105,7 @@ export async function startDaemon(env: Env, logger?: Logger): Promise<Daemon> {
     const approvals: ApprovalManager = new ApprovalManager({
       ...{ hub, store, log },
       deliver: (approval, answer) => sessions.deliver(approval, answer),
+      allows: whyAllowed,
     });
     const sessions: SessionManager = new SessionManager({
       ...{ hub, approvals, adapters, log },

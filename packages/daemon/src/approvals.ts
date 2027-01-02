@@ -1,4 +1,5 @@
-// The only way from a question to an answer. Nothing is allowed unless a person said so.
+// The only way from a question to an answer. Nothing is allowed unless a person said so, or unless
+// `allows` knows a reason.
 // Spec: PLAN.md 7.5 and M1-04.
 import {
   type Approval,
@@ -6,13 +7,17 @@ import {
   type ApprovalResolution,
   isResolveApprovalInput,
   newItemId,
+  newRuleId,
   type ResolveApprovalInput,
+  type Rule,
   type Session,
 } from "@cockpit/protocol";
+import { namesSecrets } from "../extensions/cockpit-gate.ts";
 import { CockpitError, NotDeliveredError } from "./errors.ts";
 import { type Hub, type Schedule, withTimer } from "./hub.ts";
 import type { Store } from "./store.ts";
 import type { Logger } from "./util/log.ts";
+import { looksOnly } from "./util/look-only.ts";
 import { redactForLog } from "./util/redact.ts";
 import { isPathOutsideRepo, normalizeRisks, riskChipsForApproval } from "./util/risk.ts";
 
@@ -24,6 +29,8 @@ export interface ApprovalManagerOptions {
   store: Store;
   log: Logger;
   deliver: Deliver;
+  /** Why nobody has to be asked about this, or null. Without it, everything asks. */
+  allows?: (approval: Approval, session: Session) => string | null;
   schedule?: Schedule;
   now?: () => number;
 }
@@ -99,11 +106,34 @@ function preview(approval: Approval): string {
   return redactForLog(approval.command ?? files ?? approval.title, PREVIEW_CHARS);
 }
 
+/** Parts of a command that can mean something else each time. */
+const CHANGES = /[*?[\]$`]/;
+
+/**
+ * Whether a yes can be remembered for this exact command in this project. The labels are only hints,
+ * but here a person said yes to the command itself, so they only make it stricter.
+ */
+export function canRemember(approval: Approval, { cwd }: Session): boolean {
+  const { kind, command = "", risk } = approval;
+  if (kind !== "command" || command.trim() === "" || approval.cwd !== cwd) return false;
+  if (approval.destructive) return false;
+  if (risk.some((each) => ["destructive", "opaque", "outside_repo"].includes(each))) return false;
+  return !CHANGES.test(command) && !namesSecrets(command);
+}
+
+/** What may happen without a question, for the daemon. Anything that looks like a risk still asks. */
+export function whyAllowed(approval: Approval, { cwd }: Session): string | null {
+  const { kind, command = "", risk } = approval;
+  if (kind !== "command" || risk.join() !== "runs_command" || approval.cwd !== cwd) return null;
+  return looksOnly(command, cwd) ? "only looks" : null;
+}
+
 export class ApprovalManager {
   private readonly hub: Hub;
   private readonly store: Store;
   private readonly log: Logger;
   private readonly deliver: Deliver;
+  private readonly allows: NonNullable<ApprovalManagerOptions["allows"]>;
   private readonly schedule: Schedule;
   private readonly now: () => number;
   /** Approvals whose answer is on its way to the agent, or got there but could not be saved. */
@@ -115,6 +145,7 @@ export class ApprovalManager {
     this.store = options.store;
     this.log = options.log;
     this.deliver = options.deliver;
+    this.allows = options.allows ?? (() => null);
     this.schedule = options.schedule ?? withTimer;
     this.now = options.now ?? Date.now;
   }
@@ -125,7 +156,12 @@ export class ApprovalManager {
       this.log.warn("an approval was opened twice", { approvalId: request.id });
       return;
     }
-    const approval = withRisk(request, this.hub.getSession(request.sessionId));
+    const session = this.hub.getSession(request.sessionId);
+    const labelled = withRisk(request, session);
+    const isFit = session !== null && canRemember(labelled, session);
+    const approval = isFit ? { ...labelled, allowAlways: true } : labelled;
+    // Nothing may be awaited before the question is out, or a stop could miss it.
+    if (session && this.isAllowed(approval, session)) return this.allow(approval);
     if (!this.hub.emit({ type: "approval_request", approval })) {
       this.log.error("could not ask, so the answer is no", { approvalId: approval.id });
       try {
@@ -151,10 +187,12 @@ export class ApprovalManager {
     }
     const answer = checkAnswer(approval, input);
 
+    const forget = this.remember(approval, answer, deviceId);
     this.resolving.add(id);
     try {
       await this.deliver(approval, answer);
     } catch (error) {
+      forget();
       this.deliveryFailed(approval, answer, deviceId, error);
       throw new CockpitError("agent_unavailable", "The agent could not be given your answer.");
     }
@@ -187,6 +225,51 @@ export class ApprovalManager {
   stop(): void {
     for (const cancel of this.timers.values()) cancel();
     this.timers.clear();
+  }
+
+  /** False if a person has to be asked. */
+  private isAllowed(approval: Approval, session: Session): boolean {
+    try {
+      const reason = this.allows(approval, session) ?? this.remembered(approval, session);
+      // What can't be written down is not allowed silently.
+      return reason !== null && this.audit(approval, "approval.auto", undefined, reason);
+    } catch (error) {
+      this.log.error("could not check if this is allowed", { approvalId: approval.id, error });
+      return false;
+    }
+  }
+
+  private remembered(approval: Approval, session: Session): string | null {
+    if (!canRemember(approval, session)) return null;
+    const isSame = ({ agent, cwd, command }: Rule) =>
+      agent === approval.agent && cwd === session.cwd && command === approval.command;
+    return this.store.listRules().some(isSame) ? "always allowed" : null;
+  }
+
+  /** Saves the rule that belongs to the answer, if any. Returns how to take it back. */
+  private remember(approval: Approval, answer: ResolveApprovalInput, deviceId: string): () => void {
+    const session = this.hub.getSession(approval.sessionId);
+    if (answer.decision !== "allow_always" || approval.kind !== "command") return () => undefined;
+    if (!session || !canRemember(approval, session)) throw wrong("This can only be allowed once.");
+    const { agent, command = "" } = approval;
+    const id = newRuleId();
+    const rule = { id, agent, cwd: session.cwd, command, createdAt: this.now() };
+    try {
+      this.store.addRule(rule, deviceId);
+    } catch (error) {
+      this.log.error("could not save a rule", { approvalId: approval.id, error });
+      throw new CockpitError("internal", "This could not be remembered. Allow it once instead.");
+    }
+    return () => void this.store.removeRule(id);
+  }
+
+  private async allow(approval: Approval): Promise<void> {
+    try {
+      await this.deliver(approval, { decision: "allow_once" });
+    } catch (error) {
+      // Not asked again, because the agent may have acted on it.
+      this.log.error("could not allow", { approvalId: approval.id, error });
+    }
   }
 
   private remaining(approval: Approval): number {
@@ -281,7 +364,8 @@ export class ApprovalManager {
     return true;
   }
 
-  private audit(approval: Approval, action: string, deviceId?: string, answer?: string): void {
+  /** Returns false if it could not be written. */
+  private audit(approval: Approval, action: string, deviceId?: string, answer?: string): boolean {
     const detail = answer ? `${answer}: ${preview(approval)}` : preview(approval);
     try {
       this.store.addAudit({
@@ -292,8 +376,10 @@ export class ApprovalManager {
         detail,
         ...(deviceId === undefined ? {} : { deviceId }),
       });
+      return true;
     } catch (error) {
       this.log.error("could not write the audit log", { approvalId: approval.id, error });
+      return false;
     }
   }
 }

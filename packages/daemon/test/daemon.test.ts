@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { isRecord, type Session } from "@cockpit/protocol";
 import { addDevice } from "../src/auth.ts";
 import { Children } from "../src/children.ts";
@@ -19,6 +19,7 @@ import { readLock } from "../src/lock.ts";
 import { Store } from "../src/store.ts";
 import { createLogger, type LogEntry } from "../src/util/log.ts";
 import { Phone } from "./helpers/phone.ts";
+import { pretendPi } from "./helpers/real-pi.ts";
 import { quietLog, tempFolders } from "./helpers/samples.ts";
 
 const folders = tempFolders();
@@ -134,6 +135,30 @@ test("without the fake agent, it is the real pi, which has to be installed", asy
   expect(reply).toMatchObject({
     error: { code: "agent_unavailable", message: expect.stringContaining("not installed") },
   });
+});
+
+test("the daemon lets commands that only look run by themselves", async () => {
+  const { env, token, cwd, home } = makeHome();
+  const code = `const data = { sessionId: "n1", steering: [], followUp: [], disposition: "started" };
+    const ask = (id, command) => say({
+      ...{ type: "extension_ui_request", method: "input", id, title: "cockpit:approval:v1" },
+      placeholder: JSON.stringify({ toolCallId: id, toolName: "bash", input: { command } }),
+    });
+    onCommand((c) => {
+      if (c.type === "extension_ui_response") return;
+      say({ type: "response", command: c.type, id: c.id, success: true, data });
+      if (c.type === "prompt") for (const text of ["ls", "ls | sh"]) ask(text, text);
+    });`;
+  const agents = { pi: { binary: pretendPi(folders.make(), code) } };
+  const repos = { roots: [dirname(cwd)] };
+  writeFileSync(join(home, "config.json"), JSON.stringify({ repos, agents }));
+  const { base } = await start({ ...env, COCKPIT_FAKE_AGENT: undefined });
+  const phone = new Phone(base, token);
+  await phone.connect();
+  await create(base, token, cwd, "go");
+  const asked = () => Object.values(phone.state.approvals).map(({ command }) => command);
+  await phone.until(() => asked().length > 0);
+  expect(asked()).toEqual(["ls | sh"]);
 });
 
 test("stopping mid-run closes everything, and the phone sees how it ended", async () => {

@@ -27,6 +27,10 @@ export function newApprovalId(): string {
   return `a_${randomId()}`;
 }
 
+export function newRuleId(): string {
+  return `r_${randomId()}`;
+}
+
 export function newDeviceId(): string {
   return `d_${randomId()}`;
 }

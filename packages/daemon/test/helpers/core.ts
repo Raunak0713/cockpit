@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { DaemonEvent, TimelineItem } from "@cockpit/protocol";
 import { AdapterRegistry } from "../../src/adapters/registry.ts";
 import type { AgentAdapter } from "../../src/adapters/types.ts";
-import { ApprovalManager } from "../../src/approvals.ts";
+import { ApprovalManager, type ApprovalManagerOptions } from "../../src/approvals.ts";
 import { Hub, type Schedule } from "../../src/hub.ts";
 import { SessionManager } from "../../src/sessions.ts";
 import { Store } from "../../src/store.ts";
@@ -14,6 +14,8 @@ export interface CoreOptions {
   maxAttached?: number;
   idleDetachMinutes?: number;
   ringSize?: number;
+  /** Without it, everything asks. */
+  allows?: ApprovalManagerOptions["allows"];
   schedule?: Schedule;
   now?: () => number;
 }
@@ -29,6 +31,7 @@ export function startCore(home: string, agents: AgentAdapter[], options: CoreOpt
   const approvals: ApprovalManager = new ApprovalManager({
     ...{ hub, store, log },
     deliver: (approval, answer) => sessions.deliver(approval, answer),
+    ...(options.allows ? { allows: options.allows } : {}),
   });
   const timing = {
     ...(options.schedule ? { schedule: options.schedule } : {}),

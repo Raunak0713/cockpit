@@ -19,6 +19,7 @@ import { choiceRoutes } from "./routes/choices.ts";
 import { deviceRoutes } from "./routes/devices.ts";
 import { EXCHANGE_PATH, exchange, pairRoutes } from "./routes/pair.ts";
 import type { Route, Services } from "./routes/route.ts";
+import { ruleRoutes } from "./routes/rules.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
 import { systemRoutes } from "./routes/system.ts";
 import { type Connection, SOCKET_PATH, Sockets } from "./ws.ts";
@@ -30,7 +31,7 @@ export const STOP_MS = 2_000;
 const STOP_CHECK_MS = 10;
 
 const ROUTES: Route[] = [
-  ...[...systemRoutes, ...sessionRoutes, ...choiceRoutes, ...approvalRoutes],
+  ...[...systemRoutes, ...sessionRoutes, ...choiceRoutes, ...ruleRoutes, ...approvalRoutes],
   ...[...pairRoutes, ...deviceRoutes],
 ];
 

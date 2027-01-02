@@ -29,7 +29,7 @@ function setUp(extra: Partial<PiOptions> = {}) {
   const lost = Promise.withResolvers<string>();
   const options: PiOptions = {
     ...{ binary: PI, extraArgs: [], args: ["--model", "local/stand-in"], cwd: root },
-    ...{ env: piHome(root, model.url), log: quietLog().log },
+    ...{ env: piHome(root, model.url), log: quietLog().log, readyMs: REAL_PI_MS },
     onRecord: (record) => void records.push(record),
     onLost: lost.resolve,
     ...extra,

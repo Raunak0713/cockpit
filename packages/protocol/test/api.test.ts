@@ -11,6 +11,7 @@ import {
   isPairExchangeRequest,
   isPairExchangeResponse,
   isResolveApprovalInput,
+  isRulesResponse,
   isSendMessageResponse,
   isSessionResponse,
   isStopResponse,
@@ -221,6 +222,26 @@ describe("answers to a message and a stop", () => {
     for (const each of wrong) expect(models(model, { ...model, ...each })).toBe(false);
     expect(models(null)).toBe(false);
     for (const bad of [null, {}, { models: {} }]) expect(isModelsResponse(bad)).toBe(false);
+  });
+
+  test("isRulesResponse takes whole rules", () => {
+    const rule = { id: "r_1", agent: "pi", cwd: "/code/shop", command: "bun test", createdAt: 1 };
+    expect([isRulesResponse({ rules: [] }), isRulesResponse({ rules: [rule] })]).toEqual([
+      true,
+      true,
+    ]);
+    for (const bad of [
+      { id: "" },
+      { agent: "x" },
+      { cwd: 1 },
+      { command: "" },
+      { createdAt: -1 },
+    ]) {
+      expect(isRulesResponse({ rules: [rule, { ...rule, ...bad }] })).toBe(false);
+    }
+    for (const bad of [null, {}, { rules: {} }, { rules: [null] }]) {
+      expect(isRulesResponse(bad)).toBe(false);
+    }
   });
 
   test("isStopResponse takes a list of texts", () => {

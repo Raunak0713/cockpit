@@ -3,6 +3,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PiAdapter, type PiAdapterOptions, readModel } from "../../src/adapters/pi.ts";
+import { whyAllowed } from "../../src/approvals.ts";
 import type { AgentConfig } from "../../src/config.ts";
 import { type Core, startCore } from "../helpers/core.ts";
 import {
@@ -40,6 +41,7 @@ const model = startModel((request) => {
       ["bash", { command: `echo one >> ${MARKER}` }],
       ["bash", { command: `echo two >> ${MARKER}` }],
     ],
+    look: [["bash", { command: rest.join(" ") }]],
     fail: { status: 400 },
   };
   return replies[word] ?? `I heard: ${text}`;
@@ -115,7 +117,7 @@ const ALLOW = { decision: "allow_once" } as const;
 
 function start(extra?: Partial<PiAdapterOptions>, config?: Partial<AgentConfig>) {
   const adapter = makeAdapter(extra, config);
-  const core = startCore(folders.make(), [adapter]);
+  const core = startCore(folders.make(), [adapter], { allows: whyAllowed });
   cores.push(core);
   return { ...core, adapter };
 }
@@ -254,6 +256,20 @@ describe("pi's own ways", () => {
     await session.configure({ thinking: "high" });
     await session.detach();
     expect(log).toBeDefined();
+  });
+
+  test("a command that only looks runs without a question, and one that does more asks", async () => {
+    const { create, send, settled, texts, hub, store, pending, cwd, sessions } = start();
+    writeFileSync(join(cwd, "apples.txt"), "");
+    const { id } = await create("look ls -l");
+    await settled(id);
+    expect(texts(id, "assistant_text").join()).toContain("apples.txt");
+    expect(hub.pendingApprovals(id)).toEqual([]);
+    expect(store.listAudit(5)).toMatchObject([{ action: "approval.auto", sessionId: id }]);
+    await send(id, `look ls -l; touch ${MARKER}`);
+    expect((await pending(id))[0]?.command).toBe(`ls -l; touch ${MARKER}`);
+    await sessions.stop(id);
+    expect(existsSync(join(cwd, MARKER))).toBe(false);
   });
 
   test("lists the models of this pi", async () => {

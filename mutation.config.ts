@@ -117,6 +117,12 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "daemon/util-look-only",
+      file: "packages/daemon/src/util/look-only.ts",
+      test: "packages/daemon/test/util/look-only.test.ts",
+      threshold: 80,
+    },
+    {
       name: "daemon/sessions",
       file: "packages/daemon/src/sessions.ts",
       test: "packages/daemon/test/sessions.test.ts",

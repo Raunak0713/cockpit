@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { chmodSync, closeSync, mkdirSync, openSync } from "node:fs";
 import { dirname } from "node:path";
 import {
+  type AgentKind,
   type Approval,
   type ApprovalResolution,
   type AuditEntry,
@@ -11,6 +12,7 @@ import {
   isSession,
   isTimelineItem,
   newDaemonId,
+  type Rule,
   type Session,
   type SessionPatch,
   type TimelineItem,
@@ -90,7 +92,7 @@ export class Store {
       this.db.run("PRAGMA journal_mode = WAL");
       this.db.run("PRAGMA synchronous = NORMAL");
       this.db.run("PRAGMA foreign_keys = ON");
-      migrate(this.db, path ?? "", options.migrations ?? MIGRATIONS);
+      migrate(this.db, path, options.migrations ?? MIGRATIONS);
       this.daemonId = this.getKv("daemon_id") ?? newDaemonId();
       this.setKv("daemon_id", this.daemonId);
     } catch (error) {
@@ -280,6 +282,31 @@ export class Store {
         detail: entry.detail ?? null,
       },
     );
+  }
+
+  /** The same rule twice is kept once. */
+  addRule({ id, agent, cwd, command, createdAt }: Rule, deviceId: string): void {
+    this.write(
+      `INSERT INTO rules (id, agent, repo_path, tool, match, created_at, device_id)
+       SELECT $id, $agent, $cwd, 'command', $command, $createdAt, $deviceId
+       WHERE NOT EXISTS (SELECT 1 FROM rules
+         WHERE agent = $agent AND repo_path = $cwd AND tool = 'command' AND match = $command)`,
+      { id, agent, cwd, command, createdAt, deviceId },
+    );
+  }
+
+  /** Newest first. */
+  listRules(): Rule[] {
+    const sql = "SELECT * FROM rules WHERE tool = 'command' ORDER BY created_at DESC, rowid DESC";
+    return this.read(sql, {}).map((row) => ({
+      ...{ id: String(row.id), agent: row.agent as AgentKind, cwd: String(row.repo_path) },
+      ...{ command: String(row.match), createdAt: Number(row.created_at) },
+    }));
+  }
+
+  /** Returns false if there is no such rule. */
+  removeRule(id: string): boolean {
+    return this.write("DELETE FROM rules WHERE id = $id", { id }) > 0;
   }
 
   /** Newest first. */

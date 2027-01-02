@@ -225,7 +225,8 @@ I ran the current `risk.ts` on real examples:
 A `confirm` approval gets no labels at all, whatever its text says. Two consequences:
 
 - M0-05 improves the rules.
-- **Labels are only hints.** Cockpit never auto-approves because a label is missing. Pattern matching
+- **Labels are only hints.** Cockpit never auto-approves because a label is missing. What runs without
+  asking comes from a short list of known commands instead (M4-06, step 10). Pattern matching
   can't recognise every dangerous command.
 
 ### 4.4 The event design would lose or double text
@@ -1728,6 +1729,11 @@ use it for a few days before M4.
   7. Turning on Auto edits or adding a rule needs Face ID.
   8. List rules in Settings, each with a remove button. Write their use to the audit log.
   9. Show the mode in the session header whenever it isn't Ask.
+  10. Done: in every mode, a few commands that only look run without asking: `pwd`, `ls`, `git status`,
+      `git branch` and `git log`, each with a few known options. `src/util/look-only.ts` has the list.
+      Only plain words count, so a pipe, a quote, a variable or a wildcard always asks. So do private
+      folders, places outside the project, and a repo whose git or pi settings could run something.
+      Each one is written to the audit log.
 - **Tests:** links, `..`, different letter case (macOS usually ignores case), a command that differs by
   one space, and a removed rule.
 - **Done when:** the file tests show no protected file can be changed silently.

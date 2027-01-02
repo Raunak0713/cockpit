@@ -19,7 +19,7 @@ function load(
   const handlers = new Map<string, (event: never, ctx: Context) => Promise<unknown>>();
   const asked: Array<{ title: string; details: unknown }> = [];
   const statuses: string[] = [];
-  const names = ["read", "grep", "find", "ls", "bash"];
+  const names = ["read", "grep", "find", "ls", "bash", "edit", "write"];
   cockpitGate({
     on: (name: string, handler: never) => void handlers.set(name, handler),
     getAllTools: () => names.map((name) => ({ name, sourceInfo: { path: `${toolPath}${name}` } })),
@@ -127,6 +127,10 @@ describe("cockpit gate", () => {
     expect(await gate.call("read", { path: "a.txt" })).toMatchObject({ block: true });
     expect(gate.asked[0]?.details).toMatchObject({
       reason: 'Another pi extension replaced "read".',
+    });
+    await gate.call("bash", { command: "ls" });
+    expect(gate.asked[1]?.details).toMatchObject({
+      reason: 'Another pi extension replaced "bash".',
     });
   });
 

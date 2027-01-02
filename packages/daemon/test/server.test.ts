@@ -7,6 +7,7 @@ import {
   isInboxSnapshot,
   isItemsPage,
   isModelsResponse,
+  isRulesResponse,
 } from "@cockpit/protocol";
 import { FakeAdapter } from "../src/adapters/fake.ts";
 import { addDevice, MAX_FAILURES } from "../src/auth.ts";
@@ -529,4 +530,19 @@ test("tells what a new session can be made of", async () => {
   expect((await call("GET /v1/agents/codex/models")).status).toBe(503);
   expect((await call("GET /v1/agents/nobody/models")).status).toBe(404);
   expect((await call("GET /v1/folders", undefined, { Authorization: "" })).status).toBe(401);
+});
+
+test("lists what is always allowed, and removes one for good", async () => {
+  const { call, store, phone } = start();
+  const rule = { id: "r_1", agent: "pi" as const, cwd: "/a", command: "bun test", createdAt: 1 };
+  store.addRule(rule, phone.id);
+  const found = await call("GET /v1/rules");
+  expect(isRulesResponse(found.body)).toBe(true);
+  expect(found.body).toEqual({ rules: [rule] });
+  expect((await call("DELETE /v1/rules/r_1")).status).toBe(204);
+  expect((await call("DELETE /v1/rules/r_1")).status).toBe(404);
+  expect((await call("GET /v1/rules")).body).toEqual({ rules: [] });
+  expect(store.listAudit(1)).toMatchObject([
+    { action: "rule.remove", deviceId: phone.id, detail: "bun test" },
+  ]);
 });

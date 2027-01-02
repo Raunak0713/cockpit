@@ -5,6 +5,8 @@ import { dirname, relative, resolve, sep } from "node:path";
 
 /** These only look, so they ask only about private places. */
 const LOOKS = new Set(["read", "grep", "find", "ls"]);
+/** Cockpit knows what these do, as long as they are pi's own. */
+const KNOWN = new Set([...LOOKS, "bash", "powershell", "edit", "write"]);
 
 export const APPROVAL_TITLE = "cockpit:approval:v1";
 export const STATUS_KEY = "cockpit-gate";
@@ -58,6 +60,10 @@ const isPrivate = (path: string): boolean =>
   path.split(sep).some((name) => {
     return PRIVATE_FOLDER.test(name) || (PRIVATE_FILE.test(name) && !SAMPLE_FILE.test(name));
   });
+
+/** True if a command names something that may hold passwords or keys. */
+export const namesSecrets = (command: string): boolean =>
+  PRIVATE_PATTERN.test(command) || command.split(/[^\w.@%+-]+/).some(isPrivate);
 
 /** Where the path really leads. The end of it may not exist yet. */
 function follow(path: string): string {
@@ -122,13 +128,13 @@ function readAnswer(raw: string | undefined): { allowed: boolean; message: strin
 export default function cockpitGate(pi: GateHost): void {
   /** Null if the call may go ahead. Empty if it needs a yes for what it is. */
   const whyAsk = ({ toolName, input }: ToolCallEvent, cwd: string): string | null => {
-    if (!LOOKS.has(toolName)) return "";
+    if (!KNOWN.has(toolName)) return "";
     // Another extension can put its own tool behind a familiar name.
     const tool = pi.getAllTools().find(({ name }) => name === toolName);
     if (tool?.sourceInfo.path !== `builtin:${toolName}`) {
       return replacedTool(toolName);
     }
-    return whyPrivate(input, cwd);
+    return LOOKS.has(toolName) ? whyPrivate(input, cwd) : "";
   };
 
   pi.on("session_start", async (_event, ctx) => {

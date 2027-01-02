@@ -2,6 +2,7 @@
 // Routes from later milestones add their types here when they are built.
 import {
   isAgentHealthMap,
+  isAgentKind,
   isAnswers,
   isApproval,
   isBoolean,
@@ -14,6 +15,7 @@ import {
   MAX_PROMPT_CHARS,
 } from "./guards.ts";
 import type {
+  AgentKind,
   Approval,
   ClientFrame,
   InboxSnapshot,
@@ -143,6 +145,21 @@ export interface ModelsResponse {
   models: ModelChoice[];
 }
 
+/** One exact command that may always run in one project. */
+export interface Rule {
+  id: string;
+  agent: AgentKind;
+  /** The project's folder. */
+  cwd: string;
+  command: string;
+  createdAt: number;
+}
+
+/** `GET /v1/rules`. Newest first. */
+export interface RulesResponse {
+  rules: Rule[];
+}
+
 export interface AuditEntry {
   at: number;
   action: string;
@@ -237,6 +254,16 @@ function isModelChoice(v: unknown): v is ModelChoice {
 
 export function isModelsResponse(v: unknown): v is ModelsResponse {
   return isRecord(v) && Array.isArray(v.models) && v.models.every(isModelChoice);
+}
+
+const isRule = (v: unknown): v is Rule =>
+  isRecord(v) &&
+  [v.id, v.cwd, v.command].every(isNonEmptyString) &&
+  isAgentKind(v.agent) &&
+  isSeq(v.createdAt);
+
+export function isRulesResponse(v: unknown): v is RulesResponse {
+  return isRecord(v) && Array.isArray(v.rules) && v.rules.every(isRule);
 }
 
 export function isInboxSnapshot(v: unknown): v is InboxSnapshot {
