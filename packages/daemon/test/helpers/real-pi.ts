@@ -8,6 +8,9 @@ import { quietLog } from "./samples.ts";
 export const PI = resolve(import.meta.dir, "../../node_modules/.bin/pi");
 export const GATE = resolve(import.meta.dir, "../../extensions/cockpit-gate.ts");
 
+/** Starting a real program takes far longer on a busy Mac. This only limits how long a hang lasts. */
+export const REAL_PI_MS = 60_000;
+
 type Json = Record<string, unknown>;
 
 /** What the model does next: say something, or call tools. */

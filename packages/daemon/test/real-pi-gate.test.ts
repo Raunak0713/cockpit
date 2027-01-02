@@ -1,10 +1,11 @@
 // The approval gate inside the real pi program. Every check looks at the disk. Spec: PLAN.md M3-02.
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { GATE, type Reply, startRealPi } from "./helpers/real-pi.ts";
+import { GATE, REAL_PI_MS, type Reply, startRealPi } from "./helpers/real-pi.ts";
 import { tempFolders } from "./helpers/samples.ts";
 
+setDefaultTimeout(REAL_PI_MS);
 const folders = tempFolders();
 const running: Array<ReturnType<typeof startRealPi>> = [];
 afterAll(async () => {
