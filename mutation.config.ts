@@ -182,6 +182,12 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "daemon/push",
+      file: "packages/daemon/src/push.ts",
+      test: "packages/daemon/test/push.test.ts",
+      threshold: 80,
+    },
+    {
       name: "daemon/lock",
       file: "packages/daemon/src/lock.ts",
       test: "packages/daemon/test/lock.test.ts",

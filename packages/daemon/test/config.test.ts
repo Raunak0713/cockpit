@@ -44,7 +44,9 @@ describe("defaultConfig", () => {
   test("is reachable from this Mac only and notifies through ntfy", () => {
     const cfg = defaultConfig();
     expect(cfg.bind.hosts).toEqual(["127.0.0.1"]);
-    expect(cfg.push).toEqual({ provider: "ntfy", quietHours: null, perAgentMute: [] });
+    expect(cfg.push).toEqual({
+      ...{ provider: "ntfy", server: "https://ntfy.sh", quietHours: null, perAgentMute: [] },
+    });
     expect(cfg.security).toEqual({ biometricForDestructive: true, allowPlainHttp: false });
   });
 });
@@ -188,6 +190,9 @@ describe("validateConfig", () => {
       (c) => ((c.limits as Record<string, unknown>).ringEvents = 0),
       (c) => (c.push = null),
       (c) => ((c.push as Record<string, unknown>).provider = "carrier-pigeon"),
+      (c) => ((c.push as Record<string, unknown>).server = "ntfy.sh"),
+      (c) => ((c.push as Record<string, unknown>).server = "https://ntfy.sh/topic"),
+      (c) => ((c.push as Record<string, unknown>).server = "https://me:pw@ntfy.sh"),
       (c) => ((c.push as Record<string, unknown>).quietHours = "night"),
       (c) => ((c.push as Record<string, unknown>).quietHours = { start: "22:00", end: "" }),
       (c) => ((c.push as Record<string, unknown>).perAgentMute = ["opencode"]),
@@ -210,6 +215,8 @@ describe("validateConfig", () => {
     const cfg = defaultConfig();
     cfg.push.perAgentMute = ["pi", "codex", "claude"];
     cfg.push.quietHours = null;
+    cfg.push.server = "http://192.0.2.1:8080/";
+    expect(validateConfig(cfg).push.server).toBe("http://192.0.2.1:8080");
     expect(validateConfig(cfg).push.perAgentMute).toEqual(["pi", "codex", "claude"]);
   });
 });

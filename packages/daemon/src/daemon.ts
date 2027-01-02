@@ -9,6 +9,8 @@ import { Children } from "./children.ts";
 import { ConfigError, ConfigStore, type DaemonConfig } from "./config.ts";
 import { Hub, withTimer } from "./hub.ts";
 import { takeLock } from "./lock.ts";
+import { Notifier } from "./notify.ts";
+import { Push } from "./push.ts";
 import { startServer } from "./server.ts";
 import { SessionManager } from "./sessions.ts";
 import { Store } from "./store.ts";
@@ -115,11 +117,18 @@ export async function startDaemon(env: Env, logger?: Logger): Promise<Daemon> {
     });
     undo.push(() => sessions.shutdown());
     sessions.recover();
+    const push = new Push({ store, server: config.push.server });
+    const notifier = new Notifier({
+      ...{ hub, log },
+      send: (message) => push.send(message),
+      wants: (_news, agent) => push.isOn && !config.push.perAgentMute.includes(agent),
+    });
+    undo.push(() => notifier.stop());
     hub.emit({ type: "daemon_status", connected: true, agents: await adapters.health() });
 
     const local = makeLocalLogin(Date.now());
     const server = startServer({
-      ...{ hub, store, sessions, approvals, log, port: wantedPort },
+      ...{ hub, store, sessions, approvals, push, log, port: wantedPort },
       hosts: config.bind.hosts,
       names: config.bind.names,
       allowPlainHttp: config.security.allowPlainHttp,
@@ -151,6 +160,8 @@ export async function startDaemon(env: Env, logger?: Logger): Promise<Daemon> {
       log.info("stopping");
       cancelCleanUp();
       server.pause();
+      // What ends from here on was ended by the stop.
+      notifier.stop();
       try {
         // Phones stay connected until the end, so they see how each run ended.
         if (!(await within(sessions.shutdown(), AGENTS_MS))) log.error("an agent did not close");

@@ -6,6 +6,7 @@ import { AdapterRegistry } from "../../src/adapters/registry.ts";
 import type { AgentAdapter } from "../../src/adapters/types.ts";
 import { ApprovalManager, type ApprovalManagerOptions } from "../../src/approvals.ts";
 import { Hub, type Schedule } from "../../src/hub.ts";
+import { Push } from "../../src/push.ts";
 import { SessionManager } from "../../src/sessions.ts";
 import { Store } from "../../src/store.ts";
 import { quietLog } from "./samples.ts";
@@ -14,6 +15,8 @@ export interface CoreOptions {
   maxAttached?: number;
   idleDetachMinutes?: number;
   ringSize?: number;
+  /** What ntfy answers. */
+  pushStatus?: number;
   /** Without it, everything asks. */
   allows?: ApprovalManagerOptions["allows"];
   schedule?: Schedule;
@@ -42,6 +45,15 @@ export function startCore(home: string, agents: AgentAdapter[], options: CoreOpt
     roots: [roots],
     maxAttached: options.maxAttached ?? 8,
     idleDetachMinutes: options.idleDetachMinutes ?? 360,
+  });
+  /** What the phone would get. Nothing leaves the Mac. */
+  const pushed: Array<Record<string, unknown>> = [];
+  const push = new Push({
+    ...{ store, server: "https://ntfy.example" },
+    fetch: async (_url, { body }) => {
+      pushed.push(JSON.parse(String(body)));
+      return new Response(null, { status: options.pushStatus ?? 200 });
+    },
   });
   const events: DaemonEvent[] = [];
   hub.subscribe((event) => void events.push(event));
@@ -85,7 +97,20 @@ export function startCore(home: string, agents: AgentAdapter[], options: CoreOpt
     store.close();
   };
   return {
-    ...{ roots, cwd, log, warnings, store, hub, adapters, approvals, sessions, events },
+    ...{
+      roots,
+      cwd,
+      log,
+      warnings,
+      store,
+      hub,
+      adapters,
+      approvals,
+      sessions,
+      events,
+      push,
+      pushed,
+    },
     ...{ until, items, status, settled, create, send, pending, texts, stop },
   };
 }

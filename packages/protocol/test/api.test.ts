@@ -8,6 +8,7 @@ import {
   isInboxSnapshot,
   isItemsPage,
   isModelsResponse,
+  isNotificationSettings,
   isPairExchangeRequest,
   isPairExchangeResponse,
   isResolveApprovalInput,
@@ -16,6 +17,7 @@ import {
   isSessionResponse,
   isSetModelRequest,
   isSetModeRequest,
+  isSetNotificationsRequest,
   isStopResponse,
   MAX_DEVICE_NAME_CHARS,
 } from "../src/api.ts";
@@ -250,6 +252,33 @@ describe("answers to a message and a stop", () => {
     }
     for (const bad of [null, {}, { rules: {} }, { rules: [null] }]) {
       expect(isRulesResponse(bad)).toBe(false);
+    }
+  });
+
+  test("isNotificationSettings takes a switch, a server and a topic", () => {
+    const good = { isOn: false, server: "https://ntfy.sh", topic: "t" };
+    expect(isNotificationSettings(good)).toBe(true);
+    for (const bad of [{ isOn: 1 }, { server: "" }, { topic: undefined }]) {
+      expect(isNotificationSettings({ ...good, ...bad })).toBe(false);
+    }
+    expect(isNotificationSettings(null)).toBe(false);
+  });
+
+  test("isSetNotificationsRequest takes a switch and a link to the app, and no other link", () => {
+    const links = ["cockpit://", "cockpit:///", "exp://192.0.2.1:8081/--/", "exps://a.example/--/"];
+    for (const link of links) expect(isSetNotificationsRequest({ link })).toBe(true);
+    expect(isSetNotificationsRequest({ isOn: true })).toBe(true);
+    expect(isSetNotificationsRequest({ isOn: false, link: "cockpit://" })).toBe(true);
+    const long = (chars: number) => `exp://${"a".repeat(chars - 10)}/--/`;
+    expect(isSetNotificationsRequest({ link: long(200) })).toBe(true);
+    for (const link of [
+      ...["", "https://a.example/", "cockpit://pair", "exp://192.0.2.1:8081/", "exp:///--/"],
+      ...[" cockpit://", "exp://a b/--/", "exp://a/--/x", long(201), 1, null],
+    ]) {
+      expect(isSetNotificationsRequest({ link })).toBe(false);
+    }
+    for (const bad of [null, {}, { isOn: "yes" }, { isOn: 1, link: "cockpit://" }]) {
+      expect(isSetNotificationsRequest(bad)).toBe(false);
     }
   });
 

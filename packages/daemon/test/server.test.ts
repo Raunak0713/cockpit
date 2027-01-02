@@ -7,13 +7,14 @@ import {
   isInboxSnapshot,
   isItemsPage,
   isModelsResponse,
+  isNotificationSettings,
   isRulesResponse,
 } from "@cockpit/protocol";
 import { FakeAdapter } from "../src/adapters/fake.ts";
 import { addDevice, MAX_FAILURES } from "../src/auth.ts";
 import { MAX_BODY_BYTES, MAX_DISCARD_BYTES } from "../src/body.ts";
 import { IDLE_SECONDS, type RunningServer, startServer } from "../src/server.ts";
-import { type Core, startCore } from "./helpers/core.ts";
+import { type Core, type CoreOptions, startCore } from "./helpers/core.ts";
 import { PuppetAdapter } from "./helpers/puppet.ts";
 import { approval, tempFolders } from "./helpers/samples.ts";
 
@@ -33,8 +34,8 @@ interface Reply {
   headers: Headers;
 }
 
-function start(agent: FakeAdapter = new FakeAdapter({ stepMs: 0 })) {
-  const core = startCore(folders.make(), [agent]);
+function start(agent: FakeAdapter = new FakeAdapter({ stepMs: 0 }), options: CoreOptions = {}) {
+  const core = startCore(folders.make(), [agent], options);
   const server = startServer({
     ...core,
     ...{ port: 0, hosts: ["127.0.0.1"], allowPlainHttp: false, names: ["My-Mac.ts.net"] },
@@ -560,6 +561,42 @@ test("lists what is always allowed, and removes one for good", async () => {
   expect(store.listAudit(1)).toMatchObject([
     { action: "rule.remove", deviceId: phone.id, detail: "bun test" },
   ]);
+});
+
+describe("notifications", () => {
+  const PATH = "/v1/settings/notifications";
+
+  test("are turned on and off by a phone, and that is written down", async () => {
+    const { call, store, phone } = start();
+    const before = await call(`GET ${PATH}`);
+    expect(isNotificationSettings(before.body)).toBe(true);
+    expect(before.body).toMatchObject({ isOn: false, server: "https://ntfy.example" });
+    expect((await call(`POST ${PATH}`, { isOn: true })).body).toMatchObject({ isOn: true });
+    await call(`POST ${PATH}`, { isOn: true });
+    await call(`POST ${PATH}`, { isOn: false });
+    expect(store.listAudit(3)).toMatchObject([
+      { action: "notifications.off", deviceId: phone.id },
+      { action: "notifications.on", deviceId: phone.id },
+    ]);
+    expect((await call(`GET ${PATH}`)).body).toEqual(before.body);
+    expectError(await call(`POST ${PATH}`, { link: "https://evil.example/" }), "bad_request");
+    expect((await call(`GET ${PATH}`, undefined, { Authorization: "" })).status).toBe(401);
+  });
+
+  test("can be tried, and a tap opens the app that said where it is", async () => {
+    const { call, pushed } = start();
+    const link = "exp://192.0.2.1:8081/--/";
+    expect((await call(`POST ${PATH}`, { link })).body).toMatchObject({ isOn: false });
+    expect((await call(`POST ${PATH}/test`, {})).status).toBe(204);
+    expect(pushed).toMatchObject([{ message: "Notifications work", click: link }]);
+  });
+
+  test("a try that fails says why", async () => {
+    const { call } = start(undefined, { pushStatus: 500 });
+    const failed = await call(`POST ${PATH}/test`, {});
+    expectError(failed, "internal");
+    expect(JSON.stringify(failed.body)).toContain("ntfy refused the message (500).");
+  });
 });
 
 test("auto edits are turned on and off for one chat, and that is written down", async () => {

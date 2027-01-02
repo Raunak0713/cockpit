@@ -30,7 +30,13 @@ export interface DaemonConfig {
   agents: { pi: AgentConfig; codex: AgentConfig; claude: AgentConfig };
   idleDetachMinutes: number;
   limits: { maxAttachedSessions: number; maxOutputBytes: number; ringEvents: number };
-  push: { provider: PushProvider; quietHours: QuietHours | null; perAgentMute: AgentKind[] };
+  /** `server` is where ntfy runs. Your own needs `upstream-base-url` to reach an iPhone in time. */
+  push: {
+    provider: PushProvider;
+    server: string;
+    quietHours: QuietHours | null;
+    perAgentMute: AgentKind[];
+  };
   security: { biometricForDestructive: boolean; allowPlainHttp: boolean };
   log: { level: LogLevel; redact: boolean };
 }
@@ -55,7 +61,7 @@ export function defaultConfig(): DaemonConfig {
     },
     idleDetachMinutes: 360,
     limits: { maxAttachedSessions: 8, maxOutputBytes: 65536, ringEvents: 5000 },
-    push: { provider: "ntfy", quietHours: null, perAgentMute: [] },
+    push: { provider: "ntfy", server: "https://ntfy.sh", quietHours: null, perAgentMute: [] },
     security: { biometricForDestructive: true, allowPlainHttp: false },
     log: { level: "info", redact: true },
   };
@@ -161,6 +167,10 @@ export function validateConfig(value: unknown): DaemonConfig {
   if (provider !== "expo" && provider !== "ntfy" && provider !== "telegram") {
     throw new ConfigError("push.provider must be expo, ntfy or telegram");
   }
+  const server = requireString(pushRaw.server, "push.server").replace(/\/+$/, "");
+  if (!/^https?:\/\/[^\s/?#@]+$/i.test(server)) {
+    throw new ConfigError("push.server must be an address such as https://ntfy.sh");
+  }
   let quietHours: QuietHours | null = null;
   if (pushRaw.quietHours !== null && pushRaw.quietHours !== undefined) {
     if (!isRecord(pushRaw.quietHours))
@@ -217,7 +227,7 @@ export function validateConfig(value: unknown): DaemonConfig {
       maxOutputBytes: requireInt(limitsRaw.maxOutputBytes, "limits.maxOutputBytes", 1, 100_000_000),
       ringEvents: requireInt(limitsRaw.ringEvents, "limits.ringEvents", 1, 1_000_000),
     },
-    push: { provider, quietHours, perAgentMute: perAgentMute as AgentKind[] },
+    push: { provider, server, quietHours, perAgentMute: perAgentMute as AgentKind[] },
     security: {
       biometricForDestructive: requireBoolean(
         securityRaw.biometricForDestructive,

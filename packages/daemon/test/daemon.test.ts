@@ -161,6 +161,31 @@ test("the daemon lets commands that only look run by themselves", async () => {
   expect(asked()).toEqual(["ls | sh"]);
 });
 
+test("a request reaches ntfy once notifications are on, and says nothing about the work", async () => {
+  const got = Promise.withResolvers<Record<string, unknown>>();
+  const ntfy = Bun.serve({
+    port: 0,
+    fetch: async (request) => {
+      got.resolve((await request.json()) as Record<string, unknown>);
+      return new Response("{}");
+    },
+  });
+  const { env, token, cwd } = makeHome({ push: { server: `http://127.0.0.1:${ntfy.port}` } });
+  const { daemon, base } = await start(env);
+  const settings = await post(base, token, "/v1/settings/notifications", { isOn: true });
+  const { id } = await create(base, token, cwd, "run");
+  const message = await got.promise;
+  expect(message).toEqual({
+    ...{ topic: isRecord(settings) && settings.topic, title: "Cockpit", priority: 4 },
+    ...{ message: "pi needs your approval", click: message.click },
+  });
+  expect(message.click).toMatch(/^cockpit:\/\/approval\/a_[\w-]+/);
+  expect(JSON.stringify(message)).not.toContain("echo");
+  await post(base, token, `/v1/sessions/${id}/stop`, {});
+  await daemon.stop();
+  await ntfy.stop(true);
+}, 15_000);
+
 test("stopping mid-run closes everything, and the phone sees how it ended", async () => {
   const { env, token, cwd } = makeHome();
   const first = await start(env);

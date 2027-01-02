@@ -597,7 +597,8 @@ pairing.
 | `GET /v1/rules`, `DELETE /v1/rules/:id` | "Always allow" rules | M4 |
 | `GET /v1/audit?limit=` | Recent decisions | M4 |
 | `GET /v1/diagnostics` | Versions, counts and recent errors, redacted | M4 |
-| `GET/PUT /v1/settings/notifications` | Quiet hours, mutes, test message | M5 |
+| `GET/POST /v1/settings/notifications` | Notifications on or off, and the ntfy topic | M5 |
+| `POST /v1/settings/notifications/test` | Send a test message, or say why it failed | M5 |
 
 **Errors** always look the same:
 

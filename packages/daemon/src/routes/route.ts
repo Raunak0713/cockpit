@@ -1,6 +1,7 @@
 import type { ApprovalManager } from "../approvals.ts";
 import type { Hub } from "../hub.ts";
 import type { Pairings } from "../pairing.ts";
+import type { Push } from "../push.ts";
 import type { Requests } from "../requests.ts";
 import type { SessionManager } from "../sessions.ts";
 import type { Device, Store } from "../store.ts";
@@ -12,6 +13,7 @@ export interface Services {
   store: Store;
   sessions: SessionManager;
   approvals: ApprovalManager;
+  push: Push;
   log: Logger;
   /** What the phone shows for this Mac. */
   name: string;

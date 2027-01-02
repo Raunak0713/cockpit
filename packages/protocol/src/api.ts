@@ -173,6 +173,22 @@ export interface RulesResponse {
   rules: Rule[];
 }
 
+/** `GET /v1/settings/notifications`, and the reply to a change of them. */
+export interface NotificationSettings {
+  isOn: boolean;
+  /** The ntfy server that the messages go through. */
+  server: string;
+  /** Whoever knows it can read the messages. */
+  topic: string;
+}
+
+/** `POST /v1/settings/notifications`. Changes what is given. */
+export interface SetNotificationsRequest {
+  isOn?: boolean;
+  /** The app's own address, which a tap on a message opens. Each page is added to its end. */
+  link?: string;
+}
+
 export interface AuditEntry {
   at: number;
   action: string;
@@ -278,6 +294,23 @@ function isModelChoice(v: unknown): v is ModelChoice {
 
 export function isModelsResponse(v: unknown): v is ModelsResponse {
   return isRecord(v) && Array.isArray(v.models) && v.models.every(isModelChoice);
+}
+
+export function isNotificationSettings(v: unknown): v is NotificationSettings {
+  return isRecord(v) && isBoolean(v.isOn) && [v.server, v.topic].every(isNonEmptyString);
+}
+
+const MAX_LINK_CHARS = 200;
+/** Cockpit itself, or a project in Expo Go. A message must never open anything else. */
+const APP_LINK = /^(?:cockpit:\/\/\/?|exps?:\/\/[a-z0-9.:@/_-]+\/--\/)$/i;
+
+export function isSetNotificationsRequest(v: unknown): v is SetNotificationsRequest {
+  if (!isRecord(v)) return false;
+  const { isOn, link } = v;
+  if (isOn === undefined && link === undefined) return false;
+  if (isOn !== undefined && !isBoolean(isOn)) return false;
+  if (link === undefined) return true;
+  return isString(link) && link.length <= MAX_LINK_CHARS && APP_LINK.test(link);
 }
 
 const isRule = (v: unknown): v is Rule =>
