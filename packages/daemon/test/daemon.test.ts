@@ -215,6 +215,18 @@ describe("signals", () => {
     expect(existsSync(lockPath(home))).toBe(false);
   });
 
+  test("regression: a signal that comes while it starts also ends it cleanly", async () => {
+    const { env, home } = makeHome();
+    const { host, fire, exits, left } = fakeHost();
+    const starting = runDaemon(env, host, quietLog().log);
+    fire("SIGHUP");
+    fire("SIGTERM");
+    daemons.push(await starting);
+    await left;
+    expect(exits).toEqual([0]);
+    expect(existsSync(lockPath(home))).toBe(false);
+  });
+
   test("SIGHUP reads the config, and an unexpected error ends it for a fresh start", async () => {
     const { env } = makeHome();
     const { host, fire, exits } = fakeHost();

@@ -208,13 +208,19 @@ export async function runDaemon(
   host.on("uncaughtException", crash);
   host.on("unhandledRejection", crash);
 
-  const daemon = await startDaemon(env, log);
+  // Before the start: until there is a handler, a signal ends the program without cleaning up.
+  let daemon: Daemon | undefined;
+  const ready = Promise.withResolvers<Daemon>();
   const stop = async (): Promise<void> => {
-    const inTime = await within(daemon.stop(), STOP_LIMIT_MS);
-    host.exit(inTime ? 0 : 1);
+    const stopped = ready.promise.then((started) => started.stop());
+    host.exit((await within(stopped, STOP_LIMIT_MS)) ? 0 : 1);
   };
   host.on("SIGTERM", () => void stop());
   host.on("SIGINT", () => void stop());
-  host.on("SIGHUP", daemon.reload);
+  // While it starts, the config was read a moment ago.
+  host.on("SIGHUP", () => daemon?.reload());
+
+  daemon = await startDaemon(env, log);
+  ready.resolve(daemon);
   return daemon;
 }
