@@ -1291,6 +1291,7 @@ fake agent you control. No phone and no AI cost.
   - a daemon with a new ID
   - a property test that runs the real hub and this client together over an unreliable link
 - **Done when:** the property test passes, which closes finding 4.4.
+- **Status:** built, except step 4. The app doesn't keep the last inbox when it is closed.
 
 ### M2-06 Live inbox
 
@@ -1310,6 +1311,9 @@ fake agent you control. No phone and no AI cost.
   8. Pull down to refresh.
 - **Tests:** selector and time tests. Component tests come in M2-09.
 - **Done when:** a fake session started in the terminal appears within a second.
+- **Status:** built, and tried with a simulated phone. Not yet tried on the iPhone. The times say how long
+  ago something last happened, because the daemon doesn't record when a run started. Opening a session
+  shows a summary until M2-07. Requests that need a choice or a text can only be denied until M2-08.
 
 ### M2-07 Live session
 

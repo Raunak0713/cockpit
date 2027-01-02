@@ -57,7 +57,11 @@ describe("connection", () => {
     const top = (status: Parameters<typeof connectionText>[0], hasLoaded: boolean) =>
       inboxTop({ status, hasLoaded, macName: "My Mac" }, counts);
     expect(top("live", true)).toEqual(inboxHeadline(counts));
-    expect(top("offline", true).detail).toBe("From before the connection was lost");
+    expect(top("reconnecting", true).detail).toBe("From before the connection was lost");
+    expect(top("offline", true)).toEqual({
+      title: "Can't reach your Mac",
+      detail: "This is what it said last",
+    });
     expect(top("live", false)).toEqual({ title: "Connecting", detail: "Looking for My Mac" });
     expect(top("offline", false).title).toBe("Can't reach your Mac");
   });

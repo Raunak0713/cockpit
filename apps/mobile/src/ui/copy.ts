@@ -55,12 +55,14 @@ export function inboxTop(
   counts: Parameters<typeof inboxHeadline>[0],
 ): Headline {
   const { status, hasLoaded, macName } = link;
+  if (status === "offline") {
+    const detail = hasLoaded ? "This is what it said last" : `${macName} is silent`;
+    return { title: "Can't reach your Mac", detail };
+  }
   if (hasLoaded) {
     const { title, detail } = inboxHeadline(counts);
     return { title, detail: status === "live" ? detail : "From before the connection was lost" };
   }
-  if (status === "offline")
-    return { title: "Can't reach your Mac", detail: `${macName} is silent` };
   return { title: "Connecting", detail: `Looking for ${macName}` };
 }
 
