@@ -95,10 +95,13 @@ export async function startDaemon(env: Env, logger?: Logger): Promise<Daemon> {
     const store = new Store({ path: join(home, "state.db"), log });
     undo.push(() => store.close());
     store.cleanUp(Date.now());
-    await new Children(store, log).stopLeftovers();
+    const children = new Children(store, log);
+    await children.stopLeftovers();
 
     const hub = new Hub({ store, log, ringSize: config.limits.ringEvents });
-    const adapters = createRegistry(env, log);
+    const adapters = createRegistry(env, log, {
+      ...{ config: config.agents.pi, children, maxOutput: config.limits.maxOutputBytes },
+    });
     const approvals: ApprovalManager = new ApprovalManager({
       ...{ hub, store, log },
       deliver: (approval, answer) => sessions.deliver(approval, answer),

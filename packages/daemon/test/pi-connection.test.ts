@@ -10,7 +10,7 @@ import {
   piEnv,
 } from "../src/adapters/pi-connection.ts";
 import { NotDeliveredError } from "../src/errors.ts";
-import { PI, piHome, REAL_PI_MS, startModel } from "./helpers/real-pi.ts";
+import { PI, piHome, pretendPi, REAL_PI_MS, startModel } from "./helpers/real-pi.ts";
 import { quietLog, tempFolders } from "./helpers/samples.ts";
 
 setDefaultTimeout(REAL_PI_MS);
@@ -42,25 +42,8 @@ function setUp(extra: Partial<PiOptions> = {}) {
   return { records, open, lost: lost.promise };
 }
 
-/** A stand-in for a pi that misbehaves. `code` runs once the gate has said hello. */
-function pretend(code: string, extra: Partial<PiOptions> = {}) {
-  const folder = folders.make();
-  const hello = { type: "extension_ui_request", method: "setStatus", statusKey: "cockpit-gate" };
-  const file = join(folder, "pi.ts");
-  writeFileSync(
-    file,
-    `const say = (record) => console.log(JSON.stringify(record));
-     const reply = (id) => say({ type: "response", id, success: true, data: {} });
-     const onCommand = async (run) => {
-       for await (const line of console) run(JSON.parse(line));
-     };
-     say(${JSON.stringify(hello)});
-     ${code}`,
-  );
-  const binary = join(folder, "pi");
-  writeFileSync(binary, `#!/bin/sh\nexec "${process.execPath}" "${file}"\n`, { mode: 0o755 });
-  return setUp({ binary, args: [], ...extra });
-}
+const pretend = (code: string, extra: Partial<PiOptions> = {}) =>
+  setUp({ binary: pretendPi(folders.make(), code), args: [], ...extra });
 
 describe("real pi", () => {
   test.concurrent("answers, runs a prompt and closes", async () => {

@@ -25,6 +25,8 @@ export interface SuiteOptions {
   >;
   /** What the agent answers to `prompts.say`. */
   said: string;
+  /** For an agent that can only ask two things at once from a script, and asks about that first. */
+  asksForScript?: boolean;
 }
 
 const ALLOW = { decision: "allow_once" } as const;
@@ -41,10 +43,10 @@ export function adapterSuite(name: string, options: SuiteOptions): void {
     return { ...core, ...made };
   };
   /** Starts a session and waits for its first question. */
-  const startAndAsk = async (prompt: string, questions = 1) => {
+  const startAndAsk = async (prompt: string) => {
     const core = start();
     const { id } = await core.create(prompt);
-    const open = await core.pending(id, questions);
+    const open = await core.pending(id);
     const first = open[0]?.id ?? "";
     const card = () => core.items(id).find((item) => item.kind === "tool_call");
     return { ...core, id, open, first, card };
@@ -247,12 +249,20 @@ export function adapterSuite(name: string, options: SuiteOptions): void {
     });
 
     test("C38 two open questions can both be answered", async () => {
-      const { id, open, approvals, status, settled, items } = await startAndAsk(prompts.two, 2);
+      const core = start();
+      const { approvals, status, settled, items } = core;
+      const { id } = await core.create(prompts.two);
+      if (options.asksForScript) {
+        const [script] = await core.pending(id);
+        await approvals.resolve(script?.id ?? "", ALLOW, "d_1");
+      }
+      const open = await core.pending(id, 2);
       await approvals.resolve(open[1]?.id ?? "", DENY, "d_1");
       expect(status(id)).toBe("needs_you");
       await approvals.resolve(open[0]?.id ?? "", ALLOW, "d_1");
       expect(await settled(id)).toBe("idle");
-      const cards = items(id).filter((item) => item.kind === "tool_call");
+      const asked = open.map((approval) => approval.id);
+      const cards = items(id).filter(({ approvalId }) => asked.includes(approvalId ?? ""));
       expect(cards.map((item) => item.tool?.outcome === "denied")).toEqual([false, true]);
     });
   });

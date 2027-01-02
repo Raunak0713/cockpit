@@ -127,11 +127,13 @@ test("the home folder can be moved, so tests never touch the real one", () => {
   expect(homeFolder({ COCKPIT_HOME: "" })).toBe(join(homedir(), ".cockpit"));
 });
 
-test("without the fake agent, no agent is there yet", async () => {
+test("without the fake agent, it is the real pi, which has to be installed", async () => {
   const { env, token, cwd } = makeHome();
   const { base } = await start({ ...env, COCKPIT_FAKE_AGENT: undefined });
   const reply = await post(base, token, "/v1/sessions", { agent: "pi", cwd });
-  expect(reply).toMatchObject({ error: { code: "agent_unavailable" } });
+  expect(reply).toMatchObject({
+    error: { code: "agent_unavailable", message: expect.stringContaining("not installed") },
+  });
 });
 
 test("stopping mid-run closes everything, and the phone sees how it ended", async () => {

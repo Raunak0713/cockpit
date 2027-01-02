@@ -1545,21 +1545,17 @@ loses nothing.
 - **Size:** M
 - **Depends on:** M3-02, M3-03
 - **Steps:**
-  1. Connect the process, the gate and the mapper.
-  2. Connect `send`:
-
-     | Session is | Phone chose | pi command |
-     |---|---|---|
-     | Idle | Anything | `prompt` |
-     | Running | Steer | `steer` |
-     | Running | Follow up | `follow_up` |
-
+  1. Connect the process, the gate and the mapper. `src/adapters/pi-ask.ts` turns pi's questions into
+     approvals, and marks whatever it can't show in full as opaque.
+  2. Always send `prompt`, with `streamingBehavior` set to `steer` or `followUp`. pi then decides by
+     itself whether the message starts a run or joins one, so nothing can change in between.
   3. If pi finishes between the check and the send, accept whatever pi reports. Don't show an error.
   4. `prompt` can return `handled`, which means no run follows. Go back to idle.
   5. Update the queue from `queue_update`.
   6. After each run, read `get_session_stats` for cost and context.
-  7. Save the last entry ID from `get_entries`, for M4-03.
-- **Tests:** the shared adapter suite against `fake-pi`.
+  7. An extension must not wait for an answer while pi starts: pi 1.2.0 reads none until then, and ends
+     itself. The session then shows that pi stopped while starting.
+- **Tests:** the shared adapter suite against the real pi with a stand-in model.
 - **Done when:** the suite passes for both adapters, and `cockpitd new pi <folder> "hello"` prints a
   real answer.
 
@@ -1672,7 +1668,8 @@ use it for a few days before M4.
   4. Live items start without an entry ID. After each run, match them to their entries and fill in
      `native_key`. Without this, reopening a session would show its last run twice.
   5. Follow the current branch back from `leafId`. Ignore abandoned branches.
-  6. When reopening a Cockpit session, ask only for entries after the saved one. If that ID is unknown,
+  6. After each run, save the last entry ID. When reopening a Cockpit session, ask only for entries
+     after the saved one. If that ID is unknown,
      reload everything.
   7. Warn if the file changed in the last two minutes, because pi may still be open on the Mac.
 - **Tests:** old file versions, branches, compaction, huge files, a half-written last line.
@@ -2622,11 +2619,11 @@ Tick a task in the same commit that finishes it.
 
 **M3 Real pi**
 - [x] M3-01 pi connection
-- [ ] M3-02 The approval gate
+- [x] M3-02 The approval gate
 - [x] M3-03 Translate pi's messages
-- [ ] M3-04 Run pi through the daemon
+- [x] M3-04 Run pi through the daemon
 - [ ] M3-05 First real approval (your Mac and phone)
-- [ ] M3-06 Stop that always works
+- [x] M3-06 Stop that always works
 - [ ] M3-07 Health checks
 - [ ] M3-08 Protocol notes
 

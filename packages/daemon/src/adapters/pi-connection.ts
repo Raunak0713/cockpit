@@ -40,7 +40,7 @@ export interface PiOptions {
   env: Record<string, string>;
   log: Logger;
   children?: Pick<Children, "add" | "remove">;
-  onRecord: (record: PiRecord) => void;
+  onRecord: (record: PiRecord, pi: PiConnection) => void;
   /** pi ended, and nobody asked it to. Only called once it was ready. */
   onLost: (reason: string) => void;
   gateFile?: string;
@@ -149,7 +149,8 @@ export class PiConnection {
     try {
       this.process = startProcess({
         name: "pi",
-        command: [binary, ...fixed, ...args, ...checkExtraArgs(extraArgs)],
+        // Of two values, pi takes the last. So what the session needs wins over the config.
+        command: [binary, ...fixed, ...checkExtraArgs(extraArgs), ...args],
         ...{ cwd, env, log, ...(children ? { children } : {}) },
         onRecord: (record) => this.receive(record),
         onBadLines: (count) => this.misread(count),
@@ -181,7 +182,7 @@ export class PiConnection {
     if (!isRecord(record)) return;
     if (record.method === "setStatus" && record.statusKey === STATUS_KEY) this.hasGate = true;
     // First, so that whoever waits for the answer finds everything up to date.
-    this.options.onRecord(record);
+    this.options.onRecord(record, this);
     if (record.type !== "response" || typeof record.id !== "string") return;
     const waiting = this.waiting.get(record.id);
     if (record.success === true) waiting?.resolve(record.data);

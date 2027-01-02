@@ -13,33 +13,57 @@ export const REAL_PI_MS = 60_000;
 
 type Json = Record<string, unknown>;
 
-/** What the model does next: say something, or call tools. */
-export type Reply = string | Array<[tool: string, input: Json]>;
+/** What the model does next: say something, think first, call tools, or fail. */
+export type Reply =
+  | string
+  | { thinking: string; text: string }
+  | Array<[tool: string, input: Json]>
+  | { status: number };
 
-/** Speaks just enough of the OpenAI format. Answers with each reply in turn, and then with "done". */
-export function startModel(replies: Reply[]) {
-  const left = [...replies];
+/** Who spoke last in a request to the model, and what was said. */
+export function lastMessage(request: string): { role: string; text: string } {
+  const { role, content } = JSON.parse(request).messages.at(-1);
+  const parts = Array.isArray(content) ? content : [{ text: content }];
+  return { role, text: parts.map((part: Json) => part.text ?? "").join("") };
+}
+
+/**
+ * Speaks just enough of the OpenAI format. Answers with each reply in turn, and then with "done".
+ * Or a function picks the reply.
+ */
+export function startModel(replies: Reply[] | ((request: string) => Reply)) {
+  const left = Array.isArray(replies) ? [...replies] : [];
   const requests: string[] = [];
   let calls = 0;
   const server = Bun.serve({
     port: 0,
     hostname: "127.0.0.1",
     fetch: async (request) => {
-      requests.push(await request.text());
-      const reply = left.shift() ?? "done";
+      const asked = await request.text();
+      requests.push(asked);
+      const reply = typeof replies === "function" ? replies(asked) : (left.shift() ?? "done");
+      if (typeof reply === "object" && "status" in reply) {
+        const error = { message: "The stand-in model refused." };
+        return Response.json({ error }, { status: reply.status });
+      }
+      const said = typeof reply === "string" ? { thinking: "", text: reply } : reply;
       const delta =
-        typeof reply === "string"
-          ? { role: "assistant", content: reply }
+        "text" in said
+          ? {
+              role: "assistant",
+              content: said.text,
+              ...(said.thinking ? { reasoning_content: said.thinking } : {}),
+            }
           : {
               role: "assistant",
-              tool_calls: reply.map(([name, input], index) => ({
+              tool_calls: said.map(([name, input], index) => ({
                 ...{ index, id: `call_${++calls}`, type: "function" },
                 function: { name, arguments: JSON.stringify(input) },
               })),
             };
       const chunk = (choice: Json) =>
         `data: ${JSON.stringify({ id: "r", object: "chat.completion.chunk", choices: [{ index: 0, ...choice }] })}\n\n`;
-      const reason = typeof reply === "string" ? "stop" : "tool_calls";
+      const reason = "text" in said ? "stop" : "tool_calls";
       const body = `${chunk({ delta })}${chunk({ delta: {}, finish_reason: reason })}data: [DONE]\n\n`;
       return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
     },
@@ -63,6 +87,25 @@ export function piHome(root: string, modelUrl: string): Record<string, string> {
     ...{ PATH: process.env.PATH ?? "", HOME: root, PI_CODING_AGENT_DIR: agent },
     ...{ PI_OFFLINE: "1", PI_TELEMETRY: "0" },
   };
+}
+
+/** A program that stands in for a pi that misbehaves. `code` runs once the gate has said hello. */
+export function pretendPi(folder: string, code: string): string {
+  const hello = { type: "extension_ui_request", method: "setStatus", statusKey: "cockpit-gate" };
+  const file = join(folder, "pi.ts");
+  writeFileSync(
+    file,
+    `const say = (record) => console.log(JSON.stringify(record));
+     const reply = (id) => say({ type: "response", id, success: true, data: {} });
+     const onCommand = async (run) => {
+       for await (const line of console) run(JSON.parse(line));
+     };
+     say(${JSON.stringify(hello)});
+     ${code}`,
+  );
+  const binary = join(folder, "pi");
+  writeFileSync(binary, `#!/bin/sh\nexec "${process.execPath}" "${file}"\n`, { mode: 0o755 });
+  return binary;
 }
 
 export function startRealPi(folder: string, replies: Reply[], args: string[] = []) {

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { FakeAdapter } from "../../src/adapters/fake.ts";
+import { PiAdapter } from "../../src/adapters/pi.ts";
 import { AdapterRegistry, createRegistry } from "../../src/adapters/registry.ts";
+import { defaultConfig } from "../../src/config.ts";
 import { quietLog } from "../helpers/samples.ts";
 
 class BrokenAdapter extends FakeAdapter {
@@ -13,16 +15,20 @@ class BrokenAdapter extends FakeAdapter {
 }
 
 describe("createRegistry", () => {
-  test("has the fake agent only when asked", async () => {
+  const pi = { config: defaultConfig().agents.pi };
+
+  test("has the fake agent only when asked, and pi otherwise", async () => {
     const { log } = quietLog();
     for (const env of [{}, { COCKPIT_FAKE_AGENT: "0" }, { COCKPIT_FAKE_AGENT: "true" }]) {
-      const registry = createRegistry(env, log);
-      expect(() => registry.get("pi")).toThrow(
+      const registry = createRegistry(env, log, pi);
+      expect(registry.get("pi")).toBeInstanceOf(PiAdapter);
+      expect(() => registry.get("codex")).toThrow(
         expect.objectContaining({ code: "agent_unavailable" }),
       );
+      // There is no PATH to find it on.
       expect((await registry.health()).pi.available).toBe(false);
     }
-    const registry = createRegistry({ COCKPIT_FAKE_AGENT: "1" }, log);
+    const registry = createRegistry({ COCKPIT_FAKE_AGENT: "1" }, log, pi);
     expect(registry.get("pi")).toBeInstanceOf(FakeAdapter);
     expect(await registry.health()).toMatchObject({
       pi: { available: true },

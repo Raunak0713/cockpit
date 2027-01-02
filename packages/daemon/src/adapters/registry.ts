@@ -3,6 +3,7 @@ import { AGENT_KINDS, type AgentHealth, type AgentKind } from "@cockpit/protocol
 import { CockpitError } from "../errors.ts";
 import type { Logger } from "../util/log.ts";
 import { FakeAdapter } from "./fake.ts";
+import { PiAdapter, type PiAdapterOptions } from "./pi.ts";
 import type { AgentAdapter } from "./types.ts";
 
 const MISSING = "Cockpit can't use this agent yet.";
@@ -51,10 +52,14 @@ export class AdapterRegistry {
   }
 }
 
-/** The fake agent is for development, so it has to be asked for. */
+/** The fake agent is for development, so it has to be asked for. It then takes the place of pi. */
 export function createRegistry(
   env: Record<string, string | undefined>,
   log: Logger,
+  pi: Omit<PiAdapterOptions, "env" | "log">,
 ): AdapterRegistry {
-  return new AdapterRegistry(env.COCKPIT_FAKE_AGENT === "1" ? [new FakeAdapter()] : [], log);
+  return new AdapterRegistry(
+    [env.COCKPIT_FAKE_AGENT === "1" ? new FakeAdapter() : new PiAdapter({ ...pi, env, log })],
+    log,
+  );
 }
