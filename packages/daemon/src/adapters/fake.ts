@@ -33,8 +33,8 @@ export const LONG_ITEMS = 500;
 
 const MODELS: ModelCatalog = {
   models: [
-    { id: "fake-small", name: "Fake Small" },
-    { id: "fake-large", name: "Fake Large" },
+    { id: "fake-small", name: "Fake Small", provider: "fake", isFree: true, thinks: false },
+    { id: "fake-large", name: "Fake Large", provider: "fake", isFree: true, thinks: true },
   ],
   thinkingLevels: ["off", "high"],
 };

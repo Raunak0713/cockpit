@@ -2,7 +2,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PiAdapter, type PiAdapterOptions } from "../../src/adapters/pi.ts";
+import { PiAdapter, type PiAdapterOptions, readModel } from "../../src/adapters/pi.ts";
 import type { AgentConfig } from "../../src/config.ts";
 import { type Core, startCore } from "../helpers/core.ts";
 import {
@@ -145,6 +145,21 @@ async function startLong(extra?: Partial<PiAdapterOptions>) {
   return { ...core, id, pid };
 }
 
+test("a model is only called free if its provider says so", () => {
+  const model = { provider: "hub", id: "big", name: "Big", reasoning: true };
+  const read = (extra: object) => readModel({ ...model, ...extra });
+  expect(read({ cost: { input: 0.3, output: 1.2 } })).toEqual({
+    ...{ id: "hub/big", name: "Big", provider: "hub", isFree: false, thinks: true },
+    price: { input: 0.3, output: 1.2 },
+  });
+  for (const cost of [undefined, { input: 0, output: 0 }, { input: "1", output: 2 }]) {
+    const unknown = read({ cost });
+    expect(unknown.isFree).toBe(false);
+    expect(unknown).not.toHaveProperty("price");
+  }
+  expect(read({ id: "small:free", name: "" })).toMatchObject({ name: "small:free", isFree: true });
+});
+
 describe("pi's own ways", () => {
   test("stop ends a command that is already running", async () => {
     const { id, pid, sessions, status, items } = await startLong();
@@ -243,7 +258,12 @@ describe("pi's own ways", () => {
 
   test("lists the models of this pi", async () => {
     const { models, thinkingLevels } = await makeAdapter().models();
-    expect(models).toEqual([{ id: "local/stand-in", name: "Stand-in" }]);
+    expect(models).toEqual([
+      {
+        ...{ id: "local/stand-in", name: "Stand-in", provider: "local" },
+        ...{ isFree: false, thinks: false },
+      },
+    ]);
     expect(thinkingLevels.length).toBeGreaterThan(0);
     expect(await makeAdapter().history()).toEqual([]);
   });

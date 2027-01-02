@@ -4,6 +4,7 @@ import {
   type AgentHealth,
   type Approval,
   isRecord,
+  type ModelChoice,
   type ResolveApprovalInput,
   type Session,
 } from "@cockpit/protocol";
@@ -64,6 +65,17 @@ interface Message {
 /** pi's own words are for the person, because only pi knows what is wrong. */
 const refused = (error: PiRefusedError) =>
   new CockpitError("agent_unavailable", `pi said no: ${error.message.slice(0, 300)}`);
+
+/** pi says 0 for a price that it doesn't know, so 0 alone does not mean free. */
+export function readModel({ provider, id, name, cost, reasoning }: PiRecord): ModelChoice {
+  const { input, output } = isRecord(cost) ? cost : {};
+  const isKnown = typeof input === "number" && typeof output === "number" && input + output > 0;
+  return {
+    ...{ id: `${provider}/${id}`, name: String(name || id), provider: String(provider) },
+    ...{ isFree: String(id).endsWith(":free"), thinks: reasoning === true },
+    ...(isKnown ? { price: { input, output } } : {}),
+  };
+}
 
 class PiSession implements AttachedSession {
   nativeId = "";
@@ -385,10 +397,7 @@ export class PiAdapter implements AgentAdapter {
       const models = isRecord(found) && Array.isArray(found.models) ? found.models : [];
       const thinking = isRecord(levels) && Array.isArray(levels.levels) ? levels.levels : [];
       return {
-        models: models.filter(isRecord).map(({ provider, id, name }) => ({
-          id: `${provider}/${id}`,
-          ...(typeof name === "string" ? { name } : {}),
-        })),
+        models: models.filter(isRecord).map(readModel),
         thinkingLevels: thinking.map(String),
       };
     } finally {

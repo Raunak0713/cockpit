@@ -112,6 +112,37 @@ export interface ApprovalResponse {
   approval: Approval;
 }
 
+/** A folder in which an agent may start. */
+export interface Folder {
+  path: string;
+  name: string;
+  /** Only for a git folder that is on a branch. */
+  branch?: string;
+}
+
+/** `GET /v1/folders`. Sorted by name. */
+export interface FoldersResponse {
+  folders: Folder[];
+}
+
+export interface ModelChoice {
+  id: string;
+  name: string;
+  /** Who is paid for it. */
+  provider: string;
+  /** Only if the provider says so. A missing price does not mean that it costs nothing. */
+  isFree: boolean;
+  /** In dollars for a million tokens. */
+  price?: { input: number; output: number };
+  /** Whether it can be told how much to think. */
+  thinks: boolean;
+}
+
+/** `GET /v1/agents/:id/models` */
+export interface ModelsResponse {
+  models: ModelChoice[];
+}
+
 export interface AuditEntry {
   at: number;
   action: string;
@@ -183,6 +214,29 @@ export function isSendMessageResponse(v: unknown): v is SendMessageResponse {
 
 export function isStopResponse(v: unknown): v is StopResponse {
   return isRecord(v) && Array.isArray(v.clearedQueue) && v.clearedQueue.every(isString);
+}
+
+export function isSessionResponse(v: unknown): v is SessionResponse {
+  return isRecord(v) && isSession(v.session);
+}
+
+const isFolder = (v: unknown): v is Folder =>
+  isRecord(v) && isNonEmptyString(v.path) && isNonEmptyString(v.name) && isOptionalString(v.branch);
+
+export function isFoldersResponse(v: unknown): v is FoldersResponse {
+  return isRecord(v) && Array.isArray(v.folders) && v.folders.every(isFolder);
+}
+
+const isPrice = (v: unknown): boolean =>
+  isRecord(v) && [v.input, v.output].every((each) => typeof each === "number" && each >= 0);
+
+function isModelChoice(v: unknown): v is ModelChoice {
+  if (!isRecord(v) || ![v.id, v.name, v.provider].every(isNonEmptyString)) return false;
+  return isBoolean(v.isFree) && isBoolean(v.thinks) && (v.price === undefined || isPrice(v.price));
+}
+
+export function isModelsResponse(v: unknown): v is ModelsResponse {
+  return isRecord(v) && Array.isArray(v.models) && v.models.every(isModelChoice);
 }
 
 export function isInboxSnapshot(v: unknown): v is InboxSnapshot {

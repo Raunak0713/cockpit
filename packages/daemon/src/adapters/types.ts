@@ -5,6 +5,7 @@ import type {
   AgentKind,
   Approval,
   ApprovalMode,
+  ModelChoice,
   ResolveApprovalInput,
   SendMessageInput,
   Session,
@@ -15,7 +16,7 @@ import type { NewEvent } from "../events.ts";
 export type Disposition = SendMessageInput["disposition"];
 
 export interface ModelCatalog {
-  models: Array<{ id: string; name?: string }>;
+  models: ModelChoice[];
   thinkingLevels: string[];
 }
 

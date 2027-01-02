@@ -4,12 +4,15 @@ import {
   API_ERROR_STATUS,
   isApiErrorBody,
   isClientFrame,
+  isFoldersResponse,
   isInboxSnapshot,
   isItemsPage,
+  isModelsResponse,
   isPairExchangeRequest,
   isPairExchangeResponse,
   isResolveApprovalInput,
   isSendMessageResponse,
+  isSessionResponse,
   isStopResponse,
   MAX_DEVICE_NAME_CHARS,
 } from "../src/api.ts";
@@ -187,6 +190,39 @@ describe("answers to a message and a stop", () => {
     }
   });
 
+  test("isSessionResponse takes a whole session", () => {
+    expect(isSessionResponse({ session })).toBe(true);
+    for (const bad of [null, {}, { session: null }, { session: { ...session, id: 1 } }]) {
+      expect(isSessionResponse(bad)).toBe(false);
+    }
+  });
+
+  test("isFoldersResponse takes folders with or without a branch", () => {
+    const folder = { path: "/code/shop", name: "shop" };
+    const folders = (...all: unknown[]) => isFoldersResponse({ folders: all });
+    expect([folders(), folders(folder, { ...folder, branch: "main" })]).toEqual([true, true]);
+    for (const bad of [null, { ...folder, path: "" }, { ...folder, name: 1 }]) {
+      expect(folders(folder, bad)).toBe(false);
+    }
+    expect(folders({ ...folder, branch: 1 })).toBe(false);
+    for (const bad of [null, {}, { folders: {} }]) expect(isFoldersResponse(bad)).toBe(false);
+  });
+
+  test("isModelsResponse takes models with or without a price", () => {
+    const model = { id: "hub/big", name: "Big", provider: "hub", isFree: false, thinks: true };
+    const price = { input: 0, output: 1.5 };
+    const models = (...all: unknown[]) => isModelsResponse({ models: all });
+    expect([models(), models(model, { ...model, price })]).toEqual([true, true]);
+    const wrong = [
+      ...[{ id: "" }, { name: 1 }, { provider: "" }, { isFree: 1 }, { thinks: undefined }],
+      ...[{ price: 1 }, { price: { input: 1 } }, { price: { input: -1, output: 1 } }],
+      { price: { input: 1, output: "1" } },
+    ];
+    for (const each of wrong) expect(models(model, { ...model, ...each })).toBe(false);
+    expect(models(null)).toBe(false);
+    for (const bad of [null, {}, { models: {} }]) expect(isModelsResponse(bad)).toBe(false);
+  });
+
   test("isStopResponse takes a list of texts", () => {
     expect(isStopResponse({ clearedQueue: [] })).toBe(true);
     expect(isStopResponse({ clearedQueue: ["a", ""] })).toBe(true);
@@ -266,6 +302,9 @@ test("property: no API guard throws on random input", () => {
     isApiErrorBody,
     isSendMessageResponse,
     isStopResponse,
+    isFoldersResponse,
+    isModelsResponse,
+    isSessionResponse,
   ];
   fc.assert(
     fc.property(fc.anything(), fc.anything(), (value, inner) => {

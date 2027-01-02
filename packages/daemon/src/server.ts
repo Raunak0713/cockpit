@@ -15,6 +15,7 @@ import { CockpitError } from "./errors.ts";
 import { Pairings } from "./pairing.ts";
 import { Requests } from "./requests.ts";
 import { approvalRoutes } from "./routes/approvals.ts";
+import { choiceRoutes } from "./routes/choices.ts";
 import { deviceRoutes } from "./routes/devices.ts";
 import { EXCHANGE_PATH, exchange, pairRoutes } from "./routes/pair.ts";
 import type { Route, Services } from "./routes/route.ts";
@@ -29,7 +30,7 @@ export const STOP_MS = 2_000;
 const STOP_CHECK_MS = 10;
 
 const ROUTES: Route[] = [
-  ...[...systemRoutes, ...sessionRoutes, ...approvalRoutes],
+  ...[...systemRoutes, ...sessionRoutes, ...choiceRoutes, ...approvalRoutes],
   ...[...pairRoutes, ...deviceRoutes],
 ];
 

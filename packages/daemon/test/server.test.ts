@@ -3,8 +3,10 @@ import {
   API_ERROR_STATUS,
   type ApiErrorCode,
   isApiErrorBody,
+  isFoldersResponse,
   isInboxSnapshot,
   isItemsPage,
+  isModelsResponse,
 } from "@cockpit/protocol";
 import { FakeAdapter } from "../src/adapters/fake.ts";
 import { addDevice, MAX_FAILURES } from "../src/auth.ts";
@@ -514,4 +516,17 @@ test("an answer for a session that isn't open tells the phone, and closes it", a
   expect((await call("GET /v1/approvals/a_old")).body).toMatchObject({
     approval: { status: "cancelled" },
   });
+});
+
+test("tells what a new session can be made of", async () => {
+  const { call, cwd } = start();
+  const found = await call("GET /v1/folders");
+  expect(isFoldersResponse(found.body)).toBe(true);
+  expect(found.body).toEqual({ folders: [{ path: cwd, name: "shop" }] });
+  const models = await call("GET /v1/agents/pi/models");
+  expect(isModelsResponse(models.body)).toBe(true);
+  expect(models.body).toMatchObject({ models: [{ id: "fake-small" }, { id: "fake-large" }] });
+  expect((await call("GET /v1/agents/codex/models")).status).toBe(503);
+  expect((await call("GET /v1/agents/nobody/models")).status).toBe(404);
+  expect((await call("GET /v1/folders", undefined, { Authorization: "" })).status).toBe(401);
 });

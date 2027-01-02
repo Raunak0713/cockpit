@@ -525,5 +525,15 @@ describe("after a crash", () => {
     expect(hub.getSession(id)?.status).toBe("closed");
     sessions.configure({ roots: [], maxAttached: 1, idleDetachMinutes: 0 });
     expect(create()).rejects.toThrow("outside the ones Cockpit may use");
+    expect(await sessions.folders()).toEqual([]);
+  });
+
+  test("the list of folders follows the allowed roots", async () => {
+    const { sessions, cwd, roots } = start();
+    expect(await sessions.folders()).toEqual([{ path: cwd, name: "shop" }]);
+    sessions.configure({ roots: [], maxAttached: 8, idleDetachMinutes: 0 });
+    expect(await sessions.folders()).toEqual([]);
+    sessions.configure({ roots: [roots], maxAttached: 8, idleDetachMinutes: 0 });
+    expect(await sessions.folders()).toHaveLength(1);
   });
 });

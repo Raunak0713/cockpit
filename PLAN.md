@@ -1626,13 +1626,13 @@ use it for a few days before M4.
 
 - **Goal:** pick any repo from the phone.
 - **Size:** S
-- **Files:** `src/repos.ts`, `src/routes/repos.ts`
+- **Files:** `src/folders.ts`, `src/routes/choices.ts`
 - **Steps:**
-  1. Look for git folders up to three levels under `repos.roots`. Skip `node_modules` and hidden
-     folders. Don't follow links out of the root.
+  1. List every folder right below `repos.roots`, and git folders up to three levels down. Skip
+     `node_modules` and hidden folders. Don't follow links.
   2. Read the branch from git's files, without running git for each repo.
   3. Cache the list and refresh it in the background.
-  4. Sort by pinned, then recently used, then name.
+  4. Sort by name. The app puts the folders of recent sessions first.
   5. Check every requested folder as in rule 7 of section 7.9.
 - **Tests:** nested repos, worktrees, a detached branch, links, unreadable folders and `..`.
 - **Done when:** the list loads in under 200 ms from cache.
@@ -2628,7 +2628,7 @@ Tick a task in the same commit that finishes it.
 - [ ] M3-08 Protocol notes
 
 **M4 Daily use**
-- [ ] M4-01 Repos
+- [x] M4-01 Repos
 - [ ] M4-02 New session screen
 - [ ] M4-03 Resume and history
 - [ ] M4-04 Hand off to the Mac

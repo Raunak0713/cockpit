@@ -5,6 +5,8 @@ import {
   type AgentKind,
   type Approval,
   type CreateSessionInput,
+  type Folder,
+  type ModelChoice,
   newClientMsgId,
   newItemId,
   newSessionId,
@@ -16,11 +18,15 @@ import type { AdapterRegistry } from "./adapters/registry.ts";
 import type { AdapterSink, AgentEvent, AttachedSession, SendResult } from "./adapters/types.ts";
 import type { ApprovalManager } from "./approvals.ts";
 import { CockpitError, NotDeliveredError } from "./errors.ts";
+import { findFolders } from "./folders.ts";
 import { type Hub, type Schedule, sessionIdOf, withTimer } from "./hub.ts";
+import { Fresh } from "./util/fresh.ts";
 import type { Logger } from "./util/log.ts";
 
 /** How often to look for sessions that have been idle for too long. */
 export const SWEEP_MS = 60_000;
+/** How long the lists for a new session are used before they are made again. */
+const CHOICES_MS = 30_000;
 const TITLE_CHARS = 60;
 const LAST_LINE_CHARS = 200;
 const RESTARTED = "Cockpit restarted during this run.";
@@ -101,6 +107,8 @@ export class SessionManager {
   private readonly entries = new Map<string, Entry>();
   /** Agents that are closing. The same session must not be opened again before that is done. */
   private readonly closing = new Map<string, Promise<void>>();
+  private folderList: Fresh<Folder[]>;
+  private readonly modelLists = new Map<AgentKind, Fresh<ModelChoice[]>>();
   private cancelSweep: () => void;
   private down = false;
 
@@ -111,11 +119,26 @@ export class SessionManager {
     this.log = options.log;
     this.schedule = options.schedule ?? withTimer;
     this.now = options.now ?? Date.now;
+    this.folderList = this.listFolders();
     this.cancelSweep = this.planSweep();
   }
 
   configure(limits: SessionLimits): void {
     this.options = { ...this.options, ...limits };
+    this.folderList = this.listFolders();
+  }
+
+  /** Where a session may start. */
+  folders(): Promise<Folder[]> {
+    return this.folderList.get();
+  }
+
+  async models(agent: AgentKind): Promise<ModelChoice[]> {
+    const adapter = this.options.adapters.get(agent);
+    const load = async () => (await adapter.models()).models;
+    const list = this.modelLists.get(agent) ?? new Fresh(load, CHOICES_MS, this.now);
+    this.modelLists.set(agent, list);
+    return list.get();
   }
 
   /** For the start of the daemon: no agent is open, whatever the database says. */
@@ -229,6 +252,11 @@ export class SessionManager {
     });
     await Promise.all(closed);
     await Promise.all(this.closing.values());
+  }
+
+  private listFolders(): Fresh<Folder[]> {
+    const { roots } = this.options;
+    return new Fresh(() => findFolders(roots), CHOICES_MS, this.now);
   }
 
   private get(id: string): Session {
