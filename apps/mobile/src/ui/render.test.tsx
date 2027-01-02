@@ -622,6 +622,18 @@ describe("screens", () => {
     expect(stopping).not.toContain("Stop");
   });
 
+  test("a run that simply ended leaves no line, but a stopped one does", () => {
+    const ended = (words: string) => {
+      const summary: TimelineItem = {
+        ...{ id: "i_end", sessionId: "s_pi_migrate", seq: 99, kind: "turn_summary" },
+        ...{ createdAt: 1, status: "done", text: words },
+      };
+      return text(conversation("s_pi_migrate", { items: [summary] }));
+    };
+    expect(ended("Done")).not.toContain("Done");
+    expect(ended("Stopped")).toContain("Stopped");
+  });
+
   test("every kind of event can be read", () => {
     const event = (extra: Partial<TimelineItem>) =>
       text(

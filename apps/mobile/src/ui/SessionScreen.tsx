@@ -27,6 +27,7 @@ import {
   askText,
   connectionText,
   isHighRisk,
+  isShown,
   needsValue,
   openLabel,
   riskText,
@@ -123,7 +124,7 @@ export function SessionView({ session, hasLoaded, ...rest }: SessionViewProps) {
 
 function Conversation({
   session,
-  items = [],
+  items: all = [],
   outbox,
   reading,
   approval,
@@ -133,6 +134,7 @@ function Conversation({
   draft,
   ...on
 }: ConversationProps) {
+  const items = all.filter(isShown);
   const insets = useScreenInsets();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [inputFocused, setInputFocused] = useState(false);

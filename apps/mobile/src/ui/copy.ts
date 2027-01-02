@@ -205,3 +205,7 @@ export function outboxText({
 export function startLabel(agent: AgentKind, repo: string): string {
   return `Start ${agentMeta(agent).label} in ${repo}`;
 }
+
+/** A run that simply ended needs no line of its own: the agent's last message says enough. */
+export const isShown = ({ kind, text = "Done", notice }: TimelineItem): boolean =>
+  kind !== "turn_summary" || notice !== undefined || text !== "Done";
