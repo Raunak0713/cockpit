@@ -87,6 +87,12 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "protocol/pair-link",
+      file: "packages/protocol/src/pair-link.ts",
+      test: "packages/protocol/test/pair-link.test.ts",
+      threshold: 80,
+    },
+    {
       name: "daemon/store",
       file: "packages/daemon/src/store.ts",
       test: "packages/daemon/test/store.test.ts",

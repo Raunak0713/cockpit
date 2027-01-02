@@ -11,6 +11,7 @@
     "gen:codex": "bun run scripts/gen-codex-types.ts"
   },
   "dependencies": {
-    "@cockpit/protocol": "workspace:*"
+    "@cockpit/protocol": "workspace:*",
+    "uqr": "0.1.3"
   }
 }

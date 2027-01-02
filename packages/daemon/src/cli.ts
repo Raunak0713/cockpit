@@ -1,6 +1,7 @@
 // `cockpitd`: runs the daemon, and looks at a running one from a terminal. Spec: PLAN.md M1-09.
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { createInterface } from "node:readline/promises";
 import {
   type Approval,
   type ApprovalResponse,
@@ -17,6 +18,7 @@ import {
   type SessionResponse,
   type TimelineItem,
 } from "@cockpit/protocol";
+import { loadConfig } from "./config.ts";
 import {
   type Env,
   type HostProcess,
@@ -27,6 +29,7 @@ import {
   tokenPath,
 } from "./daemon.ts";
 import { type LockOwner, readLock } from "./lock.ts";
+import { pairPhone } from "./pair-cli.ts";
 import { openSocket } from "./util/socket.ts";
 import { banner } from "./version.ts";
 
@@ -36,6 +39,8 @@ export interface CliIo {
   env: Env;
   out: (line: string) => void;
   err: (line: string) => void;
+  /** Asks the person. Without it, `pair` uses the terminal it runs in. */
+  ask?: (question: string) => Promise<string>;
   /** Ends `tail`. */
   signal?: AbortSignal;
   /** Where `start` listens for signals. */
@@ -68,7 +73,8 @@ class Client {
       headers: { Authorization: `Bearer ${this.token}` },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    const reply: unknown = await response.json();
+    const text = await response.text();
+    const reply: unknown = text === "" ? undefined : JSON.parse(text);
     if (isApiErrorBody(reply)) throw new CliError(reply.error.message);
     return reply as T;
   }
@@ -220,6 +226,30 @@ async function answer(io: CliIo, id: string, input: ResolveApprovalInput): Promi
   return 0;
 }
 
+async function askInTerminal(question: string): Promise<string> {
+  const terminal = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await terminal.question(question);
+  } finally {
+    terminal.close();
+  }
+}
+
+async function pair({ env, out, ask }: CliIo): Promise<number> {
+  const client = connect(env);
+  const [name] = loadConfig({ configPath: join(homeFolder(env), "config.json") }).bind.names;
+  if (!name) {
+    throw new CliError(
+      'Your phone has no address for this Mac yet. Add its Tailscale name to "bind.names" in the config, then start Cockpit again.',
+    );
+  }
+  if (!ask && !process.stdin.isTTY) throw new CliError("Pairing needs a person at a terminal.");
+  return pairPhone(`https://${name.toLowerCase()}`, {
+    ...{ out, visible, ask: ask ?? askInTerminal },
+    call: (method, path, body) => client.call(method, path, body),
+  });
+}
+
 interface Command {
   usage: string;
   help: string;
@@ -286,6 +316,7 @@ const COMMANDS: Record<string, Command> = {
           : { decision: "deny" },
       ),
   },
+  pair: { usage: "pair", help: "Connect a phone", needs: 0, run: pair },
   tail: { usage: "tail", help: "Follow what happens", needs: 0, run: tail },
   audit: {
     ...{ usage: "audit [count]", help: "Show the latest decisions", needs: 0 },
