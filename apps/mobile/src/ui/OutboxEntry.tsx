@@ -1,3 +1,4 @@
+import type { AgentKind } from "@cockpit/protocol";
 import { StyleSheet, Text, View } from "react-native";
 import type { OutMessage } from "../state/outbox.ts";
 import { palette } from "../theme/tokens.ts";
@@ -7,20 +8,21 @@ import { outboxText } from "./copy.ts";
 import { MessageBubble } from "./MessageBubble.tsx";
 
 export interface OutboxEntryProps {
+  agent: AgentKind;
   message: OutMessage;
   onSendAgain: (clientMsgId: string) => void;
   onDiscard: (clientMsgId: string) => void;
 }
 
 /** A message that the agent hasn't started on, and how it is doing. */
-export function OutboxEntry({ message, onSendAgain, onDiscard }: OutboxEntryProps) {
+export function OutboxEntry({ agent, message, onSendAgain, onDiscard }: OutboxEntryProps) {
   const colors = palette("dark");
   const { clientMsgId, state, text } = message;
   const needsPerson = state === "failed" || state === "unsure";
   const color = needsPerson ? colors["danger.fg"] : colors["text.tertiary"];
   return (
     <View style={styles.entry}>
-      <MessageBubble role="user" text={text} />
+      <MessageBubble agent={agent} role="user" text={text} />
       <Text
         accessibilityRole={needsPerson ? "alert" : undefined}
         style={[typography("caption"), styles.state, { color }]}

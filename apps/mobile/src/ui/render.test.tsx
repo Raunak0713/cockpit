@@ -743,6 +743,7 @@ describe("screens", () => {
       text(
         html(
           <TimelineEntry
+            agent="pi"
             item={{ ...{ id: "i", sessionId: "s", seq: 1, kind: "error", createdAt: 1 }, ...extra }}
           />,
         ),
@@ -782,11 +783,27 @@ describe("screens", () => {
   test("regression: code in a message has no backticks around it", () => {
     const said = "Set `hello.txt` to this:\n```txt\nHi\n```";
     const seen = (role: "user" | "assistant") =>
-      text(html(<MessageBubble role={role} text={said} />));
+      text(html(<MessageBubble agent="pi" role={role} text={said} />));
     expect(seen("assistant")).toContain("Set |hello.txt| to this:");
     expect(seen("assistant")).not.toContain("`");
     // What a person typed stays as they typed it.
     expect(seen("user")).toContain(said);
+  });
+
+  test("an answer draws lists, headings and code as what they are", () => {
+    const said = "## Done\n- Ran **all** of `it`\n\n```ts\nconst a = 1;\n```\n```\nplain\n```";
+    const markup = html(<MessageBubble agent="pi" role="assistant" text={said} />);
+    expect(text(markup)).toBe("|Done|•|Ran |all| of |it|const a = 1;|plain|");
+    expect(markup).toContain('role="heading"');
+    // The code in a line has the colour of the agent.
+    expect(markup).toMatch(/color:rgba\(230,188,200,1[.0]*\)[^>]*>it</);
+  });
+
+  test("an answer that is being written shows where it goes on", () => {
+    const show = (said: string) =>
+      text(html(<MessageBubble agent="pi" role="assistant" text={said} streaming />));
+    expect(show("")).toContain("▍");
+    expect(show("Run:\n```sh\nls")).toContain("ls| ▍");
   });
 
   test("the list of what is always allowed shows each command and where it counts", () => {

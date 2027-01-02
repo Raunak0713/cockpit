@@ -1,4 +1,4 @@
-import type { TimelineItem } from "@cockpit/protocol";
+import type { AgentKind, TimelineItem } from "@cockpit/protocol";
 import { memo } from "react";
 import { Text } from "react-native";
 import { palette } from "../theme/tokens.ts";
@@ -17,13 +17,26 @@ function Problem({ text }: { text: string }) {
 }
 
 /** One thing that happened. Drawn again only when it changed, because a timeline can be long. */
-export const TimelineEntry = memo(function TimelineEntry({ item }: { item: TimelineItem }) {
+export const TimelineEntry = memo(function TimelineEntry({
+  agent,
+  item,
+}: {
+  agent: AgentKind;
+  item: TimelineItem;
+}) {
   const { kind, text = "", status, notice } = item;
   switch (kind) {
     case "user_message":
-      return <MessageBubble role="user" text={text} />;
+      return <MessageBubble agent={agent} role="user" text={text} />;
     case "assistant_text":
-      return <MessageBubble role="assistant" text={text} streaming={status === "streaming"} />;
+      return (
+        <MessageBubble
+          agent={agent}
+          role="assistant"
+          text={text}
+          streaming={status === "streaming"}
+        />
+      );
     case "thinking":
       return <ThinkingDisclosure text={text} durationMs={item.durationMs} />;
     case "tool_call":
@@ -33,11 +46,15 @@ export const TimelineEntry = memo(function TimelineEntry({ item }: { item: Timel
       return <Problem text={text || notice?.text || "Something went wrong"} />;
     case "notice":
       if (notice?.severity === "error") return <Problem text={notice.text} />;
-      return <MessageBubble role="system" text={notice?.text ?? text} />;
+      return <MessageBubble agent={agent} role="system" text={notice?.text ?? text} />;
     case "turn_summary":
-      return <MessageBubble role="system" text={notice?.text || text || "Completed"} />;
+      return (
+        <MessageBubble agent={agent} role="system" text={notice?.text || text || "Completed"} />
+      );
     case "image":
-      return <MessageBubble role="system" text="A picture, which the app can't show yet" />;
+      return (
+        <MessageBubble agent={agent} role="system" text="A picture, which the app can't show yet" />
+      );
     default:
       return null;
   }

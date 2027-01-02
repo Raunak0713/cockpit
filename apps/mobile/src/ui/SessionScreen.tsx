@@ -298,6 +298,7 @@ function Conversation({
           {[...outbox].reverse().map((message) => (
             <View key={message.clientMsgId} style={[styles.entry, styles.flip]}>
               <OutboxEntry
+                agent={session.agent}
                 message={message}
                 onSendAgain={on.onSendAgain}
                 onDiscard={on.onDiscard}
@@ -306,7 +307,7 @@ function Conversation({
           ))}
           {[...items].reverse().map((item) => (
             <View key={item.id} style={[styles.entry, styles.flip]}>
-              <TimelineEntry item={item} />
+              <TimelineEntry agent={session.agent} item={item} />
             </View>
           ))}
           <View key="top" style={[styles.top, styles.flip]}>

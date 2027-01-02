@@ -58,6 +58,7 @@ export interface DesignTokens {
   typography: Record<
     | "largeTitle"
     | "title2"
+    | "heading"
     | "body"
     | "bodyStrong"
     | "caption"
@@ -148,6 +149,7 @@ export const tokens: DesignTokens = {
   typography: {
     largeTitle: { size: 36, line: 40, weight: "800", tracking: -1.2 },
     title2: { size: 22, line: 27, weight: "700", tracking: -0.5 },
+    heading: { size: 18, line: 24, weight: "700", tracking: -0.3 },
     body: { size: 16, line: 24, weight: "400", tracking: -0.1 },
     bodyStrong: { size: 16, line: 22, weight: "600", tracking: -0.2 },
     caption: { size: 13.5, line: 18, weight: "400", tracking: 0 },
