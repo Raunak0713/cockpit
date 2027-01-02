@@ -117,6 +117,7 @@ export async function startDaemon(env: Env, logger?: Logger): Promise<Daemon> {
     const server = startServer({
       ...{ hub, store, sessions, approvals, log, port: wantedPort },
       hosts: config.bind.hosts,
+      names: config.bind.names,
       allowPlainHttp: config.security.allowPlainHttp,
       name: hostname().replace(/\.local$/, ""),
       version: DAEMON_VERSION,

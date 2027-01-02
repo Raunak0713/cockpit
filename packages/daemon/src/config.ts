@@ -23,7 +23,8 @@ export interface QuietHours {
 
 export interface DaemonConfig {
   version: 1;
-  bind: { port: number; hosts: string[] };
+  /** `names` are other names this Mac is reached by, such as its Tailscale name. */
+  bind: { port: number; hosts: string[]; names: string[] };
   pairing: { ttlSeconds: number; requireLocalConfirm: boolean };
   repos: { roots: string[]; pinned: string[] };
   agents: { pi: AgentConfig; codex: AgentConfig; claude: AgentConfig };
@@ -44,7 +45,7 @@ export class ConfigError extends Error {
 export function defaultConfig(): DaemonConfig {
   return {
     version: 1,
-    bind: { port: 4318, hosts: ["127.0.0.1"] },
+    bind: { port: 4318, hosts: ["127.0.0.1"], names: [] },
     pairing: { ttlSeconds: 300, requireLocalConfirm: true },
     repos: { roots: ["~/Documents/Code"], pinned: [] },
     agents: {
@@ -137,6 +138,10 @@ export function validateConfig(value: unknown): DaemonConfig {
   if (!isRecord(bindRaw)) throw new ConfigError("bind must be an object");
   const hosts = requireStringArray(bindRaw.hosts, "bind.hosts");
   if (hosts.length === 0) throw new ConfigError("bind.hosts must not be empty");
+  const names = requireStringArray(bindRaw.names, "bind.names");
+  if (!names.every((name) => /^[a-z0-9.-]+$/i.test(name))) {
+    throw new ConfigError("bind.names must be plain host names, such as my-mac.example.ts.net");
+  }
 
   const pairingRaw = value.pairing;
   if (!isRecord(pairingRaw)) throw new ConfigError("pairing must be an object");
@@ -184,7 +189,7 @@ export function validateConfig(value: unknown): DaemonConfig {
 
   return {
     version: 1,
-    bind: { port: requireInt(bindRaw.port, "bind.port", 1, 65535), hosts },
+    bind: { port: requireInt(bindRaw.port, "bind.port", 1, 65535), hosts, names },
     pairing: {
       ttlSeconds: requireInt(pairingRaw.ttlSeconds, "pairing.ttlSeconds", 1, 86_400),
       requireLocalConfirm: requireBoolean(

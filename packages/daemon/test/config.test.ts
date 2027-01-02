@@ -31,7 +31,7 @@ describe("defaultConfig", () => {
   test("matches the documented defaults and returns fresh objects", () => {
     const a = defaultConfig();
     const b = defaultConfig();
-    expect(a.bind).toEqual({ port: 4318, hosts: ["127.0.0.1"] });
+    expect(a.bind).toEqual({ port: 4318, hosts: ["127.0.0.1"], names: [] });
     expect(a.pairing).toEqual({ ttlSeconds: 300, requireLocalConfirm: true });
     expect(a.limits).toEqual({ maxAttachedSessions: 8, maxOutputBytes: 65536, ringEvents: 5000 });
     expect(a.agents.pi).toEqual({ binary: "pi", defaultThinking: "high", extraArgs: [] });
@@ -101,6 +101,27 @@ describe("loadConfig", () => {
       expect(cfg.agents.claude.binary).toBe("claude");
     });
   });
+
+  test("other names for this Mac can be added without listening anywhere else", () => {
+    withTempDir((dir) => {
+      const path = writeConfig(dir, { bind: { names: ["my-mac.example.ts.net"] } });
+      const cfg = loadConfig({ configPath: path, home: dir });
+      expect(cfg.bind).toEqual({
+        ...{ port: 4318, hosts: ["127.0.0.1"] },
+        names: ["my-mac.example.ts.net"],
+      });
+    });
+  });
+
+  test.each(["https://my-mac.ts.net", "my-mac.ts.net:443", "my-mac.ts.net/", "*", "", 1])(
+    "a name must be a plain host name, not %p",
+    (name) => {
+      withTempDir((dir) => {
+        const path = writeConfig(dir, { bind: { names: [name] } });
+        expect(() => loadConfig({ configPath: path, home: dir })).toThrow("bind.names");
+      });
+    },
+  );
 
   test("absolute pinned repos are resolved and kept", () => {
     withTempDir((dir) => {

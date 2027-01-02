@@ -1190,7 +1190,8 @@ fake agent you control. No phone and no AI cost.
   1. Install Tailscale on both and sign in to the same account.
   2. If the Mac's name in Tailscale is personal, rename it first. See 4.9.
   3. Turn on MagicDNS and HTTPS in the Tailscale admin page.
-  4. Start the daemon, then run `tailscale serve --bg 4318`.
+  4. Add the Mac's Tailscale name to `bind.names` in `~/.cockpit/config.json`. The daemon refuses names
+     it doesn't know. Start the daemon, then run `tailscale serve --bg 4318`.
   5. Open `https://<mac>.<tailnet>.ts.net/health` on the phone, on mobile data.
   6. Run a small WebSocket test page for 10 minutes. Lock the phone, unlock it, switch from Wi-Fi to
      mobile data.

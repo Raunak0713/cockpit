@@ -112,6 +112,15 @@ describe("one at a time", () => {
   });
 });
 
+test("regression: the daemon answers to its names from the config, and to no others", async () => {
+  const { env } = makeHome({ bind: { names: ["My-Mac.example.ts.net"] } });
+  const { base } = await start(env);
+  const ask = async (host: string) =>
+    (await fetch(`${base}/health`, { headers: { Host: host } })).status;
+  expect(await ask("my-mac.example.ts.net")).toBe(200);
+  expect(await ask("other.example.ts.net")).toBe(403);
+});
+
 test("the home folder can be moved, so tests never touch the real one", () => {
   expect(homeFolder({ COCKPIT_HOME: "/x/y/" })).toBe("/x/y");
   expect(homeFolder({})).toBe(join(homedir(), ".cockpit"));
