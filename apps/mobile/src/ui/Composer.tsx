@@ -12,7 +12,12 @@ export type SendWhen = "steer" | "follow_up";
 export interface ComposerProps {
   agent: AgentKind;
   running?: boolean;
+  /** A stop is on its way. */
+  stopping?: boolean;
   compact?: boolean;
+  /** What was typed here before. */
+  draft?: string;
+  onDraft?: (text: string) => void;
   mode?: "dark" | "light";
   onSend?: (text: string, when: SendWhen) => void;
   onStop?: () => void;
@@ -29,7 +34,10 @@ const WHEN: Array<{ key: SendWhen; label: string }> = [
 export function Composer({
   agent,
   running = false,
+  stopping = false,
   compact = false,
+  draft = "",
+  onDraft,
   mode = "dark",
   onSend,
   onStop,
@@ -38,13 +46,17 @@ export function Composer({
 }: ComposerProps) {
   const colors = palette(mode);
   const insets = useScreenInsets();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(draft);
   const [when, setWhen] = useState<SendWhen>("steer");
   const canSend = text.trim() !== "";
+  const write = (next: string) => {
+    setText(next);
+    onDraft?.(next);
+  };
   const send = () => {
     if (!canSend) return;
     onSend?.(text.trim(), when);
-    setText("");
+    write("");
   };
   return (
     <View style={[styles.wrap, { paddingBottom: compact ? 8 : insets.bottom }]}>
@@ -82,7 +94,7 @@ export function Composer({
         <View style={[styles.field, { backgroundColor: colors["bg.surface2"] }]}>
           <TextInput
             value={text}
-            onChangeText={setText}
+            onChangeText={write}
             placeholder={`Message ${agentMeta(agent).label}`}
             placeholderTextColor={colors["text.tertiary"]}
             accessibilityLabel={`Message ${agentMeta(agent).label}`}
@@ -112,7 +124,8 @@ export function Composer({
         </View>
         {running ? (
           <PressableScale
-            accessibilityLabel="Stop"
+            accessibilityLabel={stopping ? "Stopping" : "Stop"}
+            disabled={stopping}
             onPress={onStop}
             style={[styles.stop, { borderColor: colors["danger.border"] }]}
           >

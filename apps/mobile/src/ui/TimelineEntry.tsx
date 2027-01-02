@@ -1,0 +1,44 @@
+import type { TimelineItem } from "@cockpit/protocol";
+import { memo } from "react";
+import { Text } from "react-native";
+import { palette } from "../theme/tokens.ts";
+import { typography } from "./colors.ts";
+import { MessageBubble } from "./MessageBubble.tsx";
+import { ThinkingDisclosure } from "./ThinkingDisclosure.tsx";
+import { ToolCard } from "./ToolCard.tsx";
+
+function Problem({ text }: { text: string }) {
+  const color = palette("dark")["danger.fg"];
+  return (
+    <Text selectable style={[typography("body"), { color }]}>
+      {text}
+    </Text>
+  );
+}
+
+/** One thing that happened. Drawn again only when it changed, because a timeline can be long. */
+export const TimelineEntry = memo(function TimelineEntry({ item }: { item: TimelineItem }) {
+  const { kind, text = "", status, notice } = item;
+  switch (kind) {
+    case "user_message":
+      return <MessageBubble role="user" text={text} />;
+    case "assistant_text":
+      return <MessageBubble role="assistant" text={text} streaming={status === "streaming"} />;
+    case "thinking":
+      return <ThinkingDisclosure text={text} durationMs={item.durationMs} />;
+    case "tool_call":
+    case "diff":
+      return <ToolCard item={item} />;
+    case "error":
+      return <Problem text={text || notice?.text || "Something went wrong"} />;
+    case "notice":
+      if (notice?.severity === "error") return <Problem text={notice.text} />;
+      return <MessageBubble role="system" text={notice?.text ?? text} />;
+    case "turn_summary":
+      return <MessageBubble role="system" text={notice?.text ?? "Completed"} />;
+    case "image":
+      return <MessageBubble role="system" text="A picture, which the app can't show yet" />;
+    default:
+      return null;
+  }
+});

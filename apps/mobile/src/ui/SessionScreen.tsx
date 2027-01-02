@@ -1,6 +1,6 @@
-import type { ApprovalDecision } from "@cockpit/protocol";
+import type { Approval, ResolveApprovalInput, Session, TimelineItem } from "@cockpit/protocol";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScrollViewInstance } from "react-native";
 import {
   Keyboard,
@@ -12,39 +12,131 @@ import {
   Text,
   View,
 } from "react-native";
-import { buildMockSessionEvents } from "../state/mock.ts";
-import {
-  applyEvent,
-  applyEvents,
-  initialState,
-  pendingApprovalForSession,
-  sessionItems,
-} from "../state/reducer.ts";
+import type { ConnectionStatus } from "../net/socket.ts";
+import { live, useLive } from "../state/app-live.ts";
+import type { Answer, Reading } from "../state/live.ts";
+import type { OutMessage } from "../state/outbox.ts";
+import { pendingApprovalForSession } from "../state/reducer.ts";
 import { palette, tokens } from "../theme/tokens.ts";
 import { ActivityBars } from "./ActivityBars.tsx";
 import { AgentBadge } from "./AgentBadge.tsx";
-import { ApprovalSheet } from "./ApprovalSheet.tsx";
 import { Button } from "./Button.tsx";
-import { Composer, type SendWhen } from "./Composer.tsx";
+import { Composer } from "./Composer.tsx";
 import { typography, withAlpha } from "./colors.ts";
-import { askText, isHighRisk, riskText, sessionContext, sortedRisks } from "./copy.ts";
+import {
+  askText,
+  connectionText,
+  isHighRisk,
+  needsValue,
+  riskText,
+  sessionContext,
+  sortedRisks,
+} from "./copy.ts";
 import { Icon } from "./Icon.tsx";
-import { MessageBubble } from "./MessageBubble.tsx";
+import { OutboxEntry } from "./OutboxEntry.tsx";
 import { PressableScale } from "./PressableScale.tsx";
+import { Skeleton } from "./Skeleton.tsx";
 import { StatusChip } from "./StatusChip.tsx";
-import { ThinkingDisclosure } from "./ThinkingDisclosure.tsx";
-import { ToolCard } from "./ToolCard.tsx";
+import { TimelineEntry } from "./TimelineEntry.tsx";
 import { useScreenInsets } from "./use-screen-insets.ts";
+
+/** Further from the newest message than this, the person is reading something older. */
+const AWAY_PX = 80;
+/** How close to the oldest message the part before it starts loading. */
+const OLDER_PX = 600;
+
+const colors = palette("dark");
 
 export function SessionScreen({ id }: { id: string }) {
   const router = useRouter();
-  const colors = palette("dark");
+  useEffect(() => {
+    live.read(id);
+    return () => live.read(null);
+  }, [id]);
+  const state = useLive(({ app, answers, stops, outbox, reading, status, hasLoaded }) => {
+    const approval = pendingApprovalForSession(app, id);
+    return {
+      ...{ session: app.sessions[id], items: app.itemsBySession[id], approval, outbox },
+      ...{ answer: approval ? answers[approval.id] : undefined, stop: stops[id] },
+      ...{ reading, status, hasLoaded },
+    };
+  });
+  const { approval } = state;
+  return (
+    <SessionView
+      {...state}
+      outbox={state.outbox.filter(({ sessionId }) => sessionId === id)}
+      draft={live.drafts.get(id)}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      onReview={() => approval && router.push(`/approval/${approval.id}`)}
+      onAnswer={(decision) => approval && void live.answer(approval.id, { decision })}
+      onSend={(text, disposition) => live.send(id, text, disposition)}
+      onDraft={(text) => void live.drafts.set(id, text)}
+      onStop={() => void live.stop(id)}
+      onOlder={() => void live.readOlder()}
+      onTryAgain={() => live.tryAgain()}
+      onSendAgain={(message) => live.sendAgain(message)}
+      onDiscard={(message) => live.discard(message)}
+    />
+  );
+}
+
+export interface ConversationProps {
+  session: Session;
+  items?: TimelineItem[];
+  outbox: OutMessage[];
+  reading: Reading | null;
+  approval: Approval | null;
+  answer?: Answer;
+  stop?: Answer;
+  status: ConnectionStatus;
+  draft?: string;
+  onBack: () => void;
+  onReview: () => void;
+  onAnswer: (decision: ResolveApprovalInput["decision"]) => void;
+  onSend: (text: string, disposition: OutMessage["disposition"]) => void;
+  onDraft: (text: string) => void;
+  onStop: () => void;
+  onOlder: () => void;
+  onTryAgain: () => void;
+  onSendAgain: (clientMsgId: string) => void;
+  onDiscard: (clientMsgId: string) => void;
+}
+
+export type SessionViewProps = Omit<ConversationProps, "session"> & {
+  session?: Session;
+  hasLoaded: boolean;
+};
+
+export function SessionView({ session, hasLoaded, ...rest }: SessionViewProps) {
+  if (session) return <Conversation session={session} {...rest} />;
+  return (
+    <View style={[styles.screen, styles.center, { backgroundColor: colors["bg.canvas"] }]}>
+      <Text style={[typography("body"), { color: colors["text.secondary"] }]}>
+        {hasLoaded ? "This session is gone" : "Loading"}
+      </Text>
+      <Button label="Back to inbox" onPress={rest.onBack} />
+    </View>
+  );
+}
+
+function Conversation({
+  session,
+  items = [],
+  outbox,
+  reading,
+  approval,
+  answer,
+  stop,
+  status,
+  draft,
+  ...on
+}: ConversationProps) {
   const insets = useScreenInsets();
-  const initial = useMemo(() => applyEvents(initialState(), buildMockSessionEvents(id)), [id]);
-  const [state, setState] = useState(initial);
-  const [sheetOpen, setSheetOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [inputFocused, setInputFocused] = useState(false);
+  /** What was the newest when the person scrolled up. Null while they see the newest. */
+  const [awayFrom, setAwayFrom] = useState<string | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const lastHeight = useRef(0);
   const snapTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
@@ -72,98 +164,11 @@ export function SessionScreen({ id }: { id: string }) {
       for (const timer of snapTimers.current) clearTimeout(timer);
     };
   }, [snapAfterLayout]);
-  const session = state.sessions[id];
-  if (!session) {
-    return (
-      <View style={[styles.screen, styles.center, { backgroundColor: colors["bg.canvas"] }]}>
-        <Text style={[typography("body"), { color: colors["text.secondary"] }]}>
-          This session is gone
-        </Text>
-      </View>
-    );
-  }
-  const items = sessionItems(state, session.id);
-  const approval = pendingApprovalForSession(state, session.id);
-  const lime = colors["status.needsYou"];
-  const ink = colors["text.onPrimary"];
-  const highRisk = approval ? isHighRisk(approval) : false;
 
-  const resolve = (decision: ApprovalDecision, message?: string) => {
-    if (!approval) return;
-    setState((prev) => {
-      const seq = prev.lastSeq + 1;
-      const resolved = applyEvent(prev, {
-        seq,
-        type: "approval_resolved",
-        approvalId: approval.id,
-        sessionId: approval.sessionId,
-        resolution: { decision, by: "phone", at: Date.now(), message },
-      });
-      const running = applyEvent(resolved, {
-        seq: seq + 1,
-        type: "session_status",
-        sessionId: approval.sessionId,
-        status: "running",
-        lastLine: decision === "deny" ? "Denied, looking for another way" : "Running migrations…",
-      });
-      const label =
-        decision === "allow_once"
-          ? `You allowed ${approval.command ?? approval.title}`
-          : decision === "allow_always"
-            ? `You always allow ${approval.command ?? approval.title}`
-            : decision === "deny_with_message"
-              ? `You denied it: ${message ?? ""}`
-              : `You denied ${approval.command ?? approval.title}`;
-      return applyEvent(running, {
-        seq: seq + 2,
-        type: "item_start",
-        item: {
-          id: `i_resolved_${approval.id}`,
-          sessionId: approval.sessionId,
-          seq: seq + 2,
-          kind: "notice",
-          createdAt: Date.now(),
-          status: "done",
-          notice: { code: "approval_resolved", text: label, severity: "info" },
-        },
-      });
-    });
-    setSheetOpen(false);
-  };
-
-  const send = (text: string, _when: SendWhen) => {
-    setState((prev) => {
-      const seq = prev.lastSeq + 1;
-      return applyEvent(prev, {
-        seq,
-        type: "item_start",
-        item: {
-          id: `i_sent_${seq}`,
-          sessionId: session.id,
-          seq,
-          kind: "user_message",
-          createdAt: Date.now(),
-          status: "done",
-          text,
-        },
-      });
-    });
-    snapAfterLayout();
-  };
-
-  const stop = () => {
-    setState((prev) =>
-      applyEvent(prev, {
-        seq: prev.lastSeq + 1,
-        type: "session_status",
-        sessionId: session.id,
-        status: "idle",
-        lastLine: "Stopped by you",
-      }),
-    );
-  };
-
-  const running = session.status === "running";
+  const isAway = awayFrom !== null;
+  const newest = items.at(-1)?.id ?? "";
+  const running = session.status === "running" || session.status === "needs_you";
+  const readingState = reading?.state ?? "loading";
 
   return (
     <KeyboardAvoidingView
@@ -172,7 +177,7 @@ export function SessionScreen({ id }: { id: string }) {
     >
       <View style={styles.header}>
         <PressableScale
-          onPress={() => router.back()}
+          onPress={on.onBack}
           accessibilityLabel="Back to inbox"
           style={styles.backButton}
         >
@@ -185,13 +190,13 @@ export function SessionScreen({ id }: { id: string }) {
             numberOfLines={1}
             style={[typography("bodyStrong"), { color: colors["text.primary"] }]}
           >
-            {session.title}
+            {session.title || "Untitled session"}
           </Text>
           <Text
             numberOfLines={1}
             style={[typography("caption"), styles.context, { color: colors["text.secondary"] }]}
           >
-            {sessionContext(session)}
+            {sessionContext(session) || session.cwd}
           </Text>
         </View>
         {/* Waiting and running already have their own line above the message box. */}
@@ -199,50 +204,106 @@ export function SessionScreen({ id }: { id: string }) {
           <StatusChip status={session.status} />
         )}
       </View>
+      {status === "live" ? null : (
+        <Text
+          accessibilityRole="alert"
+          style={[
+            typography("caption"),
+            styles.link,
+            { color: status === "offline" ? colors["danger.fg"] : colors["text.secondary"] },
+          ]}
+        >
+          {connectionText(status, true)}. This is what your Mac said last.
+        </Text>
+      )}
 
-      <ScrollView
-        ref={scrollRef}
-        style={[styles.timelineScroll, styles.flip]}
-        contentContainerStyle={styles.timeline}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        decelerationRate="fast"
-        scrollEventThrottle={16}
-        onLayout={(event) => {
-          const height = event.nativeEvent.layout.height;
-          const shrank = lastHeight.current > 0 && height < lastHeight.current - 20;
-          lastHeight.current = height;
-          if (shrank || keyboardOpen || inputFocused) snapAfterLayout();
-        }}
-        onContentSizeChange={() => {
-          if (keyboardOpen || inputFocused) snapToBottom();
-        }}
-      >
-        {[...items].reverse().map((item) => (
-          <View key={item.id} style={[styles.entry, styles.flip]}>
-            {item.kind === "user_message" ? (
-              <MessageBubble role="user" text={item.text ?? ""} />
-            ) : null}
-            {item.kind === "assistant_text" ? (
-              <MessageBubble
-                role="assistant"
-                text={item.text ?? ""}
-                streaming={item.status === "streaming"}
+      <View style={styles.timelineScroll}>
+        <ScrollView
+          ref={scrollRef}
+          style={[styles.timelineScroll, styles.flip]}
+          contentContainerStyle={styles.timeline}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          decelerationRate="fast"
+          scrollEventThrottle={16}
+          // Keeps your place while you read something older.
+          maintainVisibleContentPosition={isAway ? { minIndexForVisible: 0 } : undefined}
+          onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) => {
+            const away = contentOffset.y > AWAY_PX;
+            if (away !== isAway) setAwayFrom(away ? newest : null);
+            const left = contentSize.height - contentOffset.y - layoutMeasurement.height;
+            if (left < OLDER_PX && reading?.hasOlder) on.onOlder();
+          }}
+          onLayout={(event) => {
+            const height = event.nativeEvent.layout.height;
+            const shrank = lastHeight.current > 0 && height < lastHeight.current - 20;
+            lastHeight.current = height;
+            if (shrank || keyboardOpen || inputFocused) snapAfterLayout();
+          }}
+          onContentSizeChange={() => {
+            if (!isAway && (keyboardOpen || inputFocused)) snapToBottom();
+          }}
+        >
+          {[...outbox].reverse().map((message) => (
+            <View key={message.clientMsgId} style={[styles.entry, styles.flip]}>
+              <OutboxEntry
+                message={message}
+                onSendAgain={on.onSendAgain}
+                onDiscard={on.onDiscard}
               />
-            ) : null}
-            {item.kind === "thinking" ? (
-              <ThinkingDisclosure text={item.text} durationMs={item.durationMs} />
-            ) : null}
-            {item.kind === "tool_call" || item.kind === "diff" ? <ToolCard item={item} /> : null}
-            {item.kind === "turn_summary" || item.kind === "notice" ? (
-              <MessageBubble role="system" text={item.notice?.text ?? "Completed"} />
+            </View>
+          ))}
+          {[...items].reverse().map((item) => (
+            <View key={item.id} style={[styles.entry, styles.flip]}>
+              <TimelineEntry item={item} />
+            </View>
+          ))}
+          <View key="top" style={[styles.top, styles.flip]}>
+            {readingState === "failed" ? (
+              <>
+                <Text style={[typography("body"), { color: colors["text.secondary"] }]}>
+                  The conversation could not be loaded.
+                </Text>
+                <Button label="Try again" onPress={on.onTryAgain} />
+              </>
+            ) : readingState === "loading" ? (
+              <>
+                <Skeleton width="60%" />
+                <Skeleton width="85%" />
+              </>
+            ) : reading?.hasOlder ? (
+              <Button
+                label={reading.isLoadingOlder ? "Loading…" : "Show older messages"}
+                disabled={reading.isLoadingOlder}
+                onPress={on.onOlder}
+              />
+            ) : items.length + outbox.length === 0 ? (
+              <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
+                Nothing was said here yet
+              </Text>
             ) : null}
           </View>
-        ))}
-      </ScrollView>
+        </ScrollView>
+        {isAway && awayFrom !== newest ? (
+          <PressableScale
+            accessibilityLabel="New activity, go to the newest message"
+            onPress={() => {
+              setAwayFrom(null);
+              scrollRef.current?.scrollTo({ y: 0, animated: true });
+            }}
+            outerStyle={styles.newsOuter}
+            style={[styles.news, { backgroundColor: colors["bg.surface3"] }]}
+          >
+            <Icon name="down" color={colors["text.primary"]} size={13} />
+            <Text style={[typography("caption"), { color: colors["text.primary"] }]}>
+              New activity
+            </Text>
+          </PressableScale>
+        ) : null}
+      </View>
 
-      {running && session.lastLine && !keyboardOpen ? (
+      {session.status === "running" && session.lastLine && !keyboardOpen ? (
         <View style={styles.liveLine}>
           <ActivityBars color={colors["status.running"]} size={12} />
           <Text
@@ -255,63 +316,40 @@ export function SessionScreen({ id }: { id: string }) {
       ) : null}
 
       {approval ? (
-        keyboardOpen ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Needs approval: ${approval.title}`}
-            onPress={() => setSheetOpen(true)}
-            style={[styles.alert, styles.alertCompact, { backgroundColor: lime }]}
-          >
-            <Text numberOfLines={1} style={[typography("bodyStrong"), styles.grow, { color: ink }]}>
-              {approval.title}
-            </Text>
-            <Text style={[typography("caption"), { color: withAlpha(ink, 0.78) }]}>Review</Text>
-          </Pressable>
-        ) : (
-          <View style={[styles.alert, { backgroundColor: lime }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Review: ${approval.title}`}
-              onPress={() => setSheetOpen(true)}
-              style={styles.alertText}
-            >
-              <View style={styles.grow}>
-                <Text style={[typography("caption"), { color: withAlpha(ink, 0.78) }]}>
-                  {highRisk ? riskText(sortedRisks(approval)[0] ?? "opaque") : askText(approval)}
-                </Text>
-                <Text style={[typography("title2"), { color: ink }]}>{approval.title}</Text>
-                {approval.command ? (
-                  <Text numberOfLines={1} style={[typography("code"), { color: ink }]}>
-                    {approval.command}
-                  </Text>
-                ) : null}
-              </View>
-              <Icon name="forward" color={withAlpha(ink, 0.7)} size={15} />
-            </Pressable>
-            <View style={styles.alertActions}>
-              <Button
-                kind="inkOutline"
-                label="Deny"
-                onPress={() => resolve("deny")}
-                outerStyle={styles.alertDeny}
-              />
-              <Button
-                kind="ink"
-                label={highRisk ? "Review first" : "Allow once"}
-                onPress={() => (highRisk ? setSheetOpen(true) : resolve("allow_once"))}
-                outerStyle={styles.grow}
-              />
-            </View>
-          </View>
-        )
+        <RequestAlert
+          approval={approval}
+          answer={answer}
+          compact={keyboardOpen}
+          onAnswer={on.onAnswer}
+          onReview={() => {
+            Keyboard.dismiss();
+            on.onReview();
+          }}
+        />
+      ) : null}
+
+      {stop?.problem ? (
+        <Text
+          accessibilityRole="alert"
+          style={[typography("caption"), styles.link, { color: colors["danger.fg"] }]}
+        >
+          The run was not stopped. {stop.problem}
+        </Text>
       ) : null}
 
       <Composer
         agent={session.agent}
         running={running}
+        stopping={stop?.isSending}
         compact={keyboardOpen}
-        onSend={send}
-        onStop={stop}
+        draft={draft}
+        onDraft={on.onDraft}
+        onSend={(text, when) => {
+          on.onSend(text, running ? when : "auto");
+          setAwayFrom(null);
+          snapAfterLayout();
+        }}
+        onStop={on.onStop}
         onFocus={() => {
           setKeyboardOpen(true);
           setInputFocused(true);
@@ -319,24 +357,84 @@ export function SessionScreen({ id }: { id: string }) {
         }}
         onBlur={() => setInputFocused(false)}
       />
-
-      {sheetOpen && approval ? (
-        <View style={styles.sheetOverlay}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss approval sheet"
-            style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
-            onPress={() => setSheetOpen(false)}
-          />
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            style={styles.sheetHolder}
-          >
-            <ApprovalSheet approval={approval} onResolve={resolve} />
-          </KeyboardAvoidingView>
-        </View>
-      ) : null}
     </KeyboardAvoidingView>
+  );
+}
+
+interface RequestAlertProps {
+  approval: Approval;
+  answer?: Answer;
+  compact: boolean;
+  onAnswer: (decision: ResolveApprovalInput["decision"]) => void;
+  onReview: () => void;
+}
+
+/** What the agent is waiting for. Small while the keyboard is open. */
+function RequestAlert({ approval, answer, compact, onAnswer, onReview }: RequestAlertProps) {
+  const lime = colors["status.needsYou"];
+  const ink = colors["text.onPrimary"];
+  const soft = { color: withAlpha(ink, 0.78) };
+  const highRisk = isHighRisk(approval);
+  const mustReview = highRisk || needsValue(approval);
+  const isSending = answer?.isSending === true;
+  if (compact) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Needs approval: ${approval.title}`}
+        onPress={onReview}
+        style={[styles.alert, styles.alertCompact, { backgroundColor: lime }]}
+      >
+        <Text numberOfLines={1} style={[typography("bodyStrong"), styles.grow, { color: ink }]}>
+          {approval.title}
+        </Text>
+        <Text style={[typography("caption"), soft]}>{isSending ? "Sending…" : "Review"}</Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={[styles.alert, { backgroundColor: lime }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Review: ${approval.title}`}
+        onPress={onReview}
+        style={styles.alertText}
+      >
+        <View style={styles.grow}>
+          <Text style={[typography("caption"), soft]}>
+            {highRisk ? riskText(sortedRisks(approval)[0] ?? "opaque") : askText(approval)}
+          </Text>
+          <Text style={[typography("title2"), { color: ink }]}>{approval.title}</Text>
+          {approval.command ? (
+            <Text numberOfLines={1} style={[typography("code"), { color: ink }]}>
+              {approval.command}
+            </Text>
+          ) : null}
+        </View>
+        <Icon name="forward" color={withAlpha(ink, 0.7)} size={15} />
+      </Pressable>
+      {answer?.problem ? (
+        <Text accessibilityRole="alert" style={[typography("bodyStrong"), { color: ink }]}>
+          {answer.problem}
+        </Text>
+      ) : null}
+      <View style={styles.alertActions}>
+        <Button
+          kind="inkOutline"
+          label="Deny"
+          disabled={isSending}
+          onPress={() => onAnswer("deny")}
+          outerStyle={styles.alertDeny}
+        />
+        <Button
+          kind="ink"
+          label={isSending ? "Sending…" : mustReview ? "Review first" : "Allow once"}
+          disabled={isSending}
+          onPress={() => (mustReview ? onReview() : onAnswer("allow_once"))}
+          outerStyle={styles.grow}
+        />
+      </View>
+    </View>
   );
 }
 
@@ -347,6 +445,7 @@ const styles = StyleSheet.create({
   center: {
     alignItems: "center",
     justifyContent: "center",
+    gap: 20,
   },
   grow: {
     flex: 1,
@@ -421,15 +520,26 @@ const styles = StyleSheet.create({
   alertDeny: {
     width: 104,
   },
-  sheetOverlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: "flex-end",
+  link: {
+    paddingHorizontal: 20,
+    paddingBottom: 8,
   },
-  sheetHolder: {
-    width: "100%",
+  top: {
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 8,
+  },
+  newsOuter: {
+    position: "absolute",
+    alignSelf: "center",
+    bottom: 8,
+  },
+  news: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: tokens.radius.pill,
   },
 });

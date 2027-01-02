@@ -1,5 +1,6 @@
 import type { TimelineItem } from "@cockpit/protocol";
-import { StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { palette, tokens } from "../theme/tokens.ts";
 import { ActivityBars } from "./ActivityBars.tsx";
 import { typography } from "./colors.ts";
@@ -11,10 +12,19 @@ import { Icon } from "./Icon.tsx";
 export function ToolCard({ item, mode = "dark" }: { item: TimelineItem; mode?: "dark" | "light" }) {
   const colors = palette(mode);
   const { title, detail, meta, failed } = toolSummary(item);
-  const result = item.diff ? undefined : item.tool?.resultPreview;
+  const [open, setOpen] = useState(false);
+  const { resultPreview, output = resultPreview, truncated } = item.tool ?? {};
+  const result = item.diff ? undefined : open ? output : resultPreview;
   const markColor = failed ? colors["status.error"] : colors["text.tertiary"];
   return (
-    <View style={[styles.card, { backgroundColor: colors["bg.surface"] }]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${open ? "show less" : "show all of it"}`}
+      accessibilityState={{ expanded: open }}
+      disabled={!output && !detail}
+      onPress={() => setOpen((before) => !before)}
+      style={[styles.card, { backgroundColor: colors["bg.surface"] }]}
+    >
       <View style={styles.row}>
         <View style={styles.mark}>
           {item.status === "streaming" ? (
@@ -24,7 +34,7 @@ export function ToolCard({ item, mode = "dark" }: { item: TimelineItem; mode?: "
           )}
         </View>
         <Text
-          numberOfLines={1}
+          numberOfLines={open ? undefined : 1}
           style={[typography("bodyStrong"), styles.grow, { color: colors["text.primary"] }]}
         >
           {title}
@@ -42,7 +52,7 @@ export function ToolCard({ item, mode = "dark" }: { item: TimelineItem; mode?: "
         <View style={styles.body}>
           {detail ? (
             <Text
-              numberOfLines={1}
+              numberOfLines={open ? undefined : 1}
               style={[typography("codeSmall"), { color: colors["text.tertiary"] }]}
             >
               {detail}
@@ -50,7 +60,7 @@ export function ToolCard({ item, mode = "dark" }: { item: TimelineItem; mode?: "
           ) : null}
           {result ? (
             <Text
-              numberOfLines={failed ? undefined : 2}
+              numberOfLines={failed || open ? undefined : 2}
               style={[
                 typography("codeSmall"),
                 { color: failed ? colors["danger.fg"] : colors["text.secondary"] },
@@ -59,10 +69,15 @@ export function ToolCard({ item, mode = "dark" }: { item: TimelineItem; mode?: "
               {result}
             </Text>
           ) : null}
+          {open && truncated ? (
+            <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
+              Only a part of the output was kept.
+            </Text>
+          ) : null}
           {item.diff ? <DiffCard diff={item.diff} mode={mode} /> : null}
         </View>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 

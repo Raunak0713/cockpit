@@ -6,9 +6,16 @@ import { plugin } from "bun";
 import type { ReactElement } from "react";
 import type { PairStep } from "../net/pair-steps.ts";
 import type { Answer } from "../state/live.ts";
-import { buildMockEvents, mockApproval, mockRiskyApproval } from "../state/mock.ts";
-import { applyEvents, initialState } from "../state/reducer.ts";
+import {
+  buildMockEvents,
+  buildMockSessionEvents,
+  mockApproval,
+  mockRiskyApproval,
+} from "../state/mock.ts";
+import type { OutMessage } from "../state/outbox.ts";
+import { applyEvents, initialState, pendingApprovalForSession } from "../state/reducer.ts";
 import { type InboxState, inboxState } from "../state/selectors.ts";
+import type { SessionViewProps } from "./SessionScreen.tsx";
 
 plugin({
   name: "images",
@@ -58,10 +65,10 @@ const { DesignLab } = await import("./DesignLab.tsx");
 const { NeedsYouCard } = await import("./NeedsYouCard.tsx");
 const { NewSessionScreen } = await import("./NewSessionScreen.tsx");
 const { PairScreen, PairStepView } = await import("./PairScreen.tsx");
-const { SessionPreview } = await import("./SessionPreview.tsx");
 const { SessionRow } = await import("./SessionRow.tsx");
-const { SessionScreen } = await import("./SessionScreen.tsx");
+const { SessionScreen, SessionView } = await import("./SessionScreen.tsx");
 const { StatusChip } = await import("./StatusChip.tsx");
+const { TimelineEntry } = await import("./TimelineEntry.tsx");
 const { ThinkingDisclosure } = await import("./ThinkingDisclosure.tsx");
 const { ToolCard } = await import("./ToolCard.tsx");
 
@@ -100,6 +107,26 @@ const inbox = (extra: Partial<InboxState> = {}, now = 0): string => {
         ...extra,
       }}
       now={now}
+    />,
+  );
+};
+
+const nothing = () => undefined;
+/** A sample session, as if its conversation came from a Mac. */
+const conversation = (id: string, extra: Partial<SessionViewProps> = {}): string => {
+  const app = applyEvents(initialState(), buildMockSessionEvents(id));
+  const session = app.sessions[id];
+  const rest = { hasOlder: false, isLoadingOlder: false };
+  const reading = { sessionId: id, state: "ready", ...rest } as const;
+  return html(
+    <SessionView
+      {...{ session, items: app.itemsBySession[id], outbox: [], reading, status: "live" }}
+      approval={pendingApprovalForSession(app, id)}
+      hasLoaded
+      {...{ onBack: nothing, onReview: nothing, onAnswer: nothing, onSend: nothing }}
+      {...{ onDraft: nothing, onStop: nothing, onOlder: nothing, onTryAgain: nothing }}
+      {...{ onSendAgain: nothing, onDiscard: nothing }}
+      {...extra}
     />,
   );
 };
@@ -321,6 +348,7 @@ describe("session parts", () => {
     const running = labels(html(<Composer agent="pi" running compact />));
     expect(running).toContain("Send");
     expect(running).toContain("Stop");
+    expect(html(<Composer agent="pi" draft="half a" />)).toContain("half a");
   });
 
   test("status is always written in words", () => {
@@ -435,20 +463,92 @@ describe("screens", () => {
   });
 
   test("the session shows its request and context once", () => {
-    const seen = text(html(<SessionScreen id="s_pi_migrate" />));
+    const seen = text(conversation("s_pi_migrate"));
     expect(seen).toContain("crypt · main · Claude Fable 5 · 12% context");
     expect(seen.split("Run migrations?").length - 1).toBe(1);
   });
 
-  test("a real session shows what is known, and leads to its request", () => {
-    const real = { ...session, title: "Fix the shop", cwd: "/work/shop" };
-    const quiet = html(<SessionPreview session={real} />);
-    for (const part of ["Fix the shop", "/work/shop", "Editing src/auth.ts…", "come later"]) {
+  test("a session without a repo shows its folder and title, and leads to its request", () => {
+    const real = { ...session, repo: undefined, title: "Fix the shop", cwd: "/work/shop" };
+    const asking = { ...real, status: "needs_you", pendingApprovalId: "a_1" } as const;
+    const quiet = conversation("s_pi_migrate", { session: real, approval: null });
+    for (const part of ["Fix the shop", "/work/shop", "Editing src/auth.ts…"]) {
       expect(text(quiet)).toContain(part);
     }
-    expect(labels(quiet)).not.toContain("Review the request");
-    const asking = { ...real, pendingApprovalId: "a_1" };
-    expect(labels(html(<SessionPreview session={asking} />))).toContain("Review the request");
+    expect(labels(quiet)).not.toContain(`Review: ${mockApproval.title}`);
+    const waiting = conversation("s_pi_migrate", { session: asking, approval: mockApproval });
+    expect(labels(waiting)).toContain(`Review: ${mockApproval.title}`);
+    for (const name of ["Allow once", "Deny", "Stop"]) expect(labels(waiting)).toContain(name);
+  });
+
+  test("a session answers like the inbox: risky requests first have to be read", () => {
+    const risky = labels(conversation("s_pi_migrate", { approval: mockRiskyApproval }));
+    expect(risky).toContain("Review first");
+    expect(risky).not.toContain("Allow once");
+    const answer = { isSending: false, problem: "The agent is gone." };
+    expect(text(conversation("s_pi_migrate", { answer }))).toContain("The agent is gone.");
+    const sending = labels(conversation("s_pi_migrate", { answer: { isSending: true } }));
+    expect(sending).toContain("Sending…");
+    expect(sending).not.toContain("Allow once");
+  });
+
+  test("messages that were not read yet say how they are doing", () => {
+    const message = (state: OutMessage["state"], problem?: string): OutMessage => ({
+      ...{ clientMsgId: state, sessionId: "s", text: `text ${state}`, disposition: "auto" },
+      ...{ state, problem },
+    });
+    const outbox = [message("sending"), message("waiting"), message("failed", "No agent.")];
+    const markup = conversation("s_pi_migrate", { outbox });
+    for (const part of ["text sending", "Will be sent when your Mac is back", "No agent."]) {
+      expect(text(markup)).toContain(part);
+    }
+    expect(labels(markup).filter((label) => label === "Send again").length).toBe(1);
+    expect(labels(markup).filter((label) => label === "Remove").length).toBe(2);
+  });
+
+  test("a conversation says when it loads, failed, goes on or is empty", () => {
+    const reading = { sessionId: "s", hasOlder: false, isLoadingOlder: false };
+    const show = (extra: Partial<SessionViewProps>) =>
+      conversation("s_pi_migrate", { items: [], ...extra });
+    expect(labels(show({ reading: null }))).toContain("Loading");
+    expect(labels(show({ reading: { ...reading, state: "loading" } }))).toContain("Loading");
+    expect(labels(show({ reading: { ...reading, state: "failed" } }))).toContain("Try again");
+    const ready = { ...reading, state: "ready" } as const;
+    expect(text(show({ reading: ready }))).toContain("Nothing was said here yet");
+    const older = labels(show({ reading: { ...ready, hasOlder: true } }));
+    expect(older).toContain("Show older messages");
+    const busy = { ...ready, hasOlder: true, isLoadingOlder: true };
+    expect(labels(show({ reading: busy }))).toContain("Loading…");
+  });
+
+  test("a session says when its news is old, and why a run was not stopped", () => {
+    expect(text(conversation("s_pi_migrate"))).not.toContain("said last");
+    const lost = text(conversation("s_pi_migrate", { status: "offline" }));
+    expect(lost.replaceAll("|", "")).toContain("Offline. This is what your Mac said last.");
+    const stop = { isSending: false, problem: "Broken." };
+    expect(text(conversation("s_pi_migrate", { stop }))).toContain("The run was not stopped.");
+    const stopping = labels(conversation("s_pi_migrate", { stop: { isSending: true } }));
+    expect(stopping).toContain("Stopping");
+    expect(stopping).not.toContain("Stop");
+  });
+
+  test("every kind of event can be read", () => {
+    const event = (extra: Partial<TimelineItem>) =>
+      text(
+        html(
+          <TimelineEntry
+            item={{ ...{ id: "i", sessionId: "s", seq: 1, kind: "error", createdAt: 1 }, ...extra }}
+          />,
+        ),
+      );
+    expect(event({ text: "It broke" })).toContain("It broke");
+    expect(event({})).toContain("Something went wrong");
+    const notice = { code: "x", text: "Look here", severity: "error" } as const;
+    expect(event({ kind: "notice", notice })).toContain("Look here");
+    expect(event({ kind: "notice", notice: { ...notice, severity: "info" } })).toContain("Look");
+    expect(event({ kind: "turn_summary" })).toContain("Completed");
+    expect(event({ kind: "image" })).toContain("A picture");
+    expect(event({ kind: "approval" })).toBe("");
   });
 
   test("regression: every session opens as its own agent", () => {
@@ -457,7 +557,7 @@ describe("screens", () => {
       ["s_claude_auth", "Refactoring the auth middleware", "claude", "Message Claude"],
       ["s_codex_pay", "Fix flaky test in payments", "codex", "Message Codex"],
     ] as const) {
-      const markup = html(<SessionScreen id={id} />);
+      const markup = conversation(id);
       expect(text(markup)).toContain(title);
       expect(markup).toContain(`placeholder="${message}"`);
       const logos = labels(markup).filter((label) => label.endsWith(" logo"));
@@ -466,7 +566,8 @@ describe("screens", () => {
   });
 
   test("regression: an unknown session never shows another one", () => {
-    const seen = text(html(<SessionScreen id="nope" />));
+    expect(text(html(<SessionScreen id="nope" />))).toContain("Loading");
+    const seen = text(conversation("nope", { session: undefined }));
     expect(seen).toContain("This session is gone");
     expect(seen).not.toContain("Migrate payments schema");
   });

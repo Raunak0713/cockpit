@@ -14,6 +14,7 @@ import {
   inboxTop,
   isHighRisk,
   needsValue,
+  outboxText,
   outcomeText,
   plural,
   riskText,
@@ -79,6 +80,17 @@ test.each([
   [{ status: "resolved" }, "This was denied"],
 ] as const)("a closed request %j says what became of it", (approval, shown) => {
   expect(outcomeText(approval)).toBe(shown);
+});
+
+test("a message on its way says how it is doing", () => {
+  const shown = (state: Parameters<typeof outboxText>[0]["state"], problem?: string) =>
+    outboxText({ state, disposition: "steer", problem });
+  expect(shown("sending")).toBe("Sending…");
+  expect(shown("waiting")).toBe("Will be sent when your Mac is back");
+  expect(shown("sent")).toBe("The agent reads this next");
+  expect(outboxText({ state: "sent", disposition: "follow_up" })).toBe("Comes after this run");
+  expect(shown("failed", "No agent.")).toBe("No agent.");
+  expect(shown("unsure")).toBe("Something went wrong.");
 });
 
 test("only choices and texts need more than a yes", () => {

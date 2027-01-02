@@ -1312,8 +1312,7 @@ fake agent you control. No phone and no AI cost.
 - **Tests:** selector and time tests. Component tests come in M2-09.
 - **Done when:** a fake session started in the terminal appears within a second.
 - **Status:** built, and tried with a simulated phone. Not yet tried on the iPhone. The times say how long
-  ago something last happened, because the daemon doesn't record when a run started. Opening a session
-  shows a summary until M2-07. Requests that need a choice or a text can only be denied until M2-08.
+  ago something last happened, because the daemon doesn't record when a run started. Requests that need a choice or a text can only be denied until M2-08.
 
 ### M2-07 Live session
 
@@ -1338,6 +1337,9 @@ fake agent you control. No phone and no AI cost.
   10. Tool cards open to show output. Errors show in full.
 - **Tests:** outbox states, duplicate prevention, drafts.
 - **Done when:** sending in airplane mode, then reconnecting, delivers the message exactly once.
+- **Status:** built, and tried with a simulated phone. Not yet tried on the iPhone. Two buttons above the
+  message box pick "now" or "after this run", instead of holding Send. Messages that wait and unsent
+  drafts are lost when the app is closed.
 
 ### M2-08 Live approvals
 

@@ -1,5 +1,6 @@
 import type { AgentKind, Approval, Session, TimelineItem } from "@cockpit/protocol";
 import type { ConnectionStatus } from "../net/socket.ts";
+import type { OutMessage } from "../state/outbox.ts";
 import { agentMeta } from "./colors.ts";
 
 /** A stray tap must not approve something, so Allow ignores taps this long after the sheet opens. */
@@ -186,6 +187,24 @@ export function toolSummary(item: TimelineItem): ToolSummary {
     meta: failed ? "Failed" : item.status === "streaming" ? "" : time,
     failed,
   };
+}
+
+/** How a message is doing that the agent hasn't started on. */
+export function outboxText({
+  state,
+  disposition,
+  problem = "Something went wrong.",
+}: Pick<OutMessage, "state" | "disposition" | "problem">): string {
+  switch (state) {
+    case "sending":
+      return "Sending…";
+    case "waiting":
+      return "Will be sent when your Mac is back";
+    case "sent":
+      return disposition === "follow_up" ? "Comes after this run" : "The agent reads this next";
+    default:
+      return problem;
+  }
 }
 
 export function startLabel(agent: AgentKind, repo: string): string {
