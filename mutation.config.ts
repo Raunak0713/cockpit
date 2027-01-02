@@ -181,6 +181,12 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "app/net-pair-steps",
+      file: "apps/mobile/src/net/pair-steps.ts",
+      test: "apps/mobile/src/net/pair-steps.test.ts",
+      threshold: 80,
+    },
+    {
       name: "app/net-login",
       file: "apps/mobile/src/net/login.ts",
       test: "apps/mobile/src/net/login.test.ts",

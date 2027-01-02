@@ -19,6 +19,7 @@ export default function RootLayout() {
           }}
         />
         <Stack.Screen name="new-session" options={{ presentation: "modal" }} />
+        <Stack.Screen name="pair" options={{ presentation: "modal" }} />
       </Stack>
     </>
   );

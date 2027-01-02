@@ -1,9 +1,10 @@
 // Draws the real components to HTML through react-native-web. This checks what a person would read
 // and what a screen reader would announce. Taps are covered later by PLAN.md M2-09.
 import { describe, expect, mock, test } from "bun:test";
-import type { Approval, Session, TimelineItem } from "@cockpit/protocol";
+import { type Approval, pairLink, type Session, type TimelineItem } from "@cockpit/protocol";
 import { plugin } from "bun";
 import type { ReactElement } from "react";
+import type { PairStep } from "../net/pair-steps.ts";
 import { mockApproval, mockRiskyApproval } from "../state/mock.ts";
 
 plugin({
@@ -25,6 +26,20 @@ mock.module("react-native-safe-area-context", () => ({
 mock.module("expo-router", () => ({
   useRouter: () => ({ push: () => undefined, back: () => undefined }),
 }));
+mock.module("expo-constants", () => ({ default: { deviceName: "My iPhone" } }));
+// All the names that the keychain uses, because test files share the modules they load.
+mock.module("expo-secure-store", () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 6,
+  getItemAsync: async () => null,
+  setItemAsync: async () => undefined,
+  deleteItemAsync: async () => undefined,
+}));
+/** What iOS says about the camera. Null means that it has not answered yet. */
+let camera: { granted: boolean; canAskAgain: boolean } | null = null;
+mock.module("expo-camera", () => ({
+  CameraView: () => "[camera]",
+  useCameraPermissions: () => [camera, async () => camera],
+}));
 
 const { renderToStaticMarkup } = await load("react-dom/server");
 const { AgentLogo, logoSource } = await import("./AgentLogo.tsx");
@@ -36,6 +51,7 @@ const { InboxScreen } = await import("./InboxScreen.tsx");
 const { DesignLab } = await import("./DesignLab.tsx");
 const { NeedsYouCard } = await import("./NeedsYouCard.tsx");
 const { NewSessionScreen } = await import("./NewSessionScreen.tsx");
+const { PairScreen, PairStepView } = await import("./PairScreen.tsx");
 const { SessionRow } = await import("./SessionRow.tsx");
 const { SessionScreen } = await import("./SessionScreen.tsx");
 const { StatusChip } = await import("./StatusChip.tsx");
@@ -112,6 +128,53 @@ describe("approval sheet", () => {
     expect(names).toContain("Hold to allow once");
     expect(names).not.toContain("Allow once");
     expect(names).toContain("Deny");
+  });
+});
+
+describe("pairing", () => {
+  const address = "my-mac.example.ts.net";
+  const link = { url: `https://${address}`, token: "abcdefghij_KLMNOPQ-1" };
+
+  test("it begins with the camera, once that is allowed", () => {
+    camera = null;
+    expect(text(html(<PairScreen />))).not.toContain("[camera]");
+    camera = { granted: false, canAskAgain: true };
+    expect(labels(html(<PairScreen />))).toContain("Use the camera");
+    camera = { granted: false, canAskAgain: false };
+    expect(labels(html(<PairScreen />))).toContain("Open Settings");
+    camera = { granted: true, canAskAgain: true };
+    const markup = html(<PairScreen />);
+    expect(text(markup)).toContain("[camera]");
+    expect(labels(markup)).toEqual(expect.arrayContaining(["Close", "Type it instead"]));
+  });
+
+  test("a link from elsewhere shows its address and asks first", () => {
+    const markup = html(<PairScreen link={pairLink(link)} />);
+    expect(text(markup)).toContain("Pair with this Mac?");
+    expect(text(markup)).toContain(address);
+    expect(labels(markup)).toEqual(expect.arrayContaining(["Pair", "Cancel"]));
+    expect(markup).not.toContain(link.token);
+    expect(text(html(<PairScreen link="cockpit://pair?v=9" />))).toContain("not a pairing link");
+  });
+
+  test("typing by hand: nothing can be sent until both fields are filled in", () => {
+    const markup = html(<PairStepView step={{ name: "type" }} />);
+    expect(labels(markup)).toEqual(
+      expect.arrayContaining(["Address of your Mac", "6-digit code", "Pair", "Scan instead"]),
+    );
+    expect(markup).toMatch(/aria-disabled="true"[^>]*aria-label="Pair"/);
+  });
+
+  test("the other steps say what happens", () => {
+    const seen = (step: PairStep) => text(html(<PairStepView step={step} />));
+    expect(seen({ name: "scan", problem: "Not ours." })).toContain("Not ours.");
+    expect(seen({ name: "waiting" })).toContain("say yes on your Mac");
+    expect(seen({ name: "failed", message: "Your Mac said no." })).toContain("Your Mac said no.");
+    expect(seen({ name: "done", daemonName: "My Mac" })).toContain("can now reach My Mac");
+  });
+
+  test("the inbox leads to it", () => {
+    expect(labels(html(<InboxScreen />))).toContain("Pair with your Mac");
   });
 });
 

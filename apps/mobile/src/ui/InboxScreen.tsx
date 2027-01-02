@@ -78,6 +78,14 @@ export function InboxScreen() {
           </Text>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Pair with your Mac"
+            onPress={() => router.push("/pair")}
+            style={styles.lab}
+          >
+            <Text style={[typography("caption"), { color: colors["text.secondary"] }]}>Pair</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Open Design Lab"
             onPress={() => router.push("/design")}
             style={styles.lab}
