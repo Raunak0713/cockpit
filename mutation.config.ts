@@ -143,7 +143,11 @@ const config: MutationConfig = {
     {
       name: "daemon/server",
       file: "packages/daemon/src/server.ts",
-      test: ["packages/daemon/test/server.test.ts", "packages/daemon/test/ws.test.ts"],
+      test: [
+        "packages/daemon/test/server.test.ts",
+        "packages/daemon/test/ws.test.ts",
+        "packages/daemon/test/pair-routes.test.ts",
+      ],
       threshold: 80,
     },
     {

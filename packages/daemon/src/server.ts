@@ -5,8 +5,10 @@ import type { Server } from "bun";
 import { Authenticator, checkAddress, isLoopback, LOOPBACK, type LocalLogin } from "./auth.ts";
 import { checkSize, discardBody, MAX_DISCARD_BYTES, readJson } from "./body.ts";
 import { CockpitError } from "./errors.ts";
+import { Pairings } from "./pairing.ts";
 import { Requests } from "./requests.ts";
 import { approvalRoutes } from "./routes/approvals.ts";
+import { EXCHANGE_PATH, exchange, pairRoutes } from "./routes/pair.ts";
 import type { Route, Services } from "./routes/route.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
 import { systemRoutes } from "./routes/system.ts";
@@ -18,7 +20,7 @@ export const IDLE_SECONDS = 120;
 export const STOP_MS = 2_000;
 const STOP_CHECK_MS = 10;
 
-const ROUTES: Route[] = [...systemRoutes, ...sessionRoutes, ...approvalRoutes];
+const ROUTES: Route[] = [...systemRoutes, ...sessionRoutes, ...approvalRoutes, ...pairRoutes];
 
 export interface ServerOptions extends Services {
   /** 0 picks a free port. */
@@ -31,6 +33,8 @@ export interface ServerOptions extends Services {
   names?: string[];
   /** Lets the command line tool in. */
   localLogin?: LocalLogin;
+  /** How long a pairing code works. */
+  pairingSeconds?: number;
   now?: () => number;
 }
 
@@ -73,13 +77,14 @@ function match(pattern: string, path: string): string | null {
 
 type Handler = (request: Request, server: Server<Connection>) => Promise<Response | undefined>;
 
-function createHandler(options: ServerOptions, sockets: Sockets): Handler {
+function createHandler(options: ServerOptions, sockets: Sockets, pairings: Pairings): Handler {
   const {
     port: _port,
     hosts,
     allowPlainHttp: _plain,
     names = [],
     localLogin,
+    pairingSeconds: _seconds,
     now,
     ...services
   } = options;
@@ -97,6 +102,9 @@ function createHandler(options: ServerOptions, sockets: Sockets): Handler {
       const health: HealthResponse = { ok: services.hub.healthy, version };
       return Response.json(health, { headers: HEADERS });
     }
+    if (request.method === "POST" && pathname === EXCHANGE_PATH) {
+      return Response.json(await exchange(services, pairings, request), { headers: HEADERS });
+    }
     const device = auth.check(request.headers.get("authorization"));
     if (request.method === "GET" && pathname === SOCKET_PATH) {
       sockets.upgrade(request, server, device);
@@ -107,7 +115,7 @@ function createHandler(options: ServerOptions, sockets: Sockets): Handler {
       const id = method === request.method ? match(path, pathname) : null;
       if (id === null) continue;
       const body = method === "POST" ? await readJson(request) : undefined;
-      const result = await handle({ ...services, requests, device, query, body, id });
+      const result = await handle({ ...services, requests, pairings, device, query, body, id });
       return result === undefined
         ? new Response(null, { status: 204, headers: HEADERS })
         : Response.json(result, { headers: HEADERS });
@@ -139,11 +147,12 @@ export function startServer(options: ServerOptions): RunningServer {
   const { hub, log, store, name, version, now = Date.now } = options;
   const daemon = { id: store.daemonId, name, version };
   const sockets = new Sockets({ hub, log, daemon, now });
+  const pairings = new Pairings({ store, ttlSeconds: options.pairingSeconds ?? 300, now });
   let isPaused = false;
   const pause = (): void => {
     isPaused = true;
   };
-  const answer = createHandler(options, sockets);
+  const answer = createHandler(options, sockets, pairings);
   const handle: Handler = async (request, server) => {
     if (!isPaused) return answer(request, server);
     return reply(new CockpitError("agent_unavailable", "Cockpit is stopping."));
@@ -151,6 +160,7 @@ export function startServer(options: ServerOptions): RunningServer {
   const servers: Array<Server<Connection>> = [];
   const stop = async (): Promise<void> => {
     pause();
+    pairings.cancel();
     sockets.stop();
     const end = performance.now() + STOP_MS;
     const isBusy = () => servers.some((server) => server.pendingRequests > 0);

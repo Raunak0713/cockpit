@@ -1,5 +1,6 @@
 import type { ApprovalManager } from "../approvals.ts";
 import type { Hub } from "../hub.ts";
+import type { Pairings } from "../pairing.ts";
 import type { Requests } from "../requests.ts";
 import type { SessionManager } from "../sessions.ts";
 import type { Device, Store } from "../store.ts";
@@ -19,6 +20,7 @@ export interface Services {
 
 export interface RouteContext extends Services {
   requests: Requests;
+  pairings: Pairings;
   device: Device;
   query: URLSearchParams;
   /** The part of the path that `:id` stands for. */

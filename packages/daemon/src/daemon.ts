@@ -122,6 +122,7 @@ export async function startDaemon(env: Env, logger?: Logger): Promise<Daemon> {
       name: hostname().replace(/\.local$/, ""),
       version: DAEMON_VERSION,
       localLogin: local.login,
+      pairingSeconds: config.pairing.ttlSeconds,
     });
     undo.push(() => server.stop());
     const removeToken = () => rmSync(tokenPath(home), { force: true });

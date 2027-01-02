@@ -571,6 +571,8 @@ pairing.
 |---|---|---|
 | `GET /health` | `{ ok, version }` and nothing else | M1 |
 | `POST /v1/pair/exchange` | Swap a pairing secret for a device token | M2 |
+| `POST /v1/pairings`, `GET /v1/pairings/:id` | Make a pairing code and follow it. Only from the Mac | M2 |
+| `POST /v1/pairings/:id/answer` | Say yes or no to the phone that is asking. Only from the Mac | M2 |
 | `GET /v1/me` | This device and the daemon | M1 |
 | `GET /v1/snapshot` | `InboxSnapshot` | M1 |
 | `GET /v1/sessions/:id` | One session | M1 |
