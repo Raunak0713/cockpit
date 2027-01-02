@@ -19,7 +19,17 @@
       "softwareKeyboardLayoutMode": "resize"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Cockpit uses the camera to scan the pairing code on your Mac.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      ["expo-local-authentication", { "faceIDPermission": "Cockpit uses Face ID to confirm risky approvals." }],
+      ["expo-secure-store", { "faceIDPermission": "Cockpit uses Face ID to confirm risky approvals." }]
     ],
     "experiments": {
       "typedRoutes": true
