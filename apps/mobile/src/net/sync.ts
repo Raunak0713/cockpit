@@ -9,9 +9,19 @@ export const RELOAD_WAIT_MS = 2_000;
 
 export interface SyncOptions {
   loadInbox: () => Promise<InboxSnapshot>;
-  loadItems: (sessionId: string) => Promise<ItemsPage>;
+  /** The newest items, or the newest ones from before a seq. */
+  loadItems: (sessionId: string, before?: number) => Promise<ItemsPage>;
   onChange: () => void;
   schedule?: Schedule;
+}
+
+/** What we hold of one timeline: everything from some item up to now. */
+interface Opened {
+  /** The seq that it was loaded at. */
+  seq: number;
+  hasOlder: boolean;
+  /** Items that were loaded later have a seq of their own. */
+  olderSeqs: Map<string, number>;
 }
 
 /** The session whose timeline an event is about, or null if it is about something else. */
@@ -28,6 +38,11 @@ function timelineOf(event: DaemonEvent): string | null {
   }
 }
 
+function itemOf(event: DaemonEvent): string | null {
+  if ("item" in event) return event.item.id;
+  return "itemId" in event ? event.itemId : null;
+}
+
 export class Sync {
   state: AppState = initialState();
   /** False until the phone has seen everything once. */
@@ -35,8 +50,10 @@ export class Sync {
   private readonly options: SyncOptions;
   private readonly schedule: Schedule;
   private daemonId: string | null = null;
-  /** The seq that each open timeline was loaded at. The one opened last is at the end. */
-  private readonly opened = new Map<string, number>();
+  /** The one opened last is at the end. */
+  private readonly opened = new Map<string, Opened>();
+  /** What happened in a timeline while its older part was loading. */
+  private readonly loadingOlder = new Map<string, DaemonEvent[]>();
   /** What happened in a timeline while it was loading. */
   private readonly opening = new Map<string, DaemonEvent[]>();
   /** What happened while everything was loading again. Null if nothing is loading. */
@@ -100,9 +117,43 @@ export class Sync {
     }
   }
 
+  isOpen(id: string): boolean {
+    return this.opened.has(id);
+  }
+
+  hasOlder(id: string): boolean {
+    return this.opened.get(id)?.hasOlder === true;
+  }
+
+  /** Adds the part before what we have. Does nothing if that is already on its way. */
+  async loadOlder(id: string): Promise<void> {
+    const opened = this.opened.get(id);
+    const first = this.state.itemsBySession[id]?.[0];
+    if (!opened?.hasOlder || !first || this.loadingOlder.has(id)) return;
+    const missed: DaemonEvent[] = [];
+    this.loadingOlder.set(id, missed);
+    let page: ItemsPage;
+    try {
+      page = await this.options.loadItems(id, first.seq);
+    } finally {
+      this.loadingOlder.delete(id);
+    }
+    // It was closed or loaded again meanwhile, so this page may not fit any more.
+    if (this.opened.get(id) !== opened) return;
+    const items = [...page.items, ...(this.state.itemsBySession[id] ?? [])];
+    this.state = { ...this.state, itemsBySession: { ...this.state.itemsBySession, [id]: items } };
+    opened.hasOlder = page.hasMore;
+    for (const item of page.items) opened.olderSeqs.set(item.id, page.seq);
+    for (const event of missed) {
+      const itemId = itemOf(event);
+      if (itemId !== null && opened.olderSeqs.has(itemId)) this.applyItem(id, event);
+    }
+    this.options.onChange();
+  }
+
   private remember(id: string, page: ItemsPage): void {
     this.opened.delete(id);
-    this.opened.set(id, page.seq);
+    this.opened.set(id, { seq: page.seq, hasOlder: page.hasMore, olderSeqs: new Map() });
     const itemsBySession = { ...this.state.itemsBySession, [id]: page.items };
     for (const old of [...this.opened.keys()].slice(0, -MAX_OPEN_SESSIONS)) {
       this.opened.delete(old);
@@ -124,13 +175,25 @@ export class Sync {
       return;
     }
     this.opening.get(id)?.push(event);
+    this.loadingOlder.get(id)?.push(event);
     this.applyItem(id, event);
   }
 
   private applyItem(id: string, event: DaemonEvent): void {
-    const loadedAt = this.opened.get(id);
-    if (loadedAt !== undefined && event.seq > loadedAt) this.state = applyEvent(this.state, event);
+    if (this.isNews(id, event)) this.state = applyEvent(this.state, event);
     else this.state = { ...this.state, lastSeq: Math.max(this.state.lastSeq, event.seq) };
+  }
+
+  /** Whether an event tells something that the loaded items don't already contain. */
+  private isNews(id: string, event: DaemonEvent): boolean {
+    const opened = this.opened.get(id);
+    const itemId = itemOf(event);
+    if (!opened || itemId === null) return false;
+    if (event.seq <= (opened.olderSeqs.get(itemId) ?? opened.seq)) return false;
+    const first = this.state.itemsBySession[id]?.[0];
+    // It belongs to the part that isn't loaded, so it would end up in the wrong place.
+    const isOlder = "item" in event && first !== undefined && event.item.seq < first.seq;
+    return !(opened.hasOlder && isOlder);
   }
 
   private reset(): void {
@@ -179,7 +242,9 @@ export class Sync {
       itemsBySession: Object.fromEntries([...pages].map(([id, page]) => [id, page.items])),
     };
     this.opened.clear();
-    for (const [id, page] of pages) this.opened.set(id, page.seq);
+    for (const [id, page] of pages) {
+      this.opened.set(id, { seq: page.seq, hasOlder: page.hasMore, olderSeqs: new Map() });
+    }
     this.hasLoaded = true;
     for (const event of held) this.apply(event);
     this.options.onChange();

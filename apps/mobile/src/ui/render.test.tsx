@@ -93,7 +93,10 @@ const inbox = (extra: Partial<InboxState> = {}, now = 0): string => {
   const app = applyEvents(initialState(), buildMockEvents().slice(0, 7));
   const link = { phase: "paired", macName: "My Mac", status: "live", hasLoaded: true } as const;
   return html(
-    <InboxView state={{ ...inboxState({ ...link, app, answers: {} }), ...extra }} now={now} />,
+    <InboxView
+      state={{ ...inboxState({ ...link, app, answers: {}, reading: null }), ...extra }}
+      now={now}
+    />,
   );
 };
 

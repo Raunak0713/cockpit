@@ -5,7 +5,7 @@ import { approval, item, session } from "../../../../packages/daemon/test/helper
 import { createApi } from "../net/api.ts";
 import { LOGIN_KEY, type Login, type Vault } from "../net/login.ts";
 import type { Line } from "../net/socket.ts";
-import { Live, SHOW_EVERY_MS } from "./live.ts";
+import { Live, PAGE_ITEMS, SHOW_EVERY_MS } from "./live.ts";
 
 const agent = { available: true };
 const agents = { pi: agent, codex: agent, claude: agent };
@@ -46,6 +46,11 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
     resolve: async (): Promise<Response> =>
       Response.json({ approval: approval("a_1", { status: "resolved" }) }),
     me: () => Response.json({}),
+    items: async (path: string): Promise<Response> => {
+      const isOlder = path.includes("before=");
+      const items = [isOlder ? item("i_1", 1) : item("i_5", 5)];
+      return Response.json({ items, hasMore: !isOlder, seq: 10 });
+    },
   };
   const live = new Live({
     vault,
@@ -58,7 +63,7 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
           if (path === "/v1/snapshot") return Response.json(SNAPSHOT);
           if (path === "/v1/me") return replies.me();
           if (path.endsWith("/resolve")) return replies.resolve();
-          return Response.json({ items: [item("i_1", 5)], hasMore: false, seq: 10 });
+          return replies.items(path);
         },
       }),
     openLine: ({ token }) => {
@@ -190,6 +195,102 @@ describe("while it is open", () => {
     await settle();
     expect(now()).toMatchObject({ phase: "unpaired", macName: "", hasLoaded: false });
     expect([now().app.sessions, kept.size, clock.waiting()]).toEqual([{}, 0, 0]);
+  });
+});
+
+describe("reading a session", () => {
+  const PATH = "/v1/sessions/s_1/items?limit=100";
+
+  test("loads its newest items, follows it, and loads older ones when asked", async () => {
+    const { live, load, now, settle, say, calls, line } = start();
+    await load();
+    calls.length = 0;
+    live.read("s_1");
+    live.read("s_1");
+    expect(now().reading).toEqual({
+      ...{ sessionId: "s_1", state: "loading", hasOlder: false, isLoadingOlder: false },
+    });
+    expect(line().sent.at(-1)).toBe("presence");
+    await settle();
+    expect(now().reading).toMatchObject({ state: "ready", hasOlder: true });
+    say({ seq: 11, type: "item_end", sessionId: "s_1", itemId: "i_9", item: item("i_9", 11) });
+    await settle();
+    const ids = () => now().app.itemsBySession.s_1?.map(({ id }) => id);
+    expect(ids()).toEqual(["i_5", "i_9"]);
+    void live.readOlder();
+    await live.readOlder();
+    expect(now().reading?.isLoadingOlder).toBe(true);
+    await settle();
+    expect(now().reading).toMatchObject({ hasOlder: false, isLoadingOlder: false });
+    expect(ids()).toEqual(["i_1", "i_5", "i_9"]);
+    await live.readOlder();
+    expect(calls.map(({ path }) => path)).toEqual([PATH, `${PATH}&before=5`]);
+    expect(PAGE_ITEMS).toBe(100);
+  });
+
+  test("waits until the inbox is there", async () => {
+    const { live, load, now, settle } = start();
+    live.read("s_1");
+    expect(now().reading).toBeNull();
+    await load();
+    await settle();
+    expect(now().reading?.state).toBe("ready");
+  });
+
+  test("what comes after the person left is not shown", async () => {
+    const { live, load, now, settle } = start();
+    await load();
+    live.read("s_1");
+    live.read(null);
+    await settle();
+    expect(now().reading).toBeNull();
+    live.read("s_9");
+    await settle();
+    expect(now().reading).toBeNull();
+  });
+
+  test("a failed load says so, and is tried again by hand or once the Mac is back", async () => {
+    const { live, load, now, settle, replies, line, clock, say } = start();
+    await load();
+    const works = replies.items;
+    const broken = async () => refusal("internal", "Broken.", 500);
+    replies.items = broken;
+    live.read("s_1");
+    await settle();
+    expect(now().reading?.state).toBe("failed");
+    await settle();
+    expect(now().reading?.state).toBe("failed");
+    replies.items = works;
+    live.tryAgain();
+    await settle();
+    expect(now().reading?.state).toBe("ready");
+    live.tryAgain();
+    expect(now().reading?.state).toBe("ready");
+
+    live.read(null);
+    replies.items = broken;
+    live.read("s_1");
+    await settle();
+    line().onclose?.({ code: 1006 });
+    replies.items = works;
+    clock.advance(1_000);
+    say(HELLO);
+    await settle();
+    expect(now().reading?.state).toBe("ready");
+  });
+
+  test("older items that don't come can be asked for again", async () => {
+    const { live, load, now, settle, replies } = start();
+    await load();
+    live.read("s_1");
+    await settle();
+    const works = replies.items;
+    replies.items = async () => refusal("internal", "Broken.", 500);
+    await live.readOlder();
+    expect(now().reading).toMatchObject({ hasOlder: true, isLoadingOlder: false });
+    replies.items = works;
+    await live.readOlder();
+    expect(now().reading?.hasOlder).toBe(false);
   });
 });
 

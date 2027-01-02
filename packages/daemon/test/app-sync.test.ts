@@ -21,6 +21,7 @@ const step = fc.oneof(
   { weight: 1, arbitrary: fc.record({ do: fc.constant("restart" as const) }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant("open" as const), s: pick }) },
   { weight: 6, arbitrary: fc.record({ do: fc.constant("deliver" as const), count: pick }) },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant("older" as const), s: pick }) },
   // The daemon reads the answer, the answer arrives, or it gets lost.
   { weight: 3, arbitrary: fc.record({ do: fc.constant("read" as const), at: pick }) },
   {
@@ -42,7 +43,7 @@ const step = fc.oneof(
 test("property: the app ends with the daemon's state over any unreliable line", async () => {
   const { log } = quietLog();
   const store = new Store({ path: join(folders.make(), "state.db"), log });
-  const used = { reloads: 0, replays: 0, lateAnswers: 0, lostAnswers: 0 };
+  const used = { reloads: 0, replays: 0, lateAnswers: 0, lostAnswers: 0, olderPages: 0 };
   let run = 0;
   await fc.assert(
     fc.asyncProperty(
@@ -84,7 +85,8 @@ test("property: the app ends with the daemon's state over any unreliable line", 
           });
         const sync = new Sync({
           loadInbox: () => request(() => hub.inboxSnapshot()),
-          loadItems: (id) => request(() => hub.itemsPage(id, null, 1_000)),
+          // Small pages, so that there is often an older part.
+          loadItems: (id, before) => request(() => hub.itemsPage(id, before ?? null, 2)),
           ...{ onChange: () => undefined, schedule: clock.schedule },
         });
         const settle = async () => {
@@ -147,6 +149,8 @@ test("property: the app ends with the daemon's state over any unreliable line", 
           connect();
           await drain();
         }
+        const older = (id: string) => void sync.loadOlder(id).catch(() => undefined);
+
         let count = 0;
         for (const each of steps) {
           count += 1;
@@ -162,6 +166,7 @@ test("property: the app ends with the daemon's state over any unreliable line", 
             requests.splice(each.at % requests.length, 1)[0]?.land(each.ok);
           else if (each.do === "wait") clock.advance(2_000);
           else if (each.do === "open") open(ids[each.s] ?? "");
+          else if (each.do === "older") older(ids[each.s] ?? "");
           else {
             const sessionId = ids[each.s] ?? "";
             const itemId = `${sessionId}_i${each.i}`;
@@ -201,6 +206,14 @@ test("property: the app ends with the daemon's state over any unreliable line", 
         // One that was removed and came back is opened by hand again.
         for (const id of alive) if (!sync.state.itemsBySession[id]) open(id);
         await drain();
+
+        for (const id of alive) {
+          while (sync.hasOlder(id)) {
+            used.olderPages += 1;
+            older(id);
+            await drain();
+          }
+        }
 
         const { sessions, approvals, seq } = hub.inboxSnapshot();
         const expected = view({

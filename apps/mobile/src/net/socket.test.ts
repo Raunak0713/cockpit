@@ -86,6 +86,24 @@ describe("a connection", () => {
     expect(order).toEqual(["frame", "lastSeq"]);
   });
 
+  test("tells what is being read, also after it came back", () => {
+    const { connection, line, say, cut, clock } = start();
+    connection.setOnScreen("s_1");
+    expect(line().sent).toEqual([]);
+    say(HELLO);
+    const reading = { type: "presence", foreground: true, sessionId: "s_1" };
+    expect(line().sent.at(-1)).toEqual(reading);
+    const before = line().sent.length;
+    connection.setOnScreen("s_1");
+    expect(line().sent.length).toBe(before);
+    cut();
+    clock.advance(1_000);
+    say(HELLO);
+    expect(line().sent.at(-1)).toEqual(reading);
+    connection.setOnScreen(null);
+    expect(line().sent.at(-1)).toEqual({ type: "presence", foreground: true });
+  });
+
   test("skips what it doesn't understand", () => {
     const { line, say, frames } = start();
     line().onmessage?.({ data: "{" });

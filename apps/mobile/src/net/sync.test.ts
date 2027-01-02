@@ -44,7 +44,7 @@ function start() {
     });
   const sync = new Sync({
     loadInbox: () => ask("inbox"),
-    loadItems: (id) => ask(id),
+    loadItems: (id, before) => ask(before === undefined ? id : `${id} before ${before}`),
     onChange: () => {
       changes += 1;
     },
@@ -165,6 +165,81 @@ describe("the inbox", () => {
     sync.take(hello("d_9"));
     expect(sync.state).toMatchObject({ sessions: {}, itemsBySession: {}, lastSeq: 0, agents });
     expect(sync.hasLoaded).toBe(false);
+  });
+});
+
+describe("the older part of a timeline", () => {
+  const old = (seq: number, hasMore: boolean, ...seqs: number[]): ItemsPage => ({
+    ...{ seq, hasMore, items: seqs.map((n) => item(`i_${n}`, n, { text: `old ${n}` })) },
+  });
+  const ended = (seq: number, n: number): DaemonEvent => ({
+    ...{ seq, type: "item_end", sessionId: "s_1", itemId: `i_${n}` },
+    item: item(`i_${n}`, n, { text: `new ${n}` }),
+  });
+
+  test("is added in front, until there is nothing before it", async () => {
+    const { sync, load, open, next, texts, asked } = start();
+    await load(10);
+    await sync.loadOlder("s_1");
+    await open("s_1", old(10, true, 8, 9));
+    expect(sync.hasOlder("s_1")).toBe(true);
+    const done = sync.loadOlder("s_1");
+    await sync.loadOlder("s_1");
+    expect(asked.length).toBe(1);
+    await next("s_1 before 8").answer(old(10, false, 2, 3));
+    await done;
+    expect(texts()).toEqual(["old 2", "old 3", "old 8", "old 9"]);
+    expect(sync.hasOlder("s_1")).toBe(false);
+    await sync.loadOlder("s_1");
+    expect(asked.length).toBe(0);
+  });
+
+  test("an item that isn't loaded yet doesn't turn up at the end", async () => {
+    const { sync, load, open, next, texts } = start();
+    await load(10);
+    await open("s_1", old(10, true, 8));
+    sync.take(ended(11, 2));
+    expect(texts()).toEqual(["old 8"]);
+    const done = sync.loadOlder("s_1");
+    sync.take(ended(12, 2));
+    sync.take(ended(13, 3));
+    sync.take(ended(14, 8));
+    await next("s_1 before 8").answer(old(12, false, 2, 3));
+    await done;
+    expect(texts()).toEqual(["old 2", "new 3", "new 8"]);
+  });
+
+  test("what its page already contains doesn't count twice", async () => {
+    const { sync, load, open, next, texts } = start();
+    await load(10);
+    await open("s_1", old(10, true, 8));
+    const done = sync.loadOlder("s_1");
+    await next("s_1 before 8").answer(old(12, false, 2));
+    await done;
+    const more = (seq: number): DaemonEvent => ({
+      ...{ seq, type: "item_delta", sessionId: "s_1", itemId: "i_2", delta: "+", channel: "text" },
+    });
+    for (const seq of [11, 12, 13]) sync.take(more(seq));
+    expect(texts()).toEqual(["old 2+", "old 8"]);
+  });
+
+  test("a page that comes after a fresh load is dropped, and one that fails can be tried again", async () => {
+    const { sync, load, open, next, texts } = start();
+    await load(10);
+    await open("s_1", old(10, true, 8));
+    const late = sync.loadOlder("s_1");
+    const page = next("s_1 before 8");
+    await open("s_1", old(20, true, 9));
+    await page.answer(old(10, false, 2));
+    await late;
+    expect([texts(), sync.hasOlder("s_1")]).toEqual([["old 9"], true]);
+    const failed = sync.loadOlder("s_1").catch((error: Error) => error.message);
+    await next("s_1 before 9").fail();
+    expect(await failed).toBe("offline");
+    const done = sync.loadOlder("s_1");
+    await next("s_1 before 9").answer(old(20, false, 8));
+    await done;
+    expect(texts()).toEqual(["old 8", "old 9"]);
   });
 });
 

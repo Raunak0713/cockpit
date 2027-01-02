@@ -52,6 +52,8 @@ export class Connection {
   private greeted = false;
   private running = false;
   private inFront = true;
+  /** The session that the person is looking at. */
+  private onScreen: string | null = null;
   private failures = 0;
   private status: ConnectionStatus | null = null;
   private callOffRetry = nothing;
@@ -82,9 +84,16 @@ export class Connection {
   setInFront(inFront: boolean): void {
     if (this.inFront === inFront) return;
     this.inFront = inFront;
-    this.say({ type: "presence", foreground: inFront });
+    this.sayPresence();
     if (inFront) this.hurry();
     else this.callOffRetry();
+  }
+
+  /** Tells the Mac what is being read, so that it doesn't count as unread. */
+  setOnScreen(sessionId: string | null): void {
+    if (this.onScreen === sessionId) return;
+    this.onScreen = sessionId;
+    this.sayPresence();
   }
 
   /** Doesn't wait any longer, and makes sure that a connection we have still works. */
@@ -122,7 +131,7 @@ export class Connection {
     this.say({ type: "resume", lastSeq: this.options.lastSeq() });
     // The answer to this tells that we have seen everything.
     this.say({ type: "ping" });
-    this.say({ type: "presence", foreground: this.inFront });
+    this.sayPresence();
     this.show("live");
   }
 
@@ -173,6 +182,11 @@ export class Connection {
     line.onmessage = null;
     line.onclose = null;
     line.close();
+  }
+
+  private sayPresence(): void {
+    const session = this.onScreen === null ? {} : { sessionId: this.onScreen };
+    this.say({ type: "presence", foreground: this.inFront, ...session });
   }
 
   private say(frame: ClientFrame): void {

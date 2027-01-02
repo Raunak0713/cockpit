@@ -9,7 +9,15 @@ test("text that streams in doesn't draw the inbox again, and a new title does", 
   const first = { ...initialState(), sessions: { s_1: session() } };
   const show = (app: LiveState["app"]) =>
     inboxState({
-      ...{ phase: "paired", macName: "My Mac", status: "live", hasLoaded: true, answers, app },
+      ...{
+        phase: "paired",
+        macName: "My Mac",
+        status: "live",
+        hasLoaded: true,
+        answers,
+        app,
+        reading: null,
+      },
     });
   const answers = {};
   const started = applyEvent(first, { seq: 1, type: "item_start", item: item("i_1", 1) });

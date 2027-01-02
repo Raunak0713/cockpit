@@ -18,11 +18,21 @@ import { type AppState, initialState } from "./reducer.ts";
 /** Changes that come in quick succession are shown together, about once per frame. */
 export const SHOW_EVERY_MS = 16;
 
+export const PAGE_ITEMS = 100;
+
 /** An answer that was given here. It goes away once the daemon confirms that the request is closed. */
 export interface Answer {
   isSending: boolean;
   /** Why it did not work, for the person. */
   problem?: string;
+}
+
+/** The timeline of the session that is being read. Its items are in `app`. */
+export interface Reading {
+  sessionId: string;
+  state: "loading" | "ready" | "failed";
+  hasOlder: boolean;
+  isLoadingOlder: boolean;
 }
 
 export interface LiveState {
@@ -35,6 +45,7 @@ export interface LiveState {
   app: AppState;
   /** By the ID of the approval. */
   answers: Record<string, Answer>;
+  reading: Reading | null;
 }
 
 export interface LiveOptions {
@@ -47,7 +58,7 @@ export interface LiveOptions {
 
 const NOTHING: LiveState = {
   ...{ phase: "opening", macName: "", status: "connecting", hasLoaded: false },
-  ...{ app: initialState(), answers: {} },
+  ...{ app: initialState(), answers: {}, reading: null },
 };
 
 const isApprovalResponse = (v: unknown): v is ApprovalResponse =>
@@ -55,6 +66,7 @@ const isApprovalResponse = (v: unknown): v is ApprovalResponse =>
 
 interface Link {
   api: Api;
+  sync: Sync;
   connection: Connection;
   /** Ends it, and makes sure that nothing it still says is shown. */
   end: () => void;
@@ -67,6 +79,7 @@ export class Live {
   private link: Link | null = null;
   private inFront = true;
   private hasStarted = false;
+  private onScreen: string | null = null;
 
   constructor(options: LiveOptions) {
     this.options = options;
@@ -100,11 +113,15 @@ export class Live {
         Object.entries(this.store.getState().answers).filter(isOpen),
       );
       this.store.setState({ app, hasLoaded, answers });
+      this.keepReading();
     };
     const sync = new Sync({
       loadInbox: () => api.get("/v1/snapshot", isInboxSnapshot),
-      loadItems: (id) =>
-        api.get(`/v1/sessions/${encodeURIComponent(id)}/items?limit=100`, isItemsPage),
+      loadItems: (id, before) => {
+        const older = before === undefined ? "" : `&before=${before}`;
+        const path = `/v1/sessions/${encodeURIComponent(id)}/items?limit=${PAGE_ITEMS}${older}`;
+        return api.get(path, isItemsPage);
+      },
       onChange: () => {
         if (!hasEnded) callOffShow ??= this.schedule(show, SHOW_EVERY_MS);
       },
@@ -119,6 +136,7 @@ export class Live {
         if (status !== "live") sync.lineLost();
         if (status === "unpaired") void this.forget();
         else this.store.setState({ status });
+        if (status === "live") this.tryAgain();
       },
       schedule: this.schedule,
       ...(this.options.random ? { random: this.options.random } : {}),
@@ -129,7 +147,8 @@ export class Live {
       sync.lineLost();
       connection.stop();
     };
-    this.link = { api, connection, end };
+    this.link = { api, sync, connection, end };
+    connection.setOnScreen(this.onScreen);
     connection.setInFront(this.inFront);
     connection.start();
   }
@@ -142,6 +161,60 @@ export class Live {
   /** The person doesn't want to wait for the next try. */
   refresh(): void {
     this.link?.connection.hurry();
+  }
+
+  /** Loads a session's timeline and follows it, until another one or null is read. */
+  read(sessionId: string | null): void {
+    if (this.onScreen === sessionId) return;
+    this.onScreen = sessionId;
+    this.link?.connection.setOnScreen(sessionId);
+    this.store.setState({ reading: null });
+    this.keepReading();
+  }
+
+  /** After a timeline could not be loaded. */
+  tryAgain(): void {
+    if (this.store.getState().reading?.state !== "failed") return;
+    this.store.setState({ reading: null });
+    this.keepReading();
+  }
+
+  async readOlder(): Promise<void> {
+    const { link, onScreen: id } = this;
+    const { reading } = this.store.getState();
+    if (!link || !id || !reading?.hasOlder || reading.isLoadingOlder) return;
+    this.store.setState({ reading: { ...reading, isLoadingOlder: true } });
+    // Scrolling up again is the way to try again.
+    await link.sync.loadOlder(id).catch(() => undefined);
+    if (this.link === link && this.onScreen === id) this.showReading(link.sync, id);
+  }
+
+  /** Starts loading what is on screen, if nobody did yet or it was dropped. */
+  private keepReading(): void {
+    const { link, onScreen: id } = this;
+    const { reading, app, hasLoaded } = this.store.getState();
+    if (!link || id === null || !hasLoaded || !app.sessions[id]) return;
+    if (reading?.state === "ready" && link.sync.isOpen(id)) {
+      const hasOlder = link.sync.hasOlder(id);
+      if (hasOlder !== reading.hasOlder) this.store.setState({ reading: { ...reading, hasOlder } });
+      return;
+    }
+    if (reading && reading.state !== "ready") return;
+    const fresh = { sessionId: id, hasOlder: false, isLoadingOlder: false };
+    this.store.setState({ reading: { ...fresh, state: "loading" } });
+    const isWanted = () => this.link === link && this.onScreen === id;
+    link.sync.openSession(id).then(
+      () => isWanted() && this.showReading(link.sync, id),
+      () => isWanted() && this.store.setState({ reading: { ...fresh, state: "failed" } }),
+    );
+  }
+
+  /** The items and what is said about them change together. */
+  private showReading(sync: Sync, sessionId: string): void {
+    const reading: Reading = {
+      ...{ sessionId, state: "ready", hasOlder: sync.hasOlder(sessionId), isLoadingOlder: false },
+    };
+    this.store.setState({ app: sync.state, reading });
   }
 
   /** Sends an answer. What the screens show changes only when the daemon says so. */
