@@ -5,7 +5,14 @@ import { approval, item, session } from "../../../../packages/daemon/test/helper
 import { createApi } from "../net/api.ts";
 import { LOGIN_KEY, type Login, type Vault } from "../net/login.ts";
 import type { Line } from "../net/socket.ts";
-import { Live, type NewChat, PAGE_ITEMS, RESEND_MS, SHOW_EVERY_MS } from "./live.ts";
+import {
+  Live,
+  type LiveOptions,
+  type NewChat,
+  PAGE_ITEMS,
+  RESEND_MS,
+  SHOW_EVERY_MS,
+} from "./live.ts";
 import type { PersonResult } from "./person.ts";
 
 const agent = { available: true };
@@ -28,6 +35,7 @@ const closed = (seq: number, approvalId = "a_1"): DaemonEvent => ({
 const title = (seq: number, to: string): DaemonEvent => ({
   ...{ seq, type: "session_patch", sessionId: "s_1", patch: { title: to } },
 });
+const SETTINGS = { isOn: false, server: "https://ntfy.example", topic: "cockpit-1" };
 const RULE = { id: "r_1", agent: "pi", cwd: "/work/fruit", command: "bun test", createdAt: 1 };
 const FOLDER = { path: "/work/fruit", name: "fruit" };
 const MODEL = { id: "hub/free", name: "Free", provider: "hub", isFree: true, levels: ["low"] };
@@ -35,7 +43,11 @@ const refusal = (code: string, message: string, status: number) =>
   Response.json({ error: { code, message } }, { status });
 
 /** Everything real but the keychain, the network and the time. */
-function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
+function start(
+  saved: Login | null = LOGIN,
+  broken: Partial<Vault> = {},
+  extra: Pick<LiveOptions, "appLink"> = {},
+) {
   const clock = fakeClock();
   const kept = new Map(saved ? [[LOGIN_KEY, JSON.stringify(saved)]] : []);
   const vault: Vault = {
@@ -55,6 +67,8 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
     model: async (): Promise<Response> => Response.json({ session: session() }),
     mode: async (): Promise<Response> => Response.json({ session: session() }),
     rules: async (): Promise<Response> => Response.json({ rules: [RULE] }),
+    notify: async (): Promise<Response> => Response.json(SETTINGS),
+    tryOut: async (): Promise<Response> => new Response(null, { status: 204 }),
     unrule: async (): Promise<Response> => new Response(null, { status: 204 }),
     remove: async (): Promise<Response> => new Response(null, { status: 204 }),
     folders: async (): Promise<Response> => Response.json({ folders: [FOLDER] }),
@@ -90,6 +104,8 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
           if (method === "DELETE" && path.startsWith("/v1/sessions/")) return replies.remove();
           if (path.endsWith("/model")) return replies.model();
           if (path.endsWith("/mode")) return replies.mode();
+          if (path === "/v1/settings/notifications") return replies.notify();
+          if (path === "/v1/settings/notifications/test") return replies.tryOut();
           if (path === "/v1/rules") return replies.rules();
           if (path.startsWith("/v1/rules/")) return replies.unrule();
           if (path === "/v1/folders") return replies.folders();
@@ -112,7 +128,7 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
       lines.push(line);
       return line;
     },
-    ...{ schedule: clock.schedule, random: () => 1 },
+    ...{ schedule: clock.schedule, random: () => 1, ...extra },
   });
   const line = () => {
     const last = lines.at(-1);
@@ -806,6 +822,79 @@ describe("what is always allowed", () => {
     await lonely.live.loadRules();
     await lonely.live.removeRule("r_1");
     expect([lonely.calls, lonely.now().rules]).toEqual([[], null]);
+  });
+});
+
+describe("notifications", () => {
+  const PATH = "/v1/settings/notifications";
+  const on = { ...SETTINGS, isOn: true };
+
+  test("are loaded, and say why if that fails", async () => {
+    const { live, load, now, replies } = start();
+    await live.loadNotifications();
+    expect(now().notifications).toBeNull();
+    await load();
+    const { notify } = replies;
+    replies.notify = async () => refusal("internal", "Broken.", 500);
+    const loading = live.loadNotifications();
+    expect(now().notifications).toEqual({ state: "loading" });
+    await loading;
+    expect(now().notifications).toEqual({ state: "failed", problem: "Broken." });
+    // There is nothing to change yet.
+    await live.setNotifications(true);
+    expect(now().notifications?.state).toBe("failed");
+    replies.notify = notify;
+    await live.loadNotifications();
+    expect(now().notifications).toEqual({ state: "ready", settings: SETTINGS });
+  });
+
+  test("change once the Mac has done it, one thing at a time", async () => {
+    const { live, load, now, calls, replies } = start();
+    await load();
+    await live.loadNotifications();
+    calls.length = 0;
+    replies.notify = async () => Response.json(on);
+    const both = [live.setNotifications(true), live.testNotifications()];
+    expect(now().notifications).toEqual({ state: "ready", settings: SETTINGS, isBusy: true });
+    await Promise.all(both);
+    expect(calls).toEqual([{ path: PATH, body: { isOn: true } }]);
+    expect(now().notifications).toEqual({ state: "ready", settings: on });
+    replies.notify = async () => refusal("internal", "Broken.", 500);
+    await live.setNotifications(false);
+    expect(now().notifications).toEqual({ state: "ready", settings: on, problem: "Broken." });
+  });
+
+  test("can be tried, and say what went wrong", async () => {
+    const { live, load, now, calls, replies } = start();
+    await load();
+    await live.loadNotifications();
+    await live.testNotifications();
+    expect(calls.at(-1)?.path).toBe(`${PATH}/test`);
+    const ready = { state: "ready" as const, settings: SETTINGS };
+    expect(now().notifications).toEqual({ ...ready, wasSent: true });
+    replies.tryOut = async () => refusal("internal", "Your Mac can't reach ntfy.", 500);
+    await live.testNotifications();
+    expect(now().notifications).toEqual({ ...ready, problem: "Your Mac can't reach ntfy." });
+  });
+
+  test("the Mac learns where the app is, until it has understood", async () => {
+    const link = "exp://192.0.2.1:8081/--/";
+    const { calls, load, replies, line, live, say, settle } = start(LOGIN, {}, { appLink: link });
+    const told = () => calls.filter(({ path }) => path === PATH);
+    const again = async () => {
+      line().onclose?.({ code: 1006 });
+      live.refresh();
+      say(HELLO);
+      await settle();
+    };
+    replies.notify = async () => refusal("internal", "Broken.", 500);
+    await load();
+    expect(told()).toEqual([{ path: PATH, body: { link } }]);
+    replies.notify = async () => Response.json(SETTINGS);
+    await again();
+    expect(told()).toHaveLength(2);
+    await again();
+    expect(told()).toHaveLength(2);
   });
 });
 

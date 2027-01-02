@@ -6,11 +6,13 @@ import {
   isInboxSnapshot,
   isItemsPage,
   isModelsResponse,
+  isNotificationSettings,
   isRecord,
   isRulesResponse,
   isSendMessageResponse,
   isSessionResponse,
   isStopResponse,
+  type NotificationSettings,
   type ResolveApprovalInput,
   type Rule,
   type Session,
@@ -56,6 +58,18 @@ export interface Rules {
   /** Why the last thing did not work, for the person. */
   problem?: string;
   list: Rule[];
+}
+
+/** Whether and how the Mac sends messages to this phone. */
+export interface Notifications {
+  state: "loading" | "ready" | "failed";
+  settings?: NotificationSettings;
+  /** Something about them is being changed or tried. */
+  isBusy?: boolean;
+  /** Why the last thing did not work, for the person. */
+  problem?: string;
+  /** The last thing was a test, and it was handed over. */
+  wasSent?: boolean;
 }
 
 /** An answer that was given here. It goes away once the daemon confirms that the request is closed. */
@@ -106,6 +120,8 @@ export interface LiveState {
   starting: Answer | null;
   /** Null until somebody wants to see them. */
   rules: Rules | null;
+  /** Null until somebody wants to see them. */
+  notifications: Notifications | null;
 }
 
 export interface LiveOptions {
@@ -116,6 +132,8 @@ export interface LiveOptions {
   newId: () => string;
   /** Asks the phone for a face or the passcode. */
   askPerson: AskPerson;
+  /** The app's own address, which a tap on a notification opens. */
+  appLink?: string;
   schedule?: Schedule;
   random?: () => number;
 }
@@ -124,11 +142,14 @@ const NOTHING: LiveState = {
   ...{ phase: "opening", macName: "", status: "connecting", hasLoaded: false },
   ...{ app: initialState(), answers: {}, reading: null, outbox: [], stops: {} },
   ...{ modes: {}, switches: {}, removals: {} },
-  ...{ choices: null, starting: null, rules: null },
+  ...{ choices: null, starting: null, rules: null, notifications: null },
 };
 
 const problemOf = (error: unknown): string =>
   error instanceof ApiError ? error.message : "Something went wrong.";
+
+const NOTIFICATIONS = "/v1/settings/notifications";
+const isNothing = (v: unknown): v is undefined => v === undefined;
 
 const isApprovalResponse = (v: unknown): v is ApprovalResponse =>
   isRecord(v) && isApproval(v.approval);
@@ -182,6 +203,18 @@ export class Live {
     this.store.setState({ ...NOTHING, phase: "paired", macName: login.daemonName });
     const api = this.options.api(login);
     let hasEnded = false;
+    let hasToldLink = false;
+    const tellLink = async () => {
+      const { appLink: link } = this.options;
+      if (link === undefined || hasToldLink) return;
+      hasToldLink = true;
+      try {
+        await api.post(NOTIFICATIONS, { link }, isNotificationSettings);
+      } catch {
+        // Nobody asked for this, so it is only tried again with the next connection.
+        hasToldLink = false;
+      }
+    };
     let callOffShow: (() => void) | null = null;
     const show = () => {
       callOffShow = null;
@@ -222,6 +255,7 @@ export class Live {
         if (status === "live") {
           this.tryAgain();
           this.sendWaiting();
+          void tellLink();
         }
       },
       schedule: this.schedule,
@@ -432,6 +466,48 @@ export class Live {
     if (this.link !== link || !rules) return;
     const list = problem ? rules.list : rules.list.filter((rule) => rule.id !== id);
     this.store.setState({ rules: { state: rules.state, list, ...(problem ? { problem } : {}) } });
+  }
+
+  async loadNotifications(): Promise<void> {
+    const { link } = this;
+    if (!link) return;
+    const before = this.store.getState().notifications;
+    if (before?.state !== "ready") this.store.setState({ notifications: { state: "loading" } });
+    let notifications: Notifications;
+    try {
+      const settings = await link.api.get(NOTIFICATIONS, isNotificationSettings);
+      notifications = { state: "ready", settings };
+    } catch (error) {
+      notifications = { state: "failed", problem: problemOf(error) };
+    }
+    if (this.link === link) this.store.setState({ notifications });
+  }
+
+  /** The screen shows the change once the Mac has made it. */
+  setNotifications(isOn: boolean): Promise<void> {
+    return this.changeNotifications(async ({ api }) => ({
+      settings: await api.post(NOTIFICATIONS, { isOn }, isNotificationSettings),
+    }));
+  }
+
+  testNotifications(): Promise<void> {
+    return this.changeNotifications(async ({ api }) => {
+      await api.post(`${NOTIFICATIONS}/test`, {}, isNothing);
+      return { wasSent: true };
+    });
+  }
+
+  /** One at a time. */
+  private async changeNotifications(
+    work: (link: Link) => Promise<Partial<Notifications>>,
+  ): Promise<void> {
+    const { link } = this;
+    const { settings, isBusy } = this.store.getState().notifications ?? {};
+    if (!link || !settings || isBusy) return;
+    const known: Notifications = { state: "ready", settings };
+    this.store.setState({ notifications: { ...known, isBusy: true } });
+    const result = await work(link).catch((error: unknown) => ({ problem: problemOf(error) }));
+    if (this.link === link) this.store.setState({ notifications: { ...known, ...result } });
   }
 
   /** Starts a chat and returns its ID, or null if that did not work. */

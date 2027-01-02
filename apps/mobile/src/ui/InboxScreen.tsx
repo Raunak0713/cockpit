@@ -258,9 +258,19 @@ export function InboxView({ state, now }: { state: InboxState; now: number }) {
             ) : null}
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Notifications"
+              onPress={() => router.push("/notifications")}
+              style={[styles.link, styles.firstLink]}
+            >
+              <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
+                Notifications
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
               accessibilityLabel="See what is always allowed"
               onPress={() => router.push("/rules")}
-              style={styles.rules}
+              style={styles.link}
             >
               <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
                 Always allowed commands
@@ -320,11 +330,13 @@ const styles = StyleSheet.create({
     height: 7,
     borderRadius: 4,
   },
-  rules: {
+  link: {
     minHeight: 44,
-    marginTop: 16,
     alignItems: "center",
     justifyContent: "center",
+  },
+  firstLink: {
+    marginTop: 16,
   },
   help: {
     marginTop: 24,

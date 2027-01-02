@@ -1,4 +1,5 @@
 import { randomUUID } from "expo-crypto";
+import { createURL } from "expo-linking";
 import { authenticateAsync } from "expo-local-authentication";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
@@ -14,6 +15,8 @@ export const live = new Live({
   openLine: (login) => openLine(login),
   // Where Face ID is not possible, as in Expo Go, this asks for the passcode.
   askPerson: (promptMessage) => authenticateAsync({ promptMessage }),
+  // In Expo Go this holds the address of the Mac, which can change from one day to the next.
+  appLink: createURL("/"),
   // Hermes has no crypto of its own.
   newId: () => `cm_${randomUUID()}`,
 });

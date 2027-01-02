@@ -24,6 +24,7 @@ test("text that streams in doesn't draw the inbox again, and a new title does", 
         switches: {},
         removals: {},
         rules: null,
+        notifications: null,
         starting: null,
       },
     });

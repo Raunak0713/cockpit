@@ -19,6 +19,7 @@ import { type InboxState, inboxState } from "../state/selectors.ts";
 import type { ComposerProps } from "./Composer.tsx";
 import type { ModelViewProps } from "./ModelScreen.tsx";
 import type { NewSessionViewProps } from "./NewSessionScreen.tsx";
+import type { NotificationsViewProps } from "./NotificationsScreen.tsx";
 import type { RulesViewProps } from "./RulesScreen.tsx";
 import type { SessionViewProps } from "./SessionScreen.tsx";
 
@@ -53,6 +54,8 @@ mock.module("expo-secure-store", () => ({
 mock.module("expo-local-authentication", () => ({
   authenticateAsync: async () => ({ success: true }),
 }));
+mock.module("expo-linking", () => ({ createURL: () => "cockpit:///" }));
+mock.module("expo-clipboard", () => ({ setStringAsync: async () => true }));
 mock.module("expo-crypto", () => ({ randomUUID: () => crypto.randomUUID() }));
 /** What iOS says about the camera. Null means that it has not answered yet. */
 let camera: { granted: boolean; canAskAgain: boolean } | null = null;
@@ -76,6 +79,7 @@ const { NeedsYouCard } = await import("./NeedsYouCard.tsx");
 const { ChoicePicker } = await import("./ChoicePicker.tsx");
 const { NewSessionScreen, NewSessionView } = await import("./NewSessionScreen.tsx");
 const { ModelScreen, ModelView } = await import("./ModelScreen.tsx");
+const { NotificationsScreen, NotificationsView } = await import("./NotificationsScreen.tsx");
 const { RulesScreen, RulesView } = await import("./RulesScreen.tsx");
 const { PairScreen, PairStepView } = await import("./PairScreen.tsx");
 const { SessionRow } = await import("./SessionRow.tsx");
@@ -128,6 +132,7 @@ const inbox = (extra: Partial<InboxState> = {}, now = 0): string => {
           switches: {},
           removals: {},
           rules: null,
+          notifications: null,
           starting: null,
         }),
         ...extra,
@@ -913,6 +918,37 @@ describe("screens", () => {
     expect(labels(failed)).toContain("Try again");
     expect(labels(html(<RulesScreen />))).toContain("Loading");
     expect(labels(inbox())).toContain("See what is always allowed");
+  });
+
+  test("notifications are explained step by step once they are on", () => {
+    const show = (notifications: NotificationsViewProps["notifications"]) =>
+      html(
+        <NotificationsView
+          notifications={notifications}
+          onClose={() => undefined}
+          onCopy={() => undefined}
+          onGetApp={() => undefined}
+          onSwitch={() => undefined}
+          onTest={() => undefined}
+          onTryAgain={() => undefined}
+        />,
+      );
+    const settings = { isOn: false, server: "https://ntfy.example", topic: "cockpit-abc" };
+    const off = show({ state: "ready", settings });
+    expect(labels(off)).toContain("Turn on notifications");
+    expect(text(off)).toContain("through ntfy.example.");
+    expect(text(off)).not.toContain("cockpit-abc");
+    const on = show({ state: "ready", settings: { ...settings, isOn: true }, wasSent: true });
+    for (const label of ["Turn off notifications", "Get ntfy", "Copy topic", "Send a test"]) {
+      expect(labels(on)).toContain(label);
+    }
+    expect(text(on)).toContain("cockpit-abc");
+    expect(text(on)).toContain("Sent.");
+    const failed = show({ state: "failed", problem: "Can't reach your Mac." });
+    expect(text(failed)).toContain("Can't reach your Mac.");
+    expect(labels(failed)).toContain("Try again");
+    expect(labels(html(<NotificationsScreen />))).toContain("Loading");
+    expect(labels(inbox())).toContain("Notifications");
   });
 
   describe("a new chat", () => {
