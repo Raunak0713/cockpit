@@ -9,6 +9,9 @@ const LOOKS = new Set(["read", "grep", "find", "ls"]);
 export const APPROVAL_TITLE = "cockpit:approval:v1";
 export const STATUS_KEY = "cockpit-gate";
 
+/** The reason given for a tool that only looks like pi's own. */
+export const replacedTool = (name: string) => `Another pi extension replaced "${name}".`;
+
 interface ToolCallEvent {
   toolCallId: string;
   toolName: string;
@@ -123,7 +126,7 @@ export default function cockpitGate(pi: GateHost): void {
     // Another extension can put its own tool behind a familiar name.
     const tool = pi.getAllTools().find(({ name }) => name === toolName);
     if (tool?.sourceInfo.path !== `builtin:${toolName}`) {
-      return `Another pi extension replaced "${toolName}".`;
+      return replacedTool(toolName);
     }
     return whyPrivate(input, cwd);
   };

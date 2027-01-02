@@ -176,6 +176,12 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "daemon/pi-ask",
+      file: "packages/daemon/src/adapters/pi-ask.ts",
+      test: "packages/daemon/test/pi-ask.test.ts",
+      threshold: 80,
+    },
+    {
       name: "daemon/pi-map",
       file: "packages/daemon/src/adapters/pi-map.ts",
       test: "packages/daemon/test/pi-map.test.ts",
