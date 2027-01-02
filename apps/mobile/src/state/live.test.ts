@@ -56,6 +56,7 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
     mode: async (): Promise<Response> => Response.json({ session: session() }),
     rules: async (): Promise<Response> => Response.json({ rules: [RULE] }),
     unrule: async (): Promise<Response> => new Response(null, { status: 204 }),
+    remove: async (): Promise<Response> => new Response(null, { status: 204 }),
     folders: async (): Promise<Response> => Response.json({ folders: [FOLDER] }),
     models: async (): Promise<Response> => Response.json({ models: [MODEL] }),
     sessions: async (): Promise<Response> => Response.json({ session: session("s_new") }),
@@ -81,11 +82,12 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
     api: (login) =>
       createApi(login, {
         schedule: clock.schedule,
-        fetch: async (url, { body }) => {
+        fetch: async (url, { body, method }) => {
           const path = url.slice(login.url.length);
           calls.push({ path, body: body ? JSON.parse(String(body)) : undefined });
           if (path === "/v1/snapshot") return Response.json(SNAPSHOT);
           if (path === "/v1/me") return replies.me();
+          if (method === "DELETE" && path.startsWith("/v1/sessions/")) return replies.remove();
           if (path.endsWith("/model")) return replies.model();
           if (path.endsWith("/mode")) return replies.mode();
           if (path === "/v1/rules") return replies.rules();
@@ -859,6 +861,56 @@ describe("auto edits", () => {
     await sent;
     expect(calls.filter(({ path }) => path === PATH)).toEqual([]);
     expect(now().modes).toEqual({});
+  });
+});
+
+describe("a chat that is deleted", () => {
+  test("is gone at once, with what was still to be sent and its draft", async () => {
+    const { live, load, calls, now, replies } = start();
+    expect(await live.deleteChat("s_1")).toBe(false);
+    await load();
+    live.drafts.set("s_1", "half");
+    replies.messages = async () => refusal("internal", "Broken.", 500);
+    live.send("s_1", "hi", "auto");
+    const gate = Promise.withResolvers<Response>();
+    replies.remove = () => gate.promise;
+    calls.length = 0;
+    const gone = live.deleteChat("s_1");
+    expect(now().removals).toEqual({ s_1: { isSending: true } });
+    expect(now().app.sessions.s_1).toBeDefined();
+    // A second tap changes nothing.
+    expect(await live.deleteChat("s_1")).toBe(false);
+    gate.resolve(new Response(null, { status: 204 }));
+    expect(await gone).toBe(true);
+    expect(calls.filter(({ path }) => path === "/v1/sessions/s_1").length).toBe(1);
+    expect([now().app.sessions, now().app.approvals, now().removals]).toEqual([{}, {}, {}]);
+    expect(now().outbox).toEqual([]);
+    expect(live.drafts.has("s_1")).toBe(false);
+  });
+
+  test("stays if the Mac can't do it, and one that is gone already counts as done", async () => {
+    const { live, load, now, replies } = start();
+    await load();
+    replies.remove = async () => refusal("internal", "This chat could not be deleted.", 500);
+    expect(await live.deleteChat("s_1")).toBe(false);
+    const problem = "This chat could not be deleted.";
+    expect(now().removals).toEqual({ s_1: { isSending: false, problem } });
+    expect(now().app.sessions.s_1).toBeDefined();
+    replies.remove = async () => refusal("not_found", "Gone.", 404);
+    expect(await live.deleteChat("s_1")).toBe(true);
+    expect(now().app.sessions).toEqual({});
+  });
+
+  test("says nothing any more once the phone belongs to another Mac", async () => {
+    const { live, load, now, replies } = start();
+    await load();
+    const gate = Promise.withResolvers<Response>();
+    replies.remove = () => gate.promise;
+    const gone = live.deleteChat("s_1");
+    live.connect({ ...LOGIN, token: "new" });
+    gate.resolve(new Response(null, { status: 204 }));
+    expect(await gone).toBe(false);
+    expect(now().removals).toEqual({});
   });
 });
 

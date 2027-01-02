@@ -8,21 +8,21 @@ import { palette } from "../src/theme/tokens.ts";
 
 const canvas = { backgroundColor: palette("dark")["bg.canvas"] };
 
+const SHEET = {
+  presentation: "transparentModal",
+  animation: "slide_from_bottom",
+  contentStyle: { backgroundColor: "transparent" },
+} as const;
+
 export default function RootLayout() {
   useEffect(() => followApp(live, AppState), []);
   return (
     <>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: canvas }}>
-        {/* The sheet slides over the screen you came from, so you keep your place. */}
-        <Stack.Screen
-          name="approval/[id]"
-          options={{
-            presentation: "transparentModal",
-            animation: "slide_from_bottom",
-            contentStyle: { backgroundColor: "transparent" },
-          }}
-        />
+        {/* These slide over the screen you came from, so you keep your place. */}
+        <Stack.Screen name="approval/[id]" options={SHEET} />
+        <Stack.Screen name="delete/[id]" options={SHEET} />
         <Stack.Screen name="new-session" options={{ presentation: "modal" }} />
         <Stack.Screen name="model/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="rules" options={{ presentation: "modal" }} />

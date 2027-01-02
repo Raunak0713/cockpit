@@ -170,6 +170,14 @@ export class Sync {
     this.state = { ...this.state, sessions: { ...this.state.sessions, [id]: session } };
   }
 
+  /** For a chat that an answer already said is deleted, before the line does. */
+  removeSession(sessionId: string): void {
+    const { lastSeq } = this.state;
+    this.state = applyEvent(this.state, { seq: lastSeq, type: "session_removed", sessionId });
+    this.opened.delete(sessionId);
+    this.opening.delete(sessionId);
+  }
+
   private remember(id: string, page: ItemsPage): void {
     this.opened.delete(id);
     this.opened.set(id, { seq: page.seq, hasOlder: page.hasMore, olderSeqs: new Map() });

@@ -11,11 +11,13 @@ export interface SessionRowProps {
   session: Session;
   timeLabel: string;
   onPress?: () => void;
+  onLongPress?: () => void;
   mode?: "dark" | "light";
 }
 
 /** One session, two lines: what it is, then where and what it is doing. Time on the right. */
-export function SessionRow({ session, timeLabel, onPress, mode = "dark" }: SessionRowProps) {
+export function SessionRow(props: SessionRowProps) {
+  const { session, timeLabel, onPress, onLongPress, mode = "dark" } = props;
   const colors = palette(mode);
   const line = sessionLine(session);
   const running = session.status === "running" || session.status === "connecting";
@@ -23,6 +25,7 @@ export function SessionRow({ session, timeLabel, onPress, mode = "dark" }: Sessi
   return (
     <PressableScale
       onPress={onPress}
+      onLongPress={onLongPress}
       accessibilityLabel={`${title}, ${agentMeta(session.agent).label}, ${statusMeta(session.status).label}, ${line}, ${timeLabel}`}
       style={styles.row}
     >

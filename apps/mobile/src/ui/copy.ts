@@ -228,3 +228,17 @@ export const effortOf = ({ thinking }: Session): string | undefined =>
 
 /** Without a note at the end, such as "(Free)". */
 export const shortModel = (name: string): string => name.replace(/\s*\([^()]*\)$/, "") || name;
+
+/** What deleting a chat does, and what it leaves alone. */
+export function deleteText({ title, agent, cwd, status }: Session): string {
+  const { label } = agentMeta(agent);
+  const isBusy = status === "running" || status === "needs_you";
+  const folder = cwd.slice(cwd.lastIndexOf("/") + 1) || cwd;
+  return [
+    `"${title || "Untitled session"}" will be deleted for good, here and on your Mac.`,
+    isBusy ? `${label} is still working on it and will be stopped.` : "",
+    `Files in ${folder} stay as they are.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}

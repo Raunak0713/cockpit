@@ -164,8 +164,8 @@ wants to run, you tap Allow, and it carries on.
 ### 3.3 Not in version 1
 
 App Store release, more than one Mac, more than one user, other agents, in-app voice recording, a
-file browser, a terminal view, image attachments, light mode, tablet layout, deleting sessions from
-the phone, and home screen widgets. Section 23 says which of these come first afterwards.
+file browser, a terminal view, image attachments, light mode, tablet layout, and home
+screen widgets. Section 23 says which of these come first afterwards.
 
 ---
 
@@ -587,6 +587,7 @@ pairing.
 | `POST /v1/approvals/:id/resolve` | Answer an approval | M1 |
 | `GET /v1/devices`, `DELETE /v1/devices/:id` | List and remove phones | M2 |
 | `PATCH /v1/sessions/:id` | Title, model, thinking, approval mode, hidden | M4 |
+| `DELETE /v1/sessions/:id` | Stop a chat and delete it for good, with what the agent saved of it | M4 |
 | `DELETE /v1/sessions/:id/queue` | Clear queued messages and return them | M4 |
 | `POST /v1/sessions/:id/detach` | Release it and return the command to continue on the Mac | M4 |
 | `POST /v1/sessions/:id/attach` | Take it back | M4 |
@@ -1706,8 +1707,9 @@ use it for a few days before M4.
   4. Hiding removes it from the inbox. New activity brings it back.
   5. Show queued messages as chips. Tapping one offers to clear the queue.
 - **Done when:** each control works, or is hidden when `capabilities` says no.
-- **So far:** the model and the thinking level (called effort) change from a button next to Send. Left: rename,
-  hide, and the queue.
+- **So far:** the model and the thinking level (called effort) change from a button next to Send. A chat can be
+  deleted for good, from its top or by holding it in the inbox, after a question. Left: rename, hide, and the
+  queue.
 
 ### M4-06 Approval modes and rules
 

@@ -375,3 +375,19 @@ test("a model that an answer told about changes nothing else, and no chat that i
   sync.setModel(session("s_1", { ...told, title: "Old" }));
   expect(sync.state.sessions.s_1).toEqual({ ...known, ...told });
 });
+
+test("a chat that an answer said is deleted goes, and the news about it later changes nothing", () => {
+  const sync = new Sync({
+    loadInbox: async () => inbox(1),
+    loadItems: async () => page(1),
+    onChange: () => undefined,
+  });
+  const sessions = { s_1: session("s_1"), s_2: session("s_2") };
+  sync.state = { ...sync.state, lastSeq: 7, sessions };
+  sync.removeSession("s_1");
+  expect(Object.keys(sync.state.sessions)).toEqual(["s_2"]);
+  expect(sync.state.lastSeq).toBe(7);
+  sync.take({ seq: 8, type: "session_removed", sessionId: "s_1" });
+  expect(Object.keys(sync.state.sessions)).toEqual(["s_2"]);
+  expect(sync.state.lastSeq).toBe(8);
+});

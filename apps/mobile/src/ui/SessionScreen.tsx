@@ -85,6 +85,7 @@ export function SessionScreen({ id }: { id: string }) {
       onStop={() => void live.stop(id)}
       onAutoEdits={(isOn) => void live.setAutoEdits(id, isOn)}
       onModel={() => router.push(`/model/${id}`)}
+      onDelete={() => router.push(`/delete/${id}`)}
       onOlder={() => void live.readOlder()}
       onTryAgain={() => live.tryAgain()}
       onSendAgain={(message) => live.sendAgain(message)}
@@ -115,6 +116,7 @@ export interface ConversationProps {
   onStop: () => void;
   onAutoEdits: (isOn: boolean) => void;
   onModel: () => void;
+  onDelete: () => void;
   onOlder: () => void;
   onTryAgain: () => void;
   onSendAgain: (clientMsgId: string) => void;
@@ -260,6 +262,16 @@ function Conversation({
             </View>
           </PressableScale>
         ) : null}
+        <PressableScale
+          accessibilityLabel="Delete this chat"
+          onPress={() => {
+            Keyboard.dismiss();
+            on.onDelete();
+          }}
+          style={styles.trash}
+        >
+          <Icon name="trash" color={colors["text.secondary"]} size={18} />
+        </PressableScale>
       </View>
       {(mode?.problem ?? change?.problem) ? (
         <Text
@@ -523,13 +535,19 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: 8,
     paddingLeft: 6,
-    paddingRight: 16,
+    paddingRight: 8,
     paddingBottom: 8,
   },
   mode: {
     minHeight: 44,
+    justifyContent: "center",
+  },
+  trash: {
+    width: 36,
+    height: 44,
+    alignItems: "center",
     justifyContent: "center",
   },
   pill: {

@@ -68,6 +68,7 @@ const { ApprovalView } = await import("./ApprovalScreen.tsx");
 const { Button, buttonColors } = await import("./Button.tsx");
 const { Composer } = await import("./Composer.tsx");
 const { DiffCard, splitPath } = await import("./DiffCard.tsx");
+const { DeleteScreen, DeleteView } = await import("./DeleteScreen.tsx");
 const { InboxScreen, InboxView } = await import("./InboxScreen.tsx");
 const { DesignLab } = await import("./DesignLab.tsx");
 const { MessageBubble } = await import("./MessageBubble.tsx");
@@ -125,6 +126,7 @@ const inbox = (extra: Partial<InboxState> = {}, now = 0): string => {
           choices: null,
           modes: {},
           switches: {},
+          removals: {},
           rules: null,
           starting: null,
         }),
@@ -150,6 +152,7 @@ const conversation = (id: string, extra: Partial<SessionViewProps> = {}): string
       {...{ onBack: nothing, onReview: nothing, onAnswer: nothing, onSend: nothing }}
       {...{ onDraft: nothing, onStop: nothing, onOlder: nothing, onTryAgain: nothing }}
       {...{ onSendAgain: nothing, onDiscard: nothing, onAutoEdits: nothing, onModel: nothing }}
+      onDelete={nothing}
       {...extra}
     />,
   );
@@ -664,6 +667,26 @@ describe("screens", () => {
     const sending = labels(conversation("s_pi_migrate", { answer: { isSending: true } }));
     expect(sending).toContain("Sending…");
     expect(sending).not.toContain("Allow once");
+  });
+
+  test("a chat can be deleted from its top, after a question that says what goes", () => {
+    for (const id of ["s_pi_migrate", "s_codex_pay"]) {
+      expect(labels(conversation(id))).toContain("Delete this chat");
+    }
+    const show = (extra: Partial<Parameters<typeof DeleteView>[0]> = {}) =>
+      html(<DeleteView {...{ session, onClose: nothing, onDelete: nothing, ...extra }} />);
+    expect(text(show())).toContain("Delete this chat?");
+    expect(text(show())).toContain("Files in crypt stay as they are.");
+    expect(labels(show())).toEqual(["Close", "Cancel", "Delete"]);
+    const busy = show({ removal: { isSending: true } });
+    expect(labels(busy)).toContain("Deleting…");
+    expect(busy).toContain('aria-disabled="true"');
+    const failed = show({ removal: { isSending: false, problem: "Can't reach your Mac." } });
+    expect(text(failed)).toContain("Can't reach your Mac.");
+    expect(labels(failed)).toContain("Delete");
+    // Another phone may have been quicker.
+    expect(text(html(<DeleteScreen id="nope" />))).toContain("This chat is gone");
+    expect(labels(show({ session: undefined }))).toEqual(["Close", "Close"]);
   });
 
   test("the top of a chat only says how it is when that is news", () => {

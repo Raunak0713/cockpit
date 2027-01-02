@@ -226,6 +226,7 @@ export function InboxView({ state, now }: { state: InboxState; now: number }) {
                     session={session}
                     timeLabel={timeAgo(now - session.updatedAt)}
                     onPress={() => router.push(`/session/${session.id}`)}
+                    onLongPress={() => router.push(`/delete/${session.id}`)}
                   />
                 ))}
               </>
@@ -240,6 +241,7 @@ export function InboxView({ state, now }: { state: InboxState; now: number }) {
                     session={session}
                     timeLabel={timeAgo(now - session.updatedAt)}
                     onPress={() => router.push(`/session/${session.id}`)}
+                    onLongPress={() => router.push(`/delete/${session.id}`)}
                   />
                 ))}
               </>

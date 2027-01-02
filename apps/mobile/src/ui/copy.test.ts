@@ -10,6 +10,7 @@ import {
   canAlwaysAllow,
   chatContext,
   connectionText,
+  deleteText,
   effortOf,
   formatDuration,
   inboxHeadline,
@@ -313,4 +314,16 @@ describe("tool summary", () => {
     expect(toolSummary({ ...item, diff }).detail).toBeUndefined();
     expect(toolSummary({ ...item, tool: undefined }).title).toBe("Tool call");
   });
+});
+
+test("the question before deleting says what goes, what stops and what stays", () => {
+  const idle = { ...session, title: "Fix it", cwd: "/code/shop", status: "idle" } as const;
+  const gone = '"Fix it" will be deleted for good, here and on your Mac.';
+  const kept = "Files in shop stay as they are.";
+  expect(deleteText(idle)).toBe(`${gone} ${kept}`);
+  for (const status of ["running", "needs_you"] as const) {
+    const stops = "pi is still working on it and will be stopped.";
+    expect(deleteText({ ...idle, status })).toBe(`${gone} ${stops} ${kept}`);
+  }
+  expect(deleteText({ ...idle, title: "", cwd: "/" })).toContain('"Untitled session"');
 });

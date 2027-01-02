@@ -98,6 +98,8 @@ export interface LiveState {
   modes: Record<string, Answer>;
   /** Chats whose model or effort is being changed here, and why that did not work. */
   switches: Record<string, Switch>;
+  /** Chats that are being deleted here, and why that did not work. */
+  removals: Record<string, Answer>;
   /** What a new chat can be made of. Null until somebody wants to know. */
   choices: Choices | null;
   /** The new chat that is being started, or why that did not work. */
@@ -121,7 +123,7 @@ export interface LiveOptions {
 const NOTHING: LiveState = {
   ...{ phase: "opening", macName: "", status: "connecting", hasLoaded: false },
   ...{ app: initialState(), answers: {}, reading: null, outbox: [], stops: {} },
-  ...{ modes: {}, switches: {} },
+  ...{ modes: {}, switches: {}, removals: {} },
   ...{ choices: null, starting: null, rules: null },
 };
 
@@ -503,6 +505,35 @@ export class Live {
       this.store.setState({ app: link.sync.state });
       return show(null);
     }
+  }
+
+  /** Deletes a chat for good. Returns whether it is gone. */
+  async deleteChat(sessionId: string): Promise<boolean> {
+    const { link } = this;
+    if (!link || this.store.getState().removals[sessionId]?.isSending) return false;
+    const show = (answer: Answer | null) => {
+      const { [sessionId]: _before, ...others } = this.store.getState().removals;
+      this.store.setState({ removals: answer ? { ...others, [sessionId]: answer } : others });
+    };
+    show({ isSending: true });
+    let problem: string | undefined;
+    try {
+      await link.api.remove(`/v1/sessions/${encodeURIComponent(sessionId)}`);
+    } catch (error) {
+      // Somebody else may have deleted it already, or the answer to an earlier try got lost.
+      if (!(error instanceof ApiError && error.code === "not_found")) problem = problemOf(error);
+    }
+    if (this.link !== link) return false;
+    if (problem !== undefined) {
+      show({ isSending: false, problem });
+      return false;
+    }
+    link.sync.removeSession(sessionId);
+    this.drafts.delete(sessionId);
+    const outbox = this.store.getState().outbox.filter((each) => each.sessionId !== sessionId);
+    this.store.setState({ app: link.sync.state, outbox });
+    show(null);
+    return true;
   }
 
   /** One at a time for each chat. `work` returns why it did not happen, or null. */

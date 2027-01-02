@@ -1,6 +1,7 @@
 import { StyleSheet, View } from "react-native";
 
-export type IconName = "back" | "forward" | "down" | "up" | "plus" | "close" | "stop" | "check";
+export type IconName =
+  ("back" | "forward" | "down" | "up") | ("plus" | "close" | "stop" | "check" | "trash");
 
 /** Small marks drawn from plain views, so the app needs no icon font. */
 export function Icon({ name, color, size = 16 }: { name: IconName; color: string; size?: number }) {
@@ -54,6 +55,25 @@ export function Icon({ name, color, size = 16 }: { name: IconName; color: string
             backgroundColor: color,
           }}
         />
+      ) : null}
+      {name === "trash" ? (
+        <>
+          <View style={[bar, { width: size * 0.34, height: stroke, top: size * 0.04 }]} />
+          <View style={[bar, { width: size * 0.9, height: stroke, top: size * 0.18 }]} />
+          <View
+            style={{
+              position: "absolute",
+              top: size * 0.3,
+              width: size * 0.66,
+              height: size * 0.66,
+              borderWidth: stroke,
+              borderTopWidth: 0,
+              borderColor: color,
+              borderBottomLeftRadius: size * 0.16,
+              borderBottomRightRadius: size * 0.16,
+            }}
+          />
+        </>
       ) : null}
       {name === "check" ? (
         <View
