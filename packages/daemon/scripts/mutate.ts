@@ -256,6 +256,13 @@ async function runTarget(
     };
   }
 
+  const passes = (): boolean =>
+    Bun.spawnSync(["bun", "test", ...tests, "--bail"], {
+      ...{ cwd: root, stdout: "ignore", stderr: "ignore", timeout: 30_000 },
+    }).exitCode === 0;
+  // Otherwise every mutant would look caught, and that result would be kept.
+  if (!passes()) throw new Error(`${target.name}: its tests fail before anything is changed`);
+
   const mutants = generateMutants(source).filter((m) => transpiles(applyMutant(source, m)));
   let killed = 0;
   const survivors: Array<{ operator: string; line: number; sample: string }> = [];
@@ -264,14 +271,8 @@ async function runTarget(
     for (const mutant of mutants) {
       const mutated = applyMutant(source, mutant);
       writeFileSync(filePath, mutated);
-      const proc = Bun.spawnSync(["bun", "test", ...tests, "--bail"], {
-        cwd: root,
-        stdout: "ignore",
-        stderr: "ignore",
-        timeout: 30_000,
-      });
+      const wasKilled = !passes();
       writeFileSync(filePath, source);
-      const wasKilled = proc.exitCode !== 0;
       if (wasKilled) killed++;
       else {
         survivors.push({

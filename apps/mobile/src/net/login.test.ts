@@ -20,6 +20,8 @@ test("a login is kept until it is forgotten", async () => {
   const { vault, values } = memory();
   expect(await loadLogin(vault)).toBeNull();
   await saveLogin(vault, login);
+  // Another name would sign out every phone that is paired.
+  expect([...values.keys()]).toEqual(["cockpit.login"]);
   expect(await loadLogin(vault)).toEqual(login);
   await forgetLogin(vault);
   expect(await loadLogin(vault)).toBeNull();
@@ -29,6 +31,7 @@ test("a login is kept until it is forgotten", async () => {
 test.each([
   "{",
   "null",
+  "1",
   "{}",
   JSON.stringify({ ...login, token: "" }),
   JSON.stringify({ ...login, daemonName: undefined }),
