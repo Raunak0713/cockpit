@@ -429,3 +429,20 @@ describe("a pi that misbehaves", () => {
     expect(hub.pendingApprovals(id)).toEqual([]);
   });
 });
+
+test("a deleted chat leaves no file of pi behind, and the project stays as it is", async () => {
+  const root = folders.make();
+  const home = piHome(root, model.url);
+  const core = start({ env: home });
+  const files = () => [...new Bun.Glob("**/*.jsonl").scanSync(join(root, "pi-agent/sessions"))];
+  const first = await core.create("edit it");
+  const [question] = await core.pending(first.id);
+  await core.approvals.resolve(question?.id ?? "", ALLOW, "d_1");
+  await core.settled(first.id);
+  const other = await core.create("say hello");
+  await core.settled(other.id);
+  expect(files().length).toBe(2);
+  await core.sessions.delete(first.id);
+  expect(files().map((file) => file.includes(other.nativeId))).toEqual([true]);
+  expect(existsSync(join(core.cwd, "hello.ts"))).toBe(true);
+});

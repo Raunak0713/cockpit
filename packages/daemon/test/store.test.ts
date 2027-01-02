@@ -105,7 +105,7 @@ describe("sessions", () => {
     expect(store.patchSession("s_9", { title: "x" })).toBeNull();
   });
 
-  test("are listed newest first, without the hidden ones", () => {
+  test("are listed newest first, without the deleted ones", () => {
     const { store } = open();
     for (const [id, updatedAt] of [
       ["s_1", 1],
@@ -114,11 +114,23 @@ describe("sessions", () => {
     ] as const) {
       store.upsertSession(session(id, { updatedAt }));
     }
-    store.hideSession("s_3");
+    store.deleteSession("s_3");
     expect(store.listSessions().map((s) => s.id)).toEqual(["s_2", "s_1"]);
     expect(store.getSession("s_3")).toBeNull();
     store.upsertSession(session("s_3", { updatedAt: 9 }));
     expect(store.listSessions().map((s) => s.id)).toEqual(["s_3", "s_2", "s_1"]);
+  });
+
+  test("a deleted one takes only its own history with it", () => {
+    const { store, reopen } = openWithSession();
+    store.upsertSession(session("s_2"));
+    store.upsertItem(item("i_1", 1));
+    store.upsertItem(item("i_2", 2, { sessionId: "s_2" }));
+    store.deleteSession("s_1");
+    const again = reopen().store;
+    expect(again.listSessions().map((s) => s.id)).toEqual(["s_2"]);
+    expect(again.getItem("i_1")).toBeNull();
+    expect(again.getItem("i_2")).not.toBeNull();
   });
 
   test("two can wait for a native id, but two can't share one", () => {
@@ -217,21 +229,21 @@ describe("items", () => {
 });
 
 describe("approvals", () => {
-  test("wait oldest first, until they are closed or their session is hidden", () => {
+  test("wait oldest first, until they are closed or their session is deleted", () => {
     const { store, reopen } = openWithSession();
     store.upsertSession(session("s_2"));
     store.insertApproval(approval("a_2", { createdAt: 2 }));
     store.insertApproval(approval("a_3", { createdAt: 2 }));
     store.insertApproval(approval("a_1", { createdAt: 1 }));
     store.insertApproval(approval("a_4", { sessionId: "s_2" }));
-    store.hideSession("s_2");
+    store.deleteSession("s_2");
     store.closeApproval("a_2", "resolved", denied);
     const again = reopen().store;
     expect(again.pendingApprovals().map((a) => a.id)).toEqual(["a_1", "a_3"]);
     expect(again.getApproval("a_2")).toEqual(
       approval("a_2", { createdAt: 2, status: "resolved", resolution: denied }),
     );
-    expect(again.getApproval("a_9")).toBeNull();
+    for (const id of ["a_4", "a_9"]) expect(again.getApproval(id)).toBeNull();
   });
 
   test("only the first answer counts", () => {

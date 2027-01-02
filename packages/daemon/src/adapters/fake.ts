@@ -522,6 +522,10 @@ export class FakeAdapter implements AgentAdapter {
     return session;
   }
 
+  async forget(nativeId: string): Promise<void> {
+    this.known.delete(nativeId);
+  }
+
   async shutdown(): Promise<void> {
     await Promise.all([...this.attached].map((session) => session.detach()));
   }

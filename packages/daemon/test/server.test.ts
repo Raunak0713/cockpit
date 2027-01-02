@@ -280,6 +280,7 @@ describe("reading", () => {
     expectError(await call("POST /v1/sessions/s_x/messages", message), "not_found");
     expectError(await call("POST /v1/sessions/s_x/stop"), "not_found");
     expectError(await call("POST /v1/sessions/s_x/read"), "not_found");
+    expectError(await call("DELETE /v1/sessions/s_x"), "not_found");
     const allow = { decision: "allow_once" };
     expectError(await call("POST /v1/approvals/a_x/resolve", allow), "not_found");
   });
@@ -322,6 +323,20 @@ describe("acting", () => {
     await call(`POST /v1/sessions/${id}/messages`, message);
     expect((await call(`POST /v1/sessions/${id}/stop`)).body).toEqual({ clearedQueue: ["later"] });
     expect(status(id)).toBe("idle");
+  });
+
+  test("a deleted chat is gone for everyone, and that is written down without its title", async () => {
+    const { call, create, pending, hub, store, phone } = start();
+    const { id } = await create("run");
+    await pending(id);
+    const reply = await call(`DELETE /v1/sessions/${id}`);
+    expect([reply.status, reply.body]).toEqual([204, undefined]);
+    expect(hub.inboxSnapshot()).toMatchObject({ sessions: [], approvals: [] });
+    expectError(await call(`GET /v1/sessions/${id}/items`), "not_found");
+    expectError(await call(`DELETE /v1/sessions/${id}`), "not_found");
+    const written = store.listAudit(10).filter(({ action }) => action === "session.delete");
+    expect(written).toMatchObject([{ sessionId: id, deviceId: phone.id }]);
+    expect(written[0]?.detail).toBeUndefined();
   });
 
   test("read clears the unread mark", async () => {

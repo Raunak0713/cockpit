@@ -99,6 +99,8 @@ export function checkFolder(folder: string, roots: string[]): string {
   return found;
 }
 
+const beingDeleted = () => new CockpitError("conflict", "This chat is being deleted.");
+
 const titleOf = (text: string): string => shorten(text, TITLE_CHARS);
 
 export class SessionManager {
@@ -111,6 +113,8 @@ export class SessionManager {
   private readonly entries = new Map<string, Entry>();
   /** Agents that are closing. The same session must not be opened again before that is done. */
   private readonly closing = new Map<string, Promise<void>>();
+  /** Sessions that are being deleted. They must not be opened again. */
+  private readonly deleting = new Set<string>();
   private folderList: Fresh<Folder[]>;
   private readonly modelLists = new Map<AgentKind, Fresh<ModelChoice[]>>();
   private cancelSweep: () => void;
@@ -236,6 +240,35 @@ export class SessionManager {
     if (this.entries.get(id) === entry) await this.release(entry);
   }
 
+  /**
+   * For good: its run, what Cockpit saved and what the agent saved. Nothing that waited for a yes
+   * will happen. If the agent's part can't be deleted, the session stays, so that it can be tried
+   * again.
+   */
+  async delete(id: string): Promise<void> {
+    const session = this.get(id);
+    if (this.deleting.has(id)) throw beingDeleted();
+    this.deleting.add(id);
+    try {
+      const entry = this.entries.get(id);
+      if (entry) await this.release(entry);
+      else await this.closing.get(id);
+      // It may have got its name only while it was starting.
+      const { nativeId } = this.hub.getSession(id) ?? session;
+      if (nativeId) await this.options.adapters.get(session.agent).forget(nativeId);
+      // One that was only just starting is removed by its own failure.
+      const isLeft = this.hub.getSession(id) !== null;
+      if (isLeft && !this.hub.emit({ type: "session_removed", sessionId: id })) {
+        throw new Error("the session could not be removed");
+      }
+    } catch (error) {
+      this.log.error("could not delete a session", { sessionId: id, error });
+      throw new CockpitError("internal", "This chat could not be deleted.");
+    } finally {
+      this.deleting.delete(id);
+    }
+  }
+
   /** From now on. What is being asked already still waits for its answer. */
   setMode(id: string, approvalMode: ApprovalMode): Session {
     this.get(id);
@@ -350,6 +383,7 @@ export class SessionManager {
   private async open(id: string): Promise<Entry> {
     for (;;) {
       if (this.down) throw new CockpitError("agent_unavailable", "Cockpit is stopping.");
+      if (this.deleting.has(id)) throw beingDeleted();
       const open = this.entries.get(id);
       if (open) {
         // Before waiting for anything, or it could be closed in between.

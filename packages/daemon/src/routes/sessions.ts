@@ -126,6 +126,16 @@ export const sessionRoutes: Route[] = [
     handle: ({ sessions, id }): Promise<StopResponse> => sessions.stop(id),
   },
   {
+    method: "DELETE",
+    path: "/v1/sessions/:id",
+    handle: async ({ sessions, store, id, device }): Promise<void> => {
+      await sessions.delete(id);
+      // Without its title, because that was part of the chat.
+      const action = "session.delete";
+      store.addAudit({ at: Date.now(), action, sessionId: id, deviceId: device.id });
+    },
+  },
+  {
     method: "POST",
     path: "/v1/sessions/:id/read",
     handle: ({ hub, id }): void => {

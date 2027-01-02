@@ -401,6 +401,86 @@ describe("stop", () => {
   });
 });
 
+describe("delete", () => {
+  test("stops the run, drops its questions, and only then deletes everything", async () => {
+    const { create, sessions, hub, store, puppet, report, ask, agent, pending, send } = start();
+    const other = await create();
+    const { id, nativeId } = await create("work");
+    report(1, "running");
+    ask(id, "a", 1);
+    await pending(id);
+    const closing = held();
+    agent.onDetach = closing.wait;
+    const gone = sessions.delete(id);
+    expect(hub.pendingApprovals(id)).toEqual([]);
+    // Nothing is deleted while the agent could still write.
+    expect(agent.forgotten).toEqual([]);
+    expect(hub.getSession(id)).not.toBeNull();
+    await expect(send(id, "wait")).rejects.toThrow("being deleted");
+    await expect(sessions.delete(id)).rejects.toThrow("being deleted");
+    closing.finish();
+    await gone;
+    expect(puppet(1).calls).toEqual(["send work", "detach"]);
+    expect(agent.forgotten).toEqual([nativeId]);
+    expect(store.listSessions().map((each) => each.id)).toEqual([other.id]);
+    await expect(send(id, "hi")).rejects.toThrow("no longer available");
+    await expect(sessions.delete(id)).rejects.toThrow("no longer available");
+    expect(hub.getSession(other.id)?.status).toBe("idle");
+  });
+
+  test("works for a closed session, without opening it", async () => {
+    const { create, sessions, hub, agent } = start();
+    const { id } = await create();
+    await sessions.detach(id);
+    await sessions.delete(id);
+    expect(hub.getSession(id)).toBeNull();
+    expect(agent.puppets.length).toBe(1);
+  });
+
+  test("waits until an agent that is closing already has closed", async () => {
+    const { create, sessions, agent } = start();
+    const { id } = await create();
+    const closing = held();
+    agent.onDetach = closing.wait;
+    const closed = sessions.detach(id);
+    await Promise.resolve();
+    const gone = sessions.delete(id);
+    await Promise.resolve();
+    expect(agent.forgotten).toEqual([]);
+    closing.finish();
+    await Promise.all([closed, gone]);
+    expect(agent.forgotten.length).toBe(1);
+  });
+
+  test("if the agent's part can't be deleted, the session stays and can be tried again", async () => {
+    const { create, sessions, hub, agent } = start();
+    const { id } = await create();
+    agent.onForget = async () => {
+      throw new Error("no permission");
+    };
+    await expect(sessions.delete(id)).rejects.toThrow("This chat could not be deleted.");
+    expect(hub.getSession(id)?.status).toBe("closed");
+    agent.onForget = async () => undefined;
+    await sessions.delete(id);
+    expect(hub.getSession(id)).toBeNull();
+  });
+
+  test("a session that is still starting does not come back", async () => {
+    const { create, sessions, hub, agent, until, puppet } = start();
+    const starting = held();
+    agent.onAttach = starting.wait;
+    const made = create();
+    made.catch(() => undefined);
+    const { id } = await until(() => hub.inboxSnapshot().sessions[0]);
+    const gone = sessions.delete(id);
+    starting.finish();
+    await gone;
+    await expect(made).rejects.toThrow();
+    expect(hub.getSession(id)).toBeNull();
+    expect(puppet().calls).toEqual(["detach"]);
+  });
+});
+
 describe("how many agents stay open", () => {
   test("at the limit, the one that was quiet for longest makes room", async () => {
     const { create, status, clock, send } = start({ maxAttached: 2 });

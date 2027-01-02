@@ -395,15 +395,7 @@ export class Hub {
   private removeSession(event: Extract<DaemonEvent, { type: "session_removed" }>): Change | null {
     const { sessionId } = event;
     if (!this.sessions.has(sessionId)) return null;
-    for (const item of this.live.values()) {
-      if (item.sessionId === sessionId) this.store.upsertItem(item);
-    }
-    // Nobody can answer these any more, and they must not come back after a restart.
-    for (const { id, sessionId: owner } of this.approvals) {
-      const resolution = { decision: "cancel", by: "daemon", at: Date.now() } as const;
-      if (owner === sessionId) this.store.closeApproval(id, "cancelled", resolution);
-    }
-    this.store.hideSession(sessionId);
+    this.store.deleteSession(sessionId);
     return {
       event,
       apply: () => {

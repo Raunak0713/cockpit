@@ -23,6 +23,14 @@ export class PuppetAdapter extends FakeAdapter {
   onConfigure: (patch: ConfigurePatch) => Promise<void> = async () => undefined;
   onStop: () => Promise<void> = async () => undefined;
   onDetach: () => Promise<void> = async () => undefined;
+  onForget: () => Promise<void> = async () => undefined;
+  /** Native ids of the sessions whose history was deleted. */
+  readonly forgotten: string[] = [];
+
+  override async forget(nativeId: string): Promise<void> {
+    await this.onForget();
+    this.forgotten.push(nativeId);
+  }
 
   override async attach(input: AttachInput, sink: AdapterSink): Promise<AttachedSession> {
     const calls: string[] = [];

@@ -138,9 +138,9 @@ export class Store {
     return next;
   }
 
-  /** Takes a session out of the list. Its history stays. */
-  hideSession(id: string): void {
-    this.write("UPDATE sessions SET hidden = 1 WHERE id = $id", { id });
+  /** For good, with everything that was said and asked in it. */
+  deleteSession(id: string): void {
+    this.write("DELETE FROM sessions WHERE id = $id", { id });
   }
 
   getSession(id: string): Session | null {

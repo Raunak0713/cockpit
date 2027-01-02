@@ -387,8 +387,8 @@ describe("state", () => {
     first.ask("a_1", 1);
     first.hub.emit({ type: "session_removed", sessionId: "s_1" });
     expect(first.hub.inboxSnapshot()).toMatchObject({ sessions: [], approvals: [] });
-    expect(first.store.getItem("i")?.text).toBe("half");
-    expect(first.store.getApproval("a_1")?.status).toBe("cancelled");
+    expect(first.store.getItem("i")).toBeNull();
+    expect(first.store.getApproval("a_1")).toBeNull();
     first.sent();
     first.say("late");
     first.clock.advance(SAVE_MS);

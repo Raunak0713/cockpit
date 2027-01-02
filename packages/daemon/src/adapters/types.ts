@@ -106,6 +106,8 @@ export interface AgentAdapter {
   models(cwd?: string): Promise<ModelCatalog>;
   history(cwd?: string): Promise<NativeSessionRef[]>;
   attach(input: AttachInput, sink: AdapterSink): Promise<AttachedSession>;
+  /** Deletes what the agent itself saved of a closed session. Fine if there is nothing. */
+  forget(nativeId: string): Promise<void>;
   /** Ends every process. */
   shutdown(): Promise<void>;
   /** What to type on the Mac to continue this session. */

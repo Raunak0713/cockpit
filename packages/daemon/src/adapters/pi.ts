@@ -22,6 +22,7 @@ import {
   PiRefusedError,
   piEnv,
 } from "./pi-connection.ts";
+import { deletePiSession } from "./pi-files.ts";
 import { PiMapper, statePatch, usagePatch } from "./pi-map.ts";
 import type {
   AdapterSink,
@@ -432,6 +433,12 @@ export class PiAdapter implements AgentAdapter {
     const session = new PiSession(input, sink, this.options);
     await session.open((options) => this.connect(options, () => session.detach()));
     return session;
+  }
+
+  async forget(nativeId: string): Promise<void> {
+    const { config, log } = this.options;
+    const count = await deletePiSession(nativeId, this.env, config.extraArgs);
+    if (count === 0) log.info("pi had saved nothing of a session", { nativeId });
   }
 
   async shutdown(): Promise<void> {
