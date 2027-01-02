@@ -19,7 +19,7 @@ export async function exchange(
   if (!isPairExchangeRequest(body)) {
     throw new CockpitError("bad_request", "That is not a valid pairing request.");
   }
-  const { token, ...device } = await pairings.exchange(body, body.deviceName, request.signal);
+  const { token, ...device } = await pairings.exchange(body, body, request.signal);
   return { deviceToken: token, device, daemon: { id: store.daemonId, name, version } };
 }
 

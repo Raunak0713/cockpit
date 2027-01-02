@@ -50,6 +50,7 @@ describe("isPairExchangeRequest", () => {
   test("takes the secret or the code, with a name", () => {
     expect(isPairExchangeRequest({ deviceName, token: "t" })).toBe(true);
     expect(isPairExchangeRequest({ deviceName, code: "123456" })).toBe(true);
+    expect(isPairExchangeRequest({ deviceName, code: "1", oldToken: "d_1.old" })).toBe(true);
     const longest = "x".repeat(MAX_DEVICE_NAME_CHARS);
     expect(isPairExchangeRequest({ deviceName: longest, code: "1" })).toBe(true);
   });
@@ -62,6 +63,8 @@ describe("isPairExchangeRequest", () => {
     { deviceName, code: "" },
     { deviceName, code: 123456 },
     { deviceName, code: "1", token: "t" },
+    { deviceName, code: "1", oldToken: "" },
+    { deviceName, code: "1", oldToken: 1 },
     { code: "1" },
     { deviceName: 1, code: "1" },
     { deviceName: "  ", code: "1" },

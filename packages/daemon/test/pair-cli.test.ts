@@ -104,21 +104,24 @@ describe("cockpitd pair", () => {
     const decoder = new TextDecoder();
     let screen = "";
     const shown = Promise.withResolvers<void>();
-    const child = Bun.spawn([process.execPath, join(import.meta.dir, "../src/main.ts"), "pair"], {
-      env: { PATH: process.env.PATH, ...env },
-      terminal: {
-        ...{ cols: 120, rows: 60 },
-        data: (_terminal, bytes) => {
-          screen += decoder.decode(bytes, { stream: true });
-          if (screen.includes("Press Ctrl+C to end.")) shown.resolve();
-        },
+    const terminal = new Bun.Terminal({
+      ...{ cols: 120, rows: 60 },
+      data: (_terminal, bytes) => {
+        screen += decoder.decode(bytes, { stream: true });
+        if (screen.includes("Press Ctrl+C to end.")) shown.resolve();
       },
+    });
+    // The bytes as they were printed. macOS makes "\r\n" of a line feed, and sometimes "\r\r\n".
+    terminal.outputFlags = 0;
+    const child = Bun.spawn([process.execPath, join(import.meta.dir, "../src/main.ts"), "pair"], {
+      ...{ env: { PATH: process.env.PATH, ...env }, terminal },
     });
     await Promise.race([shown.promise, child.exited]);
     child.kill();
     await child.exited;
+    terminal.close();
 
-    const lines = screen.trimEnd().split("\r\n");
+    const lines = screen.trimEnd().split("\n");
     const end = lines.indexOf("Or type this by hand:");
     expect(lines.slice(0, 2)).toEqual(["Scan this with Cockpit on your phone:", ""]);
     const qr = lines.slice(2, end - 1);

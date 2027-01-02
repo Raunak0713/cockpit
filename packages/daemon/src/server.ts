@@ -169,7 +169,6 @@ export function startServer(options: ServerOptions): RunningServer {
   const { hub, log, store, name, version, now = Date.now } = options;
   const daemon = { id: store.daemonId, name, version };
   const sockets = new Sockets({ hub, log, daemon, now });
-  const pairings = new Pairings({ store, ttlSeconds: options.pairingSeconds ?? 300, now });
   let isPaused = false;
   const pause = (): void => {
     isPaused = true;
@@ -185,6 +184,8 @@ export function startServer(options: ServerOptions): RunningServer {
     sockets.closeDevice(id);
     return removed;
   };
+  const ttlSeconds = options.pairingSeconds ?? 300;
+  const pairings = new Pairings({ store, ttlSeconds, removeDevice, now });
   const answer = createHandler(options, { sockets, pairings, removeDevice });
   const handle: Handler = async (request, server) => {
     if (!isPaused) return answer(request, server);

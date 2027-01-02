@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import type { PairExchangeResponse } from "@cockpit/protocol";
 import { addDevice, makeLocalLogin } from "../src/auth.ts";
 import type { NewPairing, PairingState } from "../src/pairing.ts";
 import { type RunningServer, startServer } from "../src/server.ts";
@@ -70,6 +71,24 @@ describe("a phone without a token", () => {
     });
     const me = await call("GET /v1/me", body.deviceToken);
     expect(me.body).toEqual({ device: body.device, daemon: body.daemon });
+  });
+
+  test("that pairs again is in the list once, and its old login stops working", async () => {
+    const { store, call, create, until, exchange, answer } = start();
+    const pairOnce = async (extra: object) => {
+      const { id, code } = await create();
+      const reply = exchange({ code, ...extra });
+      await answer((await until(id, "asking")).ask?.id, true);
+      return (await reply).body as PairExchangeResponse;
+    };
+    const first = await pairOnce({});
+    const second = await pairOnce({ oldToken: first.deviceToken });
+    expect(store.listDevices().map(({ id }) => id)).toEqual([second.device.id]);
+    expect((await call("GET /v1/me", first.deviceToken)).status).toBe(401);
+    expect((await call("GET /v1/me", second.deviceToken)).status).toBe(200);
+    expect(store.listAudit(1)).toMatchObject([
+      { action: "device.removed", deviceId: second.device.id },
+    ]);
   });
 
   test("gets nothing after a no", async () => {

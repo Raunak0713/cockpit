@@ -1238,6 +1238,8 @@ fake agent you control. No phone and no AI cost.
   7. Opening a `cockpit://pair` link from elsewhere shows a confirmation with the address. It never
      pairs by itself.
   8. Add `cockpitd devices list` and `remove`.
+  9. A phone that pairs again sends its old login, so its old entry goes away. A name proves nothing,
+     because two phones can have the same one.
 - **Tests:** expiry, reuse, two phones racing, five wrong codes, "no" in the terminal, and a changed
   address.
 - **Done when:** scan, confirm and the inbox appears. Removing the phone sends it back to pairing

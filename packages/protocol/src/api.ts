@@ -57,7 +57,11 @@ export interface HealthResponse {
 }
 
 /** `POST /v1/pair/exchange`. Holds the secret from the QR code, or the 6 digits typed by hand. */
-export type PairExchangeRequest = { deviceName: string } & ({ token: string } | { code: string });
+export type PairExchangeRequest = {
+  deviceName: string;
+  /** The phone's login from before, if it was paired with this Mac. The new one takes its place. */
+  oldToken?: string;
+} & ({ token: string } | { code: string });
 
 /** The only time the phone's token is sent. */
 export interface PairExchangeResponse {
@@ -151,6 +155,7 @@ export function isApiErrorBody(v: unknown): v is ApiErrorBody {
 export function isPairExchangeRequest(v: unknown): v is PairExchangeRequest {
   if (!isRecord(v) || !isString(v.deviceName)) return false;
   if (v.deviceName.trim() === "" || v.deviceName.length > MAX_DEVICE_NAME_CHARS) return false;
+  if (v.oldToken !== undefined && !isNonEmptyString(v.oldToken)) return false;
   // Exactly one of the two, so that it is always clear which one was wrong.
   if (v.code === undefined) return isNonEmptyString(v.token);
   return v.token === undefined && isNonEmptyString(v.code);

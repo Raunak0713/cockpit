@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { keychain } from "../net/keychain.ts";
-import { saveLogin } from "../net/login.ts";
+import { loadLogin, saveLogin } from "../net/login.ts";
 import { PairError, type PairSecret, pairWith } from "../net/pair.ts";
 import { firstStep, type PairStep, readTyped } from "../net/pair-steps.ts";
 import { palette, tokens } from "../theme/tokens.ts";
@@ -169,7 +169,8 @@ export function PairScreen({ link }: { link?: string }) {
     setStep({ name: "waiting" });
     try {
       const name = Constants.deviceName ?? "";
-      const login = await pairWith(url, secret, name, { signal: current.signal });
+      const old = await loadLogin(keychain);
+      const login = await pairWith(url, secret, name, { old, signal: current.signal });
       await saveLogin(keychain, login);
       setStep({ name: "done", daemonName: login.daemonName });
     } catch (error) {

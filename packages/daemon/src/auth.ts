@@ -76,6 +76,17 @@ export function makeLocalLogin(now: number): { login: LocalLogin; token: string 
   return { login: { device, tokenHash: hash(secret) }, token: `${LOCAL_DEVICE_ID}.${secret}` };
 }
 
+/** The device that has this token, or null if there is none that can still log in. */
+export function findDevice(store: Store, token: string, local?: LocalLogin): Device | null {
+  const parts = /^([^\s.]+)\.([^\s.]+)$/.exec(token);
+  const [, id = NOTHING, secret = NOTHING] = parts ?? [];
+  const found =
+    local && id === local.device.id ? { ...local, revoked: false } : store.getDevice(id);
+  const given = Buffer.from(hash(secret));
+  const matches = timingSafeEqual(given, Buffer.from(found?.tokenHash ?? NO_HASH));
+  return parts && found && matches && !found.revoked ? found.device : null;
+}
+
 export class Authenticator {
   private readonly store: Store;
   private readonly now: () => number;
@@ -96,17 +107,11 @@ export class Authenticator {
    * down wrong tokens, so nobody can lock out a phone that is paired.
    */
   check(header: string | null): Device {
-    const token = /^Bearer ([^\s.]+)\.([^\s.]+)$/i.exec(header ?? NOTHING);
-    const [, id = NOTHING, secret = NOTHING] = token ?? [];
-    const found =
-      this.local && id === this.local.device.id
-        ? { ...this.local, revoked: false }
-        : this.store.getDevice(id);
-    const given = Buffer.from(hash(secret));
-    const matches = timingSafeEqual(given, Buffer.from(found?.tokenHash ?? NO_HASH));
-    if (token && found && matches && !found.revoked) {
-      this.noteSeen(found.device.id);
-      return found.device;
+    const token = /^Bearer (.+)$/i.exec(header ?? NOTHING)?.[1] ?? NOTHING;
+    const device = findDevice(this.store, token, this.local);
+    if (device) {
+      this.noteSeen(device.id);
+      return device;
     }
     if (header !== null) this.countFailure();
     throw new CockpitError("unauthorized", "Pair this phone with your Mac first.");

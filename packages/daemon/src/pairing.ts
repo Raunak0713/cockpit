@@ -2,7 +2,7 @@
 // Kept in memory only: a pairing needs its terminal, and that ends with the daemon too.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { randomId } from "@cockpit/protocol";
-import { addDevice } from "./auth.ts";
+import { addDevice, findDevice } from "./auth.ts";
 import { CockpitError } from "./errors.ts";
 import { type Schedule, withTimer } from "./hub.ts";
 import type { Store } from "./store.ts";
@@ -38,9 +38,15 @@ export interface PairedDevice {
 
 export type PairingSecret = { token: string } | { code: string };
 
-interface Ask {
-  id: string;
+/** What a phone says about itself. */
+export interface PairingPhone {
   deviceName: string;
+  /** Its login from before. Proves that it is the same phone, which a name can't. */
+  oldToken?: string;
+}
+
+interface Ask extends PairingPhone {
+  id: string;
   end: (result: PairedDevice | CockpitError) => void;
 }
 
@@ -57,6 +63,8 @@ interface Pairing {
 export interface PairingsOptions {
   store: Store;
   ttlSeconds: number;
+  /** Removes the old entry of a phone that pairs again. `by` is its new one. */
+  removeDevice: (id: string, by: string) => void;
   now?: () => number;
   schedule?: Schedule;
 }
@@ -70,13 +78,16 @@ const notAsked = () => new CockpitError("conflict", "That phone is no longer wai
 export class Pairings {
   private readonly store: Store;
   private readonly ttlMs: number;
+  private readonly removeDevice: PairingsOptions["removeDevice"];
   private readonly now: () => number;
   private readonly schedule: Schedule;
   /** The latest one. Stays after its end, so that the terminal can see how it ended. */
   private current: Pairing | null = null;
 
-  constructor({ store, ttlSeconds, now = Date.now, schedule = withTimer }: PairingsOptions) {
+  constructor(options: PairingsOptions) {
+    const { store, ttlSeconds, removeDevice, now = Date.now, schedule = withTimer } = options;
     this.store = store;
+    this.removeDevice = removeDevice;
     this.ttlMs = ttlSeconds * 1_000;
     this.now = now;
     this.schedule = schedule;
@@ -107,7 +118,7 @@ export class Pairings {
   /** Waits for the person at the Mac. `signal` tells that the phone hung up. */
   async exchange(
     secret: PairingSecret,
-    deviceName: string,
+    phone: PairingPhone,
     signal?: AbortSignal,
   ): Promise<PairedDevice> {
     const pairing = this.current;
@@ -120,7 +131,8 @@ export class Pairings {
     if (pairing.ask) throw new CockpitError("conflict", "Another phone is being paired.");
     if (signal?.aborted) throw notAsked();
     const result = await new Promise<PairedDevice | CockpitError>((resolve) => {
-      const ask: Ask = { id: randomId(), deviceName: deviceName.trim(), end: resolve };
+      const deviceName = phone.deviceName.trim();
+      const ask: Ask = { ...phone, id: randomId(), deviceName, end: resolve };
       pairing.ask = ask;
       pairing.status = "asking";
       const hungUp = () => {
@@ -145,10 +157,12 @@ export class Pairings {
       return;
     }
     const at = this.now();
-    const name = pairing.ask.deviceName;
+    const { deviceName: name, oldToken } = pairing.ask;
     const { id, token } = this.store.transaction(() => {
       const device = addDevice(this.store, name, at);
       this.store.addAudit({ at, action: "device.paired", deviceId: device.id, detail: name });
+      const old = oldToken ? findDevice(this.store, oldToken) : null;
+      if (old) this.removeDevice(old.id, device.id);
       return device;
     });
     this.end(pairing, "paired", { id, name, token });

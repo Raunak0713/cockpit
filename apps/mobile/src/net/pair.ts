@@ -26,6 +26,8 @@ const NO_ANSWER = "Nobody answered on your Mac. Try again, and say yes there.";
 
 export interface PairOptions {
   fetch?: (url: string, init: RequestInit) => Promise<Response>;
+  /** What this phone has saved. Its old entry on the same Mac goes away. */
+  old?: Login | null;
   /** The person went back. */
   signal?: AbortSignal;
   answerMs?: number;
@@ -36,10 +38,12 @@ export async function pairWith(
   url: string,
   secret: PairSecret,
   deviceName: string,
-  { fetch: send = fetch, signal, answerMs = ANSWER_MS }: PairOptions = {},
+  { fetch: send = fetch, old, signal, answerMs = ANSWER_MS }: PairOptions = {},
 ): Promise<Login> {
   const name = deviceName.trim().slice(0, MAX_DEVICE_NAME_CHARS) || "Phone";
-  const request: PairExchangeRequest = { ...secret, deviceName: name };
+  // A login is a secret of one Mac, so no other may see it.
+  const again = old?.url === url ? { oldToken: old.token } : {};
+  const request: PairExchangeRequest = { ...secret, deviceName: name, ...again };
   const end = new AbortController();
   const stop = () => end.abort();
   let late = false;

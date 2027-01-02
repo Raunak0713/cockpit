@@ -45,6 +45,19 @@ test("sends the secret and the phone's name, and returns the login", async () =>
   });
 });
 
+test("shows its old login to the Mac it came from, and to no other", async () => {
+  const { calls, send } = mac(reply);
+  const old = {
+    ...{ url, token: "d_0.old", deviceId: "d_0", daemonId: "d_2", daemonName: "My Mac" },
+  };
+  await pairWith(url, { code: "1" }, "x", { fetch: send, old });
+  const elsewhere = { ...old, url: "https://other-mac.example.ts.net" };
+  await pairWith(url, { code: "1" }, "x", { fetch: send, old: elsewhere });
+  await pairWith(url, { code: "1" }, "x", { fetch: send, old: null });
+  const sent = calls.map(({ init }) => JSON.parse(String(init.body)).oldToken);
+  expect(sent).toEqual(["d_0.old", undefined, undefined]);
+});
+
 test("a name that is missing or too long is made to fit", async () => {
   const { calls, send } = mac(reply);
   await pairWith(url, { token: "t" }, "  ", { fetch: send });

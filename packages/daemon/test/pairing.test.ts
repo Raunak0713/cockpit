@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { Authenticator } from "../src/auth.ts";
+import { Authenticator, addDevice } from "../src/auth.ts";
 import type { CockpitError } from "../src/errors.ts";
 import { MAX_WRONG, Pairings } from "../src/pairing.ts";
 import { Store } from "../src/store.ts";
@@ -15,18 +15,21 @@ const WRONG = "forbidden: That code is wrong, or it has expired.";
 function start() {
   const store = new Store({ path: join(folders.make(), "state.db"), log: quietLog().log });
   const clock = fakeClock();
-  const pairings = new Pairings({ store, ttlSeconds: 300, ...clock });
+  const removed: string[][] = [];
+  const removeDevice = (...ids: string[]) => void removed.push(ids);
+  const pairings = new Pairings({ store, ttlSeconds: 300, removeDevice, ...clock });
   /** Resolves with the device, or with the code and message of the error. */
   const ask = (
     secret: { token: string } | { code: string },
     name = "My iPhone",
     end?: AbortSignal,
+    oldToken?: string,
   ) =>
     pairings
-      .exchange(secret, name, end)
+      .exchange(secret, { deviceName: name, ...(oldToken ? { oldToken } : {}) }, end)
       .catch((error: CockpitError) => `${error.code}: ${error.message}`);
   const askId = (id: string) => pairings.state(id)?.ask?.id ?? "nobody";
-  return { store, clock, pairings, ask, askId };
+  return { store, clock, pairings, ask, askId, removed };
 }
 
 /** A code that is not this one. */
@@ -65,6 +68,37 @@ describe("a phone gets in", () => {
       const waiting = ask({ code: `${code.slice(0, 3)}${mark}${code.slice(3)}` });
       pairings.answer(askId(id), true);
       expect(await waiting).toMatchObject({ name: "My iPhone" });
+    }
+  });
+});
+
+describe("a phone that pairs again", () => {
+  const again = async (oldToken: (mine: string) => string, yes = true) => {
+    const { store, pairings, ask, askId, removed } = start();
+    const old = addDevice(store, "My iPhone", 1);
+    addDevice(store, "My iPhone", 2);
+    const { id, code } = pairings.create();
+    const waiting = ask({ code }, "My iPhone", undefined, oldToken(old.token));
+    expect(removed).toEqual([]);
+    pairings.answer(askId(id), yes);
+    return { old, removed, device: await waiting };
+  };
+
+  test("takes the place of its old entry, and of no other with the same name", async () => {
+    const { old, removed, device } = await again((mine) => mine);
+    if (typeof device === "string") throw new Error(device);
+    expect(removed).toEqual([[old.id, device.id]]);
+  });
+
+  test("keeps its old entry when the person says no", async () => {
+    expect(await again((mine) => mine, false)).toMatchObject({
+      ...{ removed: [], device: "forbidden: Your Mac said no." },
+    });
+  });
+
+  test("can't remove another phone without that phone's secret", async () => {
+    for (const wrong of [(mine: string) => `${mine}x`, () => "d_unknown.x", () => "nonsense"]) {
+      expect(await again(wrong)).toMatchObject({ removed: [], device: { name: "My iPhone" } });
     }
   });
 });
