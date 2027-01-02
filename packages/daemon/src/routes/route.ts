@@ -22,6 +22,8 @@ export interface RouteContext extends Services {
   requests: Requests;
   pairings: Pairings;
   device: Device;
+  /** `by` is the device that asks for it. Returns false if there is no such phone. */
+  removeDevice: (id: string, by: string) => boolean;
   query: URLSearchParams;
   /** The part of the path that `:id` stands for. */
   id: string;
@@ -30,7 +32,7 @@ export interface RouteContext extends Services {
 }
 
 export interface Route {
-  method: "GET" | "POST";
+  method: "GET" | "POST" | "DELETE";
   /** With `:id` for the part that changes. */
   path: string;
   /** Returns the JSON to send, or nothing for an empty reply. */

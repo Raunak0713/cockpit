@@ -153,6 +153,7 @@ const config: MutationConfig = {
         "packages/daemon/test/server.test.ts",
         "packages/daemon/test/ws.test.ts",
         "packages/daemon/test/pair-routes.test.ts",
+        "packages/daemon/test/device-routes.test.ts",
       ],
       threshold: 80,
     },

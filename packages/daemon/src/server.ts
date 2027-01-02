@@ -2,12 +2,20 @@
 // Spec: PLAN.md 7.3, 7.9 and M1-06.
 import { API_ERROR_STATUS, type ApiErrorBody, type HealthResponse } from "@cockpit/protocol";
 import type { Server } from "bun";
-import { Authenticator, checkAddress, isLoopback, LOOPBACK, type LocalLogin } from "./auth.ts";
+import {
+  Authenticator,
+  checkAddress,
+  isLoopback,
+  LOCAL_DEVICE_ID,
+  LOOPBACK,
+  type LocalLogin,
+} from "./auth.ts";
 import { checkSize, discardBody, MAX_DISCARD_BYTES, readJson } from "./body.ts";
 import { CockpitError } from "./errors.ts";
 import { Pairings } from "./pairing.ts";
 import { Requests } from "./requests.ts";
 import { approvalRoutes } from "./routes/approvals.ts";
+import { deviceRoutes } from "./routes/devices.ts";
 import { EXCHANGE_PATH, exchange, pairRoutes } from "./routes/pair.ts";
 import type { Route, Services } from "./routes/route.ts";
 import { sessionRoutes } from "./routes/sessions.ts";
@@ -20,7 +28,10 @@ export const IDLE_SECONDS = 120;
 export const STOP_MS = 2_000;
 const STOP_CHECK_MS = 10;
 
-const ROUTES: Route[] = [...systemRoutes, ...sessionRoutes, ...approvalRoutes, ...pairRoutes];
+const ROUTES: Route[] = [
+  ...[...systemRoutes, ...sessionRoutes, ...approvalRoutes],
+  ...[...pairRoutes, ...deviceRoutes],
+];
 
 export interface ServerOptions extends Services {
   /** 0 picks a free port. */
@@ -38,10 +49,13 @@ export interface ServerOptions extends Services {
   now?: () => number;
 }
 
+/** `by` is the device that asks for it, and is this Mac if left out. */
+type RemoveDevice = (id: string, by?: string) => boolean;
+
 export interface RunningServer {
   port: number;
   /** Its token stops working, and its connections close at once. Returns false if it was not there. */
-  removeDevice: (id: string) => boolean;
+  removeDevice: RemoveDevice;
   /** Refuses new requests. Those that are being answered, and live updates, go on. */
   pause: () => void;
   /** Stops listening, says goodbye to the phones, and lets the current requests finish. */
@@ -77,7 +91,15 @@ function match(pattern: string, path: string): string | null {
 
 type Handler = (request: Request, server: Server<Connection>) => Promise<Response | undefined>;
 
-function createHandler(options: ServerOptions, sockets: Sockets, pairings: Pairings): Handler {
+interface HandlerParts {
+  sockets: Sockets;
+  pairings: Pairings;
+  removeDevice: RemoveDevice;
+}
+
+function createHandler(options: ServerOptions, parts: HandlerParts): Handler {
+  const { sockets, ...forRoutes } = parts;
+  const { pairings } = parts;
   const {
     port: _port,
     hosts,
@@ -115,7 +137,7 @@ function createHandler(options: ServerOptions, sockets: Sockets, pairings: Pairi
       const id = method === request.method ? match(path, pathname) : null;
       if (id === null) continue;
       const body = method === "POST" ? await readJson(request) : undefined;
-      const result = await handle({ ...services, requests, pairings, device, query, body, id });
+      const result = await handle({ ...services, ...forRoutes, requests, device, query, body, id });
       return result === undefined
         ? new Response(null, { status: 204, headers: HEADERS })
         : Response.json(result, { headers: HEADERS });
@@ -152,7 +174,18 @@ export function startServer(options: ServerOptions): RunningServer {
   const pause = (): void => {
     isPaused = true;
   };
-  const answer = createHandler(options, sockets, pairings);
+  const removeDevice: RemoveDevice = (id, by = LOCAL_DEVICE_ID) => {
+    const removed = store.transaction(() => {
+      const at = now();
+      if (!store.revokeDevice(id, at)) return false;
+      const detail = `${store.getDevice(id)?.device.name} (${id})`;
+      store.addAudit({ at, action: "device.removed", deviceId: by, detail });
+      return true;
+    });
+    sockets.closeDevice(id);
+    return removed;
+  };
+  const answer = createHandler(options, { sockets, pairings, removeDevice });
   const handle: Handler = async (request, server) => {
     if (!isPaused) return answer(request, server);
     return reply(new CockpitError("agent_unavailable", "Cockpit is stopping."));
@@ -187,10 +220,5 @@ export function startServer(options: ServerOptions): RunningServer {
     void stop();
     throw error;
   }
-  const removeDevice = (id: string): boolean => {
-    const removed = store.revokeDevice(id, now());
-    sockets.closeDevice(id);
-    return removed;
-  };
   return { port, removeDevice, pause, stop };
 }

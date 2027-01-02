@@ -304,6 +304,21 @@ describe("small tables", () => {
 });
 
 describe("devices", () => {
+  test("lists those that can log in, the newest first", () => {
+    const { store } = open();
+    expect(store.listDevices()).toEqual([]);
+    for (const [id, createdAt] of Object.entries({ d_1: 3, d_2: 5, d_3: 5, d_4: 4 })) {
+      store.addDevice({ id, name: `Phone ${id}`, createdAt }, "hash");
+    }
+    store.touchDevice("d_1", 7);
+    store.revokeDevice("d_4", 8);
+    expect(store.listDevices()).toEqual([
+      { id: "d_3", name: "Phone d_3", createdAt: 5 },
+      { id: "d_2", name: "Phone d_2", createdAt: 5 },
+      { id: "d_1", name: "Phone d_1", createdAt: 3, lastSeenAt: 7 },
+    ]);
+  });
+
   test("keeps a device, its last visit and its removal", () => {
     const { store, reopen } = open();
     store.addDevice({ id: "d_1", name: "My iPhone", createdAt: 3 }, "hash");

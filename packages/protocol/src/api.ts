@@ -66,6 +66,19 @@ export interface PairExchangeResponse {
   daemon: { id: string; name: string; version: string };
 }
 
+/** A phone that is paired. */
+export interface PairedPhone {
+  id: string;
+  name: string;
+  createdAt: number;
+  lastSeenAt?: number;
+}
+
+/** `GET /v1/devices`. The one that was paired last comes first. */
+export interface DevicesResponse {
+  devices: PairedPhone[];
+}
+
 /** `GET /v1/me` */
 export interface MeResponse {
   device: { id: string; name: string };

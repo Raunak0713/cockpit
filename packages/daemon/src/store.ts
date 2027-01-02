@@ -342,9 +342,18 @@ export class Store {
   getDevice(id: string): { device: Device; tokenHash: string; revoked: boolean } | null {
     const row = this.read("SELECT * FROM devices WHERE id = $id", { id })[0];
     if (!row) return null;
-    const device: Device = { id, name: String(row.name), createdAt: Number(row.created_at) };
-    if (row.last_seen_at !== null) device.lastSeenAt = Number(row.last_seen_at);
-    return { device, tokenHash: String(row.token_hash), revoked: row.revoked_at !== null };
+    return {
+      device: toDevice(row),
+      tokenHash: String(row.token_hash),
+      revoked: row.revoked_at !== null,
+    };
+  }
+
+  /** Those that can log in. The one that was paired last comes first. */
+  listDevices(): Device[] {
+    const sql = `SELECT id, name, created_at, last_seen_at FROM devices
+                 WHERE revoked_at IS NULL ORDER BY created_at DESC, rowid DESC`;
+    return this.read(sql, {}).map(toDevice);
   }
 
   touchDevice(id: string, now: number): void {
@@ -437,6 +446,12 @@ export class Store {
 }
 
 /** The answer to a secret question goes to the agent and nowhere else. */
+function toDevice(row: Row): Device {
+  const { id, name, created_at, last_seen_at } = row;
+  const seen = last_seen_at == null ? {} : { lastSeenAt: Number(last_seen_at) };
+  return { id: String(id), name: String(name), createdAt: Number(created_at), ...seen };
+}
+
 function withoutSecrets(approval: Approval, resolution: ApprovalResolution): ApprovalResolution {
   const secret = new Set(approval.questions?.filter((q) => q.isSecret).map((q) => q.id));
   if (!resolution.answers || secret.size === 0) return resolution;
