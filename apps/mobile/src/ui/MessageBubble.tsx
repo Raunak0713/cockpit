@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import { palette } from "../theme/tokens.ts";
+import { splitCode } from "../util/code-text.ts";
 import { typography } from "./colors.ts";
 
 export interface MessageBubbleProps {
@@ -33,7 +34,18 @@ export function MessageBubble({
   }
   return (
     <Text style={[typography("body"), { color: colors["text.primary"] }]}>
-      {text}
+      {splitCode(text).map((part) =>
+        part.isCode ? (
+          <Text
+            key={part.at}
+            style={[typography("code"), { backgroundColor: colors["bg.surface2"] }]}
+          >
+            {part.text}
+          </Text>
+        ) : (
+          part.text
+        ),
+      )}
       {streaming ? <Text style={{ color: colors["text.tertiary"] }}> ▍</Text> : null}
     </Text>
   );

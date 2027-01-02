@@ -284,6 +284,14 @@ describe("tool summary", () => {
     expect(toolSummary({ ...item, status: "error" }).done).toBe(false);
   });
 
+  test("regression: changed files without a tool are not called a tool call", () => {
+    const file = { path: "src/a.ts", additions: 1, deletions: 0 };
+    const title = (...files: Array<typeof file>) =>
+      toolSummary({ ...item, tool: undefined, diff: { files } }).title;
+    expect(title(file)).toBe("Changed a.ts");
+    expect(title(file, { ...file, path: "b.ts" })).toBe("Changed 2 files");
+  });
+
   test("a diff replaces the subtitle, and a missing tool still has a title", () => {
     const diff = { files: [{ path: "a.ts", additions: 1, deletions: 0 }] };
     expect(toolSummary({ ...item, diff }).detail).toBeUndefined();

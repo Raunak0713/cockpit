@@ -67,6 +67,7 @@ const { Composer } = await import("./Composer.tsx");
 const { DiffCard, splitPath } = await import("./DiffCard.tsx");
 const { InboxScreen, InboxView } = await import("./InboxScreen.tsx");
 const { DesignLab } = await import("./DesignLab.tsx");
+const { MessageBubble } = await import("./MessageBubble.tsx");
 const { NeedsYouCard } = await import("./NeedsYouCard.tsx");
 const { ChoicePicker } = await import("./ChoicePicker.tsx");
 const { NewSessionScreen, NewSessionView } = await import("./NewSessionScreen.tsx");
@@ -684,6 +685,16 @@ describe("screens", () => {
     const seen = text(conversation("nope", { session: undefined }));
     expect(seen).toContain("This session is gone");
     expect(seen).not.toContain("Migrate payments schema");
+  });
+
+  test("regression: code in a message has no backticks around it", () => {
+    const said = "Set `hello.txt` to this:\n```txt\nHi\n```";
+    const seen = (role: "user" | "assistant") =>
+      text(html(<MessageBubble role={role} text={said} />));
+    expect(seen("assistant")).toContain("Set |hello.txt| to this:");
+    expect(seen("assistant")).not.toContain("`");
+    // What a person typed stays as they typed it.
+    expect(seen("user")).toContain(said);
   });
 
   describe("a new chat", () => {

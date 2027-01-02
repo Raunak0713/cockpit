@@ -169,13 +169,20 @@ export interface ToolSummary {
 
 const OUTCOME_TEXT = { denied: "Denied", stopped: "Stopped" } as const;
 
+function changeTitle(diff: TimelineItem["diff"]): string {
+  const [first, ...others] = diff?.files ?? [];
+  if (!first) return "Tool call";
+  if (others.length > 0) return `Changed ${others.length + 1} files`;
+  return `Changed ${first.path.slice(first.path.lastIndexOf("/") + 1)}`;
+}
+
 export function toolSummary(item: TimelineItem): ToolSummary {
   const { outcome, isError } = item.tool ?? {};
   const failed = !outcome && (item.status === "error" || isError === true);
   const isBusy = item.status === "streaming";
   const time = typeof item.durationMs === "number" ? formatDuration(item.durationMs) : "";
   return {
-    title: item.tool?.title ?? "Tool call",
+    title: item.tool?.title ?? changeTitle(item.diff),
     // The file list below a diff already says what the subtitle would.
     detail: item.diff ? undefined : item.tool?.subtitle,
     meta: outcome ? OUTCOME_TEXT[outcome] : failed ? "Failed" : isBusy ? "" : time,
