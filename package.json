@@ -18,12 +18,14 @@
     "mutate:check": "bun run packages/daemon/scripts/mutate.ts --check",
     "scan:private": "bun run scripts/scan-private.ts",
     "scan:tests": "bun run scripts/scan-tests.ts",
-    "build:check": "bun build packages/daemon/src/main.ts --target=bun --outdir=/tmp/cockpit-build-check",
+    "build:check": "bun build packages/daemon/src/main.ts --target=bun --outdir=.gate/build",
     "gate": "bash scripts/gate.sh",
     "gate:full": "bash scripts/gate.sh --full",
     "hooks:install": "git config core.hooksPath .githooks && chmod +x .githooks/*",
     "scrub:check": "bun run scripts/scrub-fixtures.ts --check",
     "scrub:fixtures": "bun run scripts/scrub-fixtures.ts --write",
+    "daemon": "bun run packages/daemon/src/main.ts start",
+    "cockpitd": "bun run packages/daemon/src/main.ts",
     "mobile": "bun run --cwd apps/mobile start"
   },
   "devDependencies": {

@@ -85,6 +85,21 @@ export interface ApprovalResponse {
   approval: Approval;
 }
 
+export interface AuditEntry {
+  at: number;
+  action: string;
+  deviceId?: string;
+  sessionId?: string;
+  approvalId?: string;
+  /** Redacted. */
+  detail?: string;
+}
+
+/** `GET /v1/audit?limit=`. Newest first. */
+export interface AuditResponse {
+  entries: AuditEntry[];
+}
+
 const PHONE_DECISIONS: readonly string[] = [
   "allow_once",
   "allow_always",

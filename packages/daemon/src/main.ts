@@ -1,19 +1,11 @@
-import { runDaemon } from "./daemon.ts";
-import { banner } from "./version.ts";
+import { runCli } from "./cli.ts";
 
 export * from "./version.ts";
 
-export async function main(args: string[], env = process.env): Promise<void> {
-  if (args[0] === "version") {
-    console.log(banner());
-    return;
-  }
-  try {
-    await runDaemon(env);
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 1;
-  }
+/** Sets the exit code instead of exiting, because `start` keeps running. */
+export async function main(args: string[]): Promise<void> {
+  const code = await runCli(args, { env: process.env, out: console.log, err: console.error });
+  if (code !== null) process.exitCode = code;
 }
 
 if (import.meta.main) await main(process.argv.slice(2));

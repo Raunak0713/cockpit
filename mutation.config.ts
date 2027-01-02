@@ -119,7 +119,7 @@ const config: MutationConfig = {
     {
       name: "daemon/auth",
       file: "packages/daemon/src/auth.ts",
-      test: "packages/daemon/test/auth.test.ts",
+      test: ["packages/daemon/test/auth.test.ts", "packages/daemon/test/local-login.test.ts"],
       threshold: 80,
     },
     {

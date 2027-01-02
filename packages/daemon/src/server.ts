@@ -2,7 +2,7 @@
 // Spec: PLAN.md 7.3, 7.9 and M1-06.
 import { API_ERROR_STATUS, type ApiErrorBody, type HealthResponse } from "@cockpit/protocol";
 import type { Server } from "bun";
-import { Authenticator, checkAddress, isLoopback, LOOPBACK } from "./auth.ts";
+import { Authenticator, checkAddress, isLoopback, LOOPBACK, type LocalLogin } from "./auth.ts";
 import { checkSize, discardBody, MAX_DISCARD_BYTES, readJson } from "./body.ts";
 import { CockpitError } from "./errors.ts";
 import { Requests } from "./requests.ts";
@@ -29,6 +29,8 @@ export interface ServerOptions extends Services {
   allowPlainHttp: boolean;
   /** Other names this Mac is reached by, such as its Tailscale name. */
   names?: string[];
+  /** Lets the command line tool in. */
+  localLogin?: LocalLogin;
   now?: () => number;
 }
 
@@ -36,7 +38,7 @@ export interface RunningServer {
   port: number;
   /** Its token stops working, and its connections close at once. Returns false if it was not there. */
   removeDevice: (id: string) => boolean;
-  /** Takes no new connections. The ones that are there go on. */
+  /** Refuses new requests. Those that are being answered, and live updates, go on. */
   pause: () => void;
   /** Stops listening, says goodbye to the phones, and lets the current requests finish. */
   stop: () => Promise<void>;
@@ -72,9 +74,17 @@ function match(pattern: string, path: string): string | null {
 type Handler = (request: Request, server: Server<Connection>) => Promise<Response | undefined>;
 
 function createHandler(options: ServerOptions, sockets: Sockets): Handler {
-  const { port: _port, hosts, allowPlainHttp: _plain, names = [], now, ...services } = options;
+  const {
+    port: _port,
+    hosts,
+    allowPlainHttp: _plain,
+    names = [],
+    localLogin,
+    now,
+    ...services
+  } = options;
   const { log, store, version } = services;
-  const auth = new Authenticator(store, now);
+  const auth = new Authenticator(store, now, localLogin);
   const requests = new Requests(store, now);
   const known = new Set([...LOOPBACK, ...hosts, ...names].map((name) => name.toLowerCase()));
 
@@ -129,18 +139,25 @@ export function startServer(options: ServerOptions): RunningServer {
   const { hub, log, store, name, version, now = Date.now } = options;
   const daemon = { id: store.daemonId, name, version };
   const sockets = new Sockets({ hub, log, daemon, now });
-  const handle = createHandler(options, sockets);
-  const servers: Array<Server<Connection>> = [];
+  let isPaused = false;
   const pause = (): void => {
-    // `stop` is never awaited: in Bun it may not end once there was a WebSocket.
-    for (const server of servers) void server.stop();
+    isPaused = true;
   };
+  const answer = createHandler(options, sockets);
+  const handle: Handler = async (request, server) => {
+    if (!isPaused) return answer(request, server);
+    return reply(new CockpitError("agent_unavailable", "Cockpit is stopping."));
+  };
+  const servers: Array<Server<Connection>> = [];
   const stop = async (): Promise<void> => {
     pause();
     sockets.stop();
     const end = performance.now() + STOP_MS;
     const isBusy = () => servers.some((server) => server.pendingRequests > 0);
     while (isBusy() && performance.now() < end) await Bun.sleep(STOP_CHECK_MS);
+    // Only now, and only once: after a gentle stop, Bun keeps answering on connections that are open.
+    // Not awaited, because it may not end if there was a WebSocket.
+    for (const server of servers) void server.stop(true);
   };
   let { port } = options;
   try {

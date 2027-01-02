@@ -472,7 +472,23 @@ describe("where it listens", () => {
     expect(done.toSorted()).toEqual(["answered 200", "stopped"]);
     // An agent may need this long to start, and Bun's own limit is 10 seconds.
     expect(IDLE_SECONDS).toBe(120);
-    expect(call("GET /health")).rejects.toThrow();
+  });
+
+  test("regression: a connection that is still open gets no answer after the stop", async () => {
+    for (let round = 0; round < 10; round++) {
+      const { call, server } = start();
+      expect((await call("GET /health")).status).toBe(200);
+      await server.stop();
+      expect(call("GET /health")).rejects.toThrow();
+    }
+  });
+
+  test("while it is stopping, it refuses everything new", async () => {
+    const { call, server } = start();
+    server.pause();
+    for (const path of ["GET /health", "GET /v1/me"]) {
+      expectError(await call(path), "agent_unavailable", "Cockpit is stopping.");
+    }
   });
 
   test("a port that is taken is an error, and stop frees it", async () => {

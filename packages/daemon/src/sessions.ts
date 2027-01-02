@@ -2,6 +2,7 @@
 import { realpathSync, statSync } from "node:fs";
 import { basename, relative, sep } from "node:path";
 import {
+  type AgentKind,
   type Approval,
   type CreateSessionInput,
   newClientMsgId,
@@ -204,6 +205,11 @@ export class SessionManager {
     if (!entry) return;
     await this.stop(id);
     if (this.entries.get(id) === entry) await this.release(entry);
+  }
+
+  /** True only for the stand-in agent. */
+  isFake(agent: AgentKind): boolean {
+    return this.options.adapters.get(agent).isFake === true;
   }
 
   /** For the approval manager: hands an answer to the agent that asked. */

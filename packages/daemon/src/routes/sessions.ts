@@ -10,6 +10,7 @@ import {
 } from "@cockpit/protocol";
 import { CockpitError } from "../errors.ts";
 import { type Hub, PAGE_ITEMS } from "../hub.ts";
+import { pageSize, wholeNumber } from "./query.ts";
 import type { Route } from "./route.ts";
 
 const MAX_PAGE_ITEMS = 200;
@@ -18,17 +19,6 @@ function find(hub: Hub, id: string): Session {
   const session = hub.getSession(id);
   if (!session) throw new CockpitError("not_found", "This session is no longer available.");
   return session;
-}
-
-/** A whole number from the query, or null if it isn't there. */
-function wholeNumber(query: URLSearchParams, name: string): number | null {
-  const text = query.get(name);
-  if (text === null) return null;
-  const value = Number(text);
-  if (!/^\d+$/.test(text) || !Number.isSafeInteger(value)) {
-    throw new CockpitError("bad_request", `"${name}" must be a whole number.`);
-  }
-  return value;
 }
 
 export const sessionRoutes: Route[] = [
@@ -42,10 +32,7 @@ export const sessionRoutes: Route[] = [
     path: "/v1/sessions/:id/items",
     handle: ({ hub, id, query }): ItemsPage => {
       find(hub, id);
-      const limit = wholeNumber(query, "limit") ?? PAGE_ITEMS;
-      if (limit < 1 || limit > MAX_PAGE_ITEMS) {
-        throw new CockpitError("bad_request", `"limit" must be from 1 to ${MAX_PAGE_ITEMS}.`);
-      }
+      const limit = pageSize(query, PAGE_ITEMS, MAX_PAGE_ITEMS);
       return hub.itemsPage(id, wholeNumber(query, "before"), limit);
     },
   },

@@ -1,5 +1,9 @@
-import type { InboxSnapshot, MeResponse } from "@cockpit/protocol";
+import type { AuditResponse, InboxSnapshot, MeResponse } from "@cockpit/protocol";
+import { pageSize } from "./query.ts";
 import type { Route } from "./route.ts";
+
+const AUDIT_ENTRIES = 50;
+const MAX_AUDIT_ENTRIES = 200;
 
 export const systemRoutes: Route[] = [
   {
@@ -14,5 +18,12 @@ export const systemRoutes: Route[] = [
     method: "GET",
     path: "/v1/snapshot",
     handle: ({ hub }): InboxSnapshot => hub.inboxSnapshot(),
+  },
+  {
+    method: "GET",
+    path: "/v1/audit",
+    handle: ({ store, query }): AuditResponse => ({
+      entries: store.listAudit(pageSize(query, AUDIT_ENTRIES, MAX_AUDIT_ENTRIES)),
+    }),
   },
 ];

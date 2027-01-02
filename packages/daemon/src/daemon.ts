@@ -1,9 +1,10 @@
 // Starts and stops the whole daemon, in the right order. Spec: PLAN.md M1-08.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { join, resolve } from "node:path";
 import { createRegistry } from "./adapters/registry.ts";
 import { ApprovalManager } from "./approvals.ts";
+import { makeLocalLogin } from "./auth.ts";
 import { Children } from "./children.ts";
 import { ConfigError, ConfigStore, type DaemonConfig } from "./config.ts";
 import { Hub, withTimer } from "./hub.ts";
@@ -40,6 +41,17 @@ export function homeFolder(env: Env): string {
 }
 
 export const lockPath = (home: string): string => join(home, "daemon.lock");
+
+/** The login of the command line tool. */
+export const tokenPath = (home: string): string => join(home, "admin.token");
+
+/** Written beside it first, so that the file is never there half done or readable by others. */
+function saveToken(path: string, token: string): void {
+  const draft = `${path}.new`;
+  rmSync(draft, { force: true });
+  writeFileSync(draft, `${token}\n`, { mode: 0o600 });
+  renameSync(draft, path);
+}
 
 /** `COCKPIT_PORT` wins over the config. 0 picks a free port. */
 function portFrom(env: Env, config: DaemonConfig): number {
@@ -101,14 +113,19 @@ export async function startDaemon(env: Env, logger?: Logger): Promise<Daemon> {
     sessions.recover();
     hub.emit({ type: "daemon_status", connected: true, agents: await adapters.health() });
 
+    const local = makeLocalLogin(Date.now());
     const server = startServer({
       ...{ hub, store, sessions, approvals, log, port: wantedPort },
       hosts: config.bind.hosts,
       allowPlainHttp: config.security.allowPlainHttp,
       name: hostname().replace(/\.local$/, ""),
       version: DAEMON_VERSION,
+      localLogin: local.login,
     });
     undo.push(() => server.stop());
+    const removeToken = () => rmSync(tokenPath(home), { force: true });
+    undo.push(removeToken);
+    saveToken(tokenPath(home), local.token);
     lock.publish(server.port);
     log.info("ready", { port: server.port });
 
@@ -137,6 +154,7 @@ export async function startDaemon(env: Env, logger?: Logger): Promise<Daemon> {
         await server.stop();
         store.close();
       } finally {
+        removeToken();
         lock.release();
       }
       log.info("stopped");

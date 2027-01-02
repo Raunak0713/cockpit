@@ -61,6 +61,21 @@ export function addDevice(store: Store, name: string, now: number): { id: string
   return { id, token: `${id}.${secret}` };
 }
 
+/** The command line tool on this Mac. Not a phone, so it is not in the list of devices. */
+export const LOCAL_DEVICE_ID = "local";
+
+/** A login that only this run of the daemon knows. Only its hash stays in memory. */
+export interface LocalLogin {
+  device: Device;
+  tokenHash: string;
+}
+
+export function makeLocalLogin(now: number): { login: LocalLogin; token: string } {
+  const secret = randomBytes(32).toString("base64url");
+  const device = { id: LOCAL_DEVICE_ID, name: "This Mac", createdAt: now };
+  return { login: { device, tokenHash: hash(secret) }, token: `${LOCAL_DEVICE_ID}.${secret}` };
+}
+
 export class Authenticator {
   private readonly store: Store;
   private readonly now: () => number;
@@ -68,7 +83,10 @@ export class Authenticator {
   private failures: number[] = [];
   private readonly seen = new Map<string, number>();
 
-  constructor(store: Store, now: () => number = Date.now) {
+  private readonly local: LocalLogin | undefined;
+
+  constructor(store: Store, now: () => number = Date.now, local?: LocalLogin) {
+    this.local = local;
     this.store = store;
     this.now = now;
   }
@@ -80,7 +98,10 @@ export class Authenticator {
   check(header: string | null): Device {
     const token = /^Bearer ([^\s.]+)\.([^\s.]+)$/i.exec(header ?? NOTHING);
     const [, id = NOTHING, secret = NOTHING] = token ?? [];
-    const found = this.store.getDevice(id);
+    const found =
+      this.local && id === this.local.device.id
+        ? { ...this.local, revoked: false }
+        : this.store.getDevice(id);
     const given = Buffer.from(hash(secret));
     const matches = timingSafeEqual(given, Buffer.from(found?.tokenHash ?? NO_HASH));
     if (token && found && matches && !found.revoked) {

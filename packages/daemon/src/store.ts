@@ -5,6 +5,7 @@ import { dirname } from "node:path";
 import {
   type Approval,
   type ApprovalResolution,
+  type AuditEntry,
   applySessionPatch,
   isApproval,
   isSession,
@@ -44,16 +45,6 @@ const SESSION_COLUMNS = {
   createdAt: "created_at",
   updatedAt: "updated_at",
 } as const satisfies Partial<Record<keyof Session, string>>;
-
-export interface AuditEntry {
-  at: number;
-  action: string;
-  deviceId?: string;
-  sessionId?: string;
-  approvalId?: string;
-  /** Redact it first. */
-  detail?: string;
-}
 
 /** A phone that was paired. */
 export interface Device {

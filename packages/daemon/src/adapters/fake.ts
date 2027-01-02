@@ -424,6 +424,7 @@ class FakeSession implements AttachedSession {
 
 export class FakeAdapter implements AgentAdapter {
   readonly agent = "pi";
+  readonly isFake: boolean = true;
   private readonly options: Required<FakeOptions>;
   private readonly attached = new Set<FakeSession>();
   private readonly known = new Map<string, NativeSessionRef>();

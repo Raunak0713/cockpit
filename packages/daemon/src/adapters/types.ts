@@ -100,6 +100,8 @@ export interface AttachedSession {
 
 export interface AgentAdapter {
   readonly agent: AgentKind;
+  /** For the stand-in agent, which does nothing that matters. */
+  readonly isFake?: boolean;
   health(): Promise<AgentHealth>;
   models(cwd?: string): Promise<ModelCatalog>;
   history(cwd?: string): Promise<NativeSessionRef[]>;
