@@ -360,3 +360,18 @@ describe("a timeline", () => {
     expect(sync.state.itemsBySession.s_2).toBeUndefined();
   });
 });
+
+test("a model that an answer told about changes nothing else, and no chat that isn't there", () => {
+  const sync = new Sync({
+    loadInbox: async () => inbox(1),
+    loadItems: async () => page(1),
+    onChange: () => undefined,
+  });
+  sync.setModel(session("s_9", { model: "a/big" }));
+  expect(sync.state.sessions).toEqual({});
+  const known = session("s_1", { title: "Mine", thinking: "low" });
+  sync.state = { ...sync.state, sessions: { s_1: known } };
+  const told = { model: "a/big", modelDisplay: "Big", thinking: "max" };
+  sync.setModel(session("s_1", { ...told, title: "Old" }));
+  expect(sync.state.sessions.s_1).toEqual({ ...known, ...told });
+});

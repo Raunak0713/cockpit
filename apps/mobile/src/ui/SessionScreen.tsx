@@ -14,7 +14,8 @@ import {
 } from "react-native";
 import type { ConnectionStatus } from "../net/socket.ts";
 import { live, useLive } from "../state/app-live.ts";
-import type { Answer, Reading } from "../state/live.ts";
+import type { Answer, Reading, Switch } from "../state/live.ts";
+import { asPicked } from "../state/new-chat.ts";
 import type { OutMessage } from "../state/outbox.ts";
 import { pendingApprovalForSession } from "../state/reducer.ts";
 import { palette, tokens } from "../theme/tokens.ts";
@@ -56,19 +57,22 @@ export function SessionScreen({ id }: { id: string }) {
     live.read(id);
     return () => live.read(null);
   }, [id]);
-  const state = useLive(({ app, answers, stops, modes, outbox, reading, status, hasLoaded }) => {
+  const state = useLive((live) => {
+    const { app, answers, stops, modes, outbox, reading, status, hasLoaded } = live;
     const approval = pendingApprovalForSession(app, id);
     return {
+      ...{ change: live.switches[id], models: live.choices?.models },
       ...{ session: app.sessions[id], items: app.itemsBySession[id], approval, outbox },
       ...{ answer: approval ? answers[approval.id] : undefined, stop: stops[id] },
       mode: modes[id],
       ...{ reading, status, hasLoaded },
     };
   });
-  const { approval } = state;
+  const { approval, session, change, models } = state;
   return (
     <SessionView
       {...state}
+      session={session && asPicked(session, change?.wanted, models)}
       outbox={state.outbox.filter(({ sessionId }) => sessionId === id)}
       draft={live.drafts.get(id)}
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}
@@ -97,6 +101,8 @@ export interface ConversationProps {
   stop?: Answer;
   /** While auto edits are being turned on or off. */
   mode?: Answer;
+  /** A change of the model, and why that did not work. */
+  change?: Switch;
   status: ConnectionStatus;
   draft?: string;
   onBack: () => void;
@@ -139,6 +145,7 @@ function Conversation({
   answer,
   stop,
   mode,
+  change,
   status,
   draft,
   ...on
@@ -239,12 +246,12 @@ function Conversation({
           </PressableScale>
         ) : null}
       </View>
-      {mode?.problem ? (
+      {(mode?.problem ?? change?.problem) ? (
         <Text
           accessibilityRole="alert"
           style={[typography("caption"), styles.link, { color: colors["danger.fg"] }]}
         >
-          {mode.problem}
+          {mode?.problem ?? change?.problem}
         </Text>
       ) : null}
       {status === "live" ? null : (

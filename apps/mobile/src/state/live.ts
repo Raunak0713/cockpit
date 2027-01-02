@@ -65,6 +65,12 @@ export interface Answer {
   problem?: string;
 }
 
+/** A change of the model or the effort that was made here. */
+export interface Switch extends Answer {
+  /** What was picked, while the agent hasn't said yet what it made of it. */
+  wanted?: SetModelRequest;
+}
+
 /** The timeline of the session that is being read. Its items are in `app`. */
 export interface Reading {
   sessionId: string;
@@ -91,7 +97,7 @@ export interface LiveState {
   /** Chats in which auto edits are being turned on or off here, and why that did not work. */
   modes: Record<string, Answer>;
   /** Chats whose model or effort is being changed here, and why that did not work. */
-  switches: Record<string, Answer>;
+  switches: Record<string, Switch>;
   /** What a new chat can be made of. Null until somebody wants to know. */
   choices: Choices | null;
   /** The new chat that is being started, or why that did not work. */
@@ -455,7 +461,7 @@ export class Live {
 
   /** Turning it on takes the owner of the phone. The screens show it once the Mac says so. */
   setAutoEdits(sessionId: string, isOn: boolean): Promise<void> {
-    return this.change("modes", sessionId, async ({ api }, path, session) => {
+    return this.change(sessionId, async ({ api }, path, session) => {
       if (isOn) {
         const question = `Let the agent edit files in "${session.title}" without asking?`;
         const problem = await checkPerson(this.options.askPerson, question);
@@ -469,29 +475,49 @@ export class Live {
     });
   }
 
-  /** From the next answer on. The screens show what the agent made of it. */
-  setModel(sessionId: string, wanted: SetModelRequest): Promise<void> {
-    return this.change("switches", sessionId, async ({ api }, path) => {
-      await api.post(`${path}/model`, wanted, isSessionResponse);
-      return null;
-    });
+  /** From the next answer on. The screens show it at once, and go back if the agent refuses. */
+  async setModel(sessionId: string, wanted: SetModelRequest): Promise<void> {
+    const { link } = this;
+    const current = () => this.store.getState().switches[sessionId];
+    const show = (next: Switch | null) => {
+      const { [sessionId]: _before, ...others } = this.store.getState().switches;
+      this.store.setState({ switches: next ? { ...others, [sessionId]: next } : others });
+    };
+    if (!link || !this.store.getState().app.sessions[sessionId]) return;
+    const before = current();
+    const isBusy = before?.isSending === true;
+    let latest = isBusy ? { ...before.wanted, ...wanted } : wanted;
+    show({ isSending: true, wanted: latest });
+    // What is being sent already is followed by this.
+    if (isBusy) return;
+    for (;;) {
+      const sent = latest;
+      const path = `/v1/sessions/${encodeURIComponent(sessionId)}/model`;
+      const result = await link.api.post(path, sent, isSessionResponse).catch(problemOf);
+      if (this.link !== link) return;
+      latest = current()?.wanted ?? sent;
+      if (latest !== sent) continue;
+      if (typeof result === "string") return show({ isSending: false, problem: result });
+      // The line may bring the same news later. Until then the old model would show again.
+      link.sync.setModel(result.session);
+      this.store.setState({ app: link.sync.state });
+      return show(null);
+    }
   }
 
   /** One at a time for each chat. `work` returns why it did not happen, or null. */
   private async change(
-    what: "modes" | "switches",
     sessionId: string,
     work: (link: Link, path: string, session: Session) => Promise<string | null>,
   ): Promise<void> {
     const { link } = this;
-    const before = this.store.getState();
-    const session = before.app.sessions[sessionId];
-    if (!link || !session || before[what][sessionId]?.isSending) return;
+    const { app, modes } = this.store.getState();
+    const session = app.sessions[sessionId];
+    if (!link || !session || modes[sessionId]?.isSending) return;
     const show = (answer: Answer | null) => {
       if (this.link !== link) return;
-      const { [sessionId]: _before, ...others } = this.store.getState()[what];
-      const next = answer ? { ...others, [sessionId]: answer } : others;
-      this.store.setState(what === "modes" ? { modes: next } : { switches: next });
+      const { [sessionId]: _before, ...others } = this.store.getState().modes;
+      this.store.setState({ modes: answer ? { ...others, [sessionId]: answer } : others });
     };
     show({ isSending: true });
     try {

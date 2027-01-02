@@ -1,5 +1,11 @@
 // Keeps the phone's picture of the daemon right, whatever gets lost. Spec: PLAN.md 7.2 and M2-05.
-import type { DaemonEvent, InboxSnapshot, ItemsPage, ServerFrame } from "@cockpit/protocol";
+import type {
+  DaemonEvent,
+  InboxSnapshot,
+  ItemsPage,
+  ServerFrame,
+  Session,
+} from "@cockpit/protocol";
 import { type AppState, applyEvent, initialState } from "../state/reducer.ts";
 import { type Schedule, withTimer } from "../util/schedule.ts";
 
@@ -154,6 +160,14 @@ export class Sync {
       if (itemId !== null && opened.olderSeqs.has(itemId)) this.applyItem(id, event);
     }
     this.options.onChange();
+  }
+
+  /** For what an answer already said about the model, before the line does. */
+  setModel({ id, model, modelDisplay, thinking }: Session): void {
+    const known = this.state.sessions[id];
+    if (!known) return;
+    const session = { ...known, model, modelDisplay, thinking };
+    this.state = { ...this.state, sessions: { ...this.state.sessions, [id]: session } };
   }
 
   private remember(id: string, page: ItemsPage): void {

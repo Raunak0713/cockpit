@@ -3,8 +3,8 @@ import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { live, useLive } from "../state/app-live.ts";
-import type { Answer } from "../state/live.ts";
-import { type Choices, priceText, sortModels } from "../state/new-chat.ts";
+import type { Switch } from "../state/live.ts";
+import { asPicked, type Choices, priceText, sortModels } from "../state/new-chat.ts";
 import { palette } from "../theme/tokens.ts";
 import { Button } from "./Button.tsx";
 import { ChoicePicker } from "./ChoicePicker.tsx";
@@ -38,19 +38,19 @@ export interface ModelViewProps {
   session?: Session;
   choices: Choices | null;
   /** While a change is on its way, or why it did not work. */
-  change?: Answer;
+  change?: Switch;
   onClose: () => void;
   onChange: (wanted: SetModelRequest) => void;
   onTryAgain: () => void;
 }
 
-/** What this one chat uses. It shows a change only once the agent has made it. */
-export function ModelView({ session, choices, change, ...on }: ModelViewProps) {
+/** What this one chat uses. */
+export function ModelView({ session: known, choices, change, ...on }: ModelViewProps) {
   const insets = useScreenInsets();
   const colors = palette("dark");
   const { models = [], state = "loading", problem } = choices ?? {};
+  const session = known && asPicked(known, change?.wanted, models);
   const levels = models.find(({ id }) => id === session?.model)?.levels ?? [];
-  const isSending = change?.isSending === true;
   const failed = change?.problem ?? (state === "failed" ? problem : undefined);
   return (
     <View style={[styles.screen, { backgroundColor: colors["bg.canvas"], paddingTop: insets.top }]}>
@@ -64,11 +64,6 @@ export function ModelView({ session, choices, change, ...on }: ModelViewProps) {
         >
           Model and effort
         </Text>
-        {isSending ? (
-          <Text style={[typography("caption"), { color: colors["text.secondary"] }]}>
-            Changing…
-          </Text>
-        ) : null}
       </View>
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
@@ -93,7 +88,6 @@ export function ModelView({ session, choices, change, ...on }: ModelViewProps) {
                 <LevelPicker
                   levels={levels}
                   selected={session?.thinking}
-                  disabled={isSending}
                   onSelect={(thinking) => on.onChange({ thinking })}
                 />
               </>

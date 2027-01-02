@@ -1,5 +1,5 @@
 // What a new chat can be made of, and what is picked at first. Spec: PLAN.md M4-02.
-import type { Folder, ModelChoice, Session } from "@cockpit/protocol";
+import type { Folder, ModelChoice, Session, SetModelRequest } from "@cockpit/protocol";
 
 export interface Choices {
   state: "loading" | "ready" | "failed";
@@ -56,4 +56,16 @@ export function priceText({ isFree, price }: Pick<ModelChoice, "isFree" | "price
   if (isFree) return "Free";
   if (!price) return "Price not known";
   return `$${price.input} in, $${price.output} out per million tokens`;
+}
+
+/** A chat with the model and effort that were picked for it, before the agent has answered. */
+export function asPicked(
+  session: Session,
+  { model, thinking = session.thinking }: SetModelRequest = {},
+  models: ModelChoice[] = [],
+): Session {
+  if (!model) return { ...session, thinking };
+  const { name = model, levels = [] } = models.find(({ id }) => id === model) ?? {};
+  const level = thinking && levels.includes(thinking) ? thinking : undefined;
+  return { ...session, model, modelDisplay: name, thinking: level };
 }

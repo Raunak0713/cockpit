@@ -1,7 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import type { ModelChoice } from "@cockpit/protocol";
 import { session } from "../../../../packages/daemon/test/helpers/samples.ts";
-import { lastLevel, lastModel, matches, priceText, sortFolders, sortModels } from "./new-chat.ts";
+import {
+  asPicked,
+  lastLevel,
+  lastModel,
+  matches,
+  priceText,
+  sortFolders,
+  sortModels,
+} from "./new-chat.ts";
 
 const model = (id: string, extra: Partial<ModelChoice> = {}): ModelChoice => ({
   ...{ id, name: id, provider: "hub", isFree: false, levels: ["low", "high"] },
@@ -58,4 +66,16 @@ test("a price that isn't known is never called free", () => {
   expect(priceText(model("a"))).toBe("Price not known");
   const price = { input: 0.3, output: 1.2 };
   expect(priceText(model("a", { price }))).toBe("$0.3 in, $1.2 out per million tokens");
+});
+
+test("a picked model shows before the agent has answered, with an effort that it knows", () => {
+  const models = [model("a/big", { name: "Big", levels: ["low", "high"] }), model("a/old")];
+  const now = { ...chat(1, "/a", "a/old"), modelDisplay: "Old", thinking: "high" };
+  expect(asPicked(now)).toEqual(now);
+  expect(asPicked(now, { thinking: "low" }, models)).toEqual({ ...now, thinking: "low" });
+  const big = { ...now, model: "a/big", modelDisplay: "Big" };
+  expect(asPicked(now, { model: "a/big" }, models)).toEqual(big);
+  expect(asPicked(now, { model: "a/big", thinking: "max" }, models).thinking).toBeUndefined();
+  const unknown = { ...now, model: "a/x", modelDisplay: "a/x", thinking: undefined };
+  expect(asPicked(now, { model: "a/x" })).toEqual(unknown);
 });

@@ -7,12 +7,11 @@ export interface LevelPickerProps {
   /** As the agent names them. There can be seven. */
   levels: string[];
   selected?: string;
-  disabled?: boolean;
   onSelect: (level: string) => void;
 }
 
 /** How much the model thinks before it answers. */
-export function LevelPicker({ levels, selected, disabled = false, onSelect }: LevelPickerProps) {
+export function LevelPicker({ levels, selected, onSelect }: LevelPickerProps) {
   const colors = palette("dark");
   return (
     <View
@@ -27,7 +26,6 @@ export function LevelPicker({ levels, selected, disabled = false, onSelect }: Le
             accessibilityRole="radio"
             accessibilityLabel={`${levelName(level)} effort`}
             aria-checked={isPicked}
-            disabled={disabled}
             onPress={() => onSelect(level)}
             style={[
               styles.level,

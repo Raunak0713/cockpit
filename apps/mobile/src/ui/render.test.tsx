@@ -679,7 +679,17 @@ describe("screens", () => {
     );
     expect(show().split('aria-checked="true"').length - 1).toBe(1);
     expect(labels(show({ session: { ...used, model: "hub/small" } }))).not.toContain("Max effort");
-    expect(text(show({ change: { isSending: true } }))).toContain("Changing…");
+    // A pick shows at once, and nothing says that it is on its way.
+    const picked = show({ change: { isSending: true, wanted: { thinking: "low" } } });
+    expect(text(picked)).toBe(text(show()));
+    expect(picked).toMatch(
+      /aria-label="Low effort"[^>]*aria-checked="true"|aria-checked="true"[^>]*aria-label="Low effort"/,
+    );
+    expect(labels(show({ change: { isSending: true, wanted: { model: "hub/small" } } }))).toContain(
+      "Change model: Small",
+    );
+    const gone = conversation(pi.id, { change: { isSending: false, problem: "pi said no" } });
+    expect(text(gone)).toContain("pi said no");
     const refused = show({ change: { isSending: false, problem: "pi said no" } });
     expect(text(refused)).toContain("pi said no");
     const failed = { state: "failed" as const, problem: "No pi.", folders: [], models: [] };

@@ -862,18 +862,72 @@ describe("auto edits", () => {
   });
 });
 
-test("a model is changed once at a time, without asking who it is, and a problem is shown", async () => {
-  const { live, load, calls, asked, now, replies } = start();
-  await live.setModel("s_1", { model: "hub/free" });
-  await load();
-  calls.length = 0;
-  const wanted = { model: "hub/free", thinking: "low" };
-  const both = [live.setModel("s_1", wanted), live.setModel("s_1", { thinking: "max" })];
-  expect([now().switches, now().modes]).toEqual([{ s_1: { isSending: true } }, {}]);
-  await Promise.all(both);
-  expect(calls).toEqual([{ path: "/v1/sessions/s_1/model", body: wanted }]);
-  expect([asked, now().switches]).toEqual([[], {}]);
-  replies.model = async () => refusal("agent_unavailable", "pi said no.", 503);
-  await live.setModel("s_1", wanted);
-  expect(now().switches).toEqual({ s_1: { isSending: false, problem: "pi said no." } });
+describe("a model that is changed", () => {
+  const PATH = "/v1/sessions/s_1/model";
+
+  test("regression: is what the screens show at once, and nobody is asked who they are", async () => {
+    const { live, load, calls, asked, now, replies } = start();
+    await live.setModel("s_1", { model: "hub/free" });
+    await load();
+    calls.length = 0;
+    const wanted = { model: "hub/free", thinking: "low" };
+    const made = session("s_1", { ...wanted, modelDisplay: "Free" });
+    replies.model = async () => Response.json({ session: made });
+    const sent = live.setModel("s_1", wanted);
+    expect(now().switches).toEqual({ s_1: { isSending: true, wanted } });
+    expect(now().modes).toEqual({});
+    await sent;
+    expect(calls).toEqual([{ path: PATH, body: wanted }]);
+    expect([asked, now().switches]).toEqual([[], {}]);
+    // The answer counts, even if the line is slower.
+    expect(now().app.sessions.s_1).toMatchObject({ ...wanted, modelDisplay: "Free" });
+  });
+
+  test("goes back to what it was, and says why, if the agent refuses", async () => {
+    const { live, load, now, replies } = start();
+    await load();
+    const before = now().app.sessions.s_1;
+    replies.model = async () => refusal("agent_unavailable", "pi said no.", 503);
+    await live.setModel("s_1", { model: "hub/free" });
+    expect(now().switches).toEqual({ s_1: { isSending: false, problem: "pi said no." } });
+    expect(now().app.sessions.s_1).toEqual(before);
+    replies.model = async () => Response.json({ session: session() });
+    await live.setModel("s_1", { model: "hub/free" });
+    expect(now().switches).toEqual({});
+  });
+
+  test("can be changed again right away, and the last one counts", async () => {
+    const { live, load, calls, now, replies } = start();
+    await load();
+    calls.length = 0;
+    const gate = Promise.withResolvers<Response>();
+    replies.model = () => gate.promise;
+    const first = live.setModel("s_1", { model: "hub/free" });
+    await live.setModel("s_1", { thinking: "low" });
+    await live.setModel("s_1", { thinking: "max" });
+    const last = { model: "hub/free", thinking: "max" };
+    expect(now().switches).toEqual({ s_1: { isSending: true, wanted: last } });
+    replies.model = async () => Response.json({ session: session("s_1", last) });
+    // What was refused meanwhile isn't news any more.
+    gate.resolve(refusal("internal", "Broken.", 500));
+    await first;
+    expect(calls).toEqual([
+      { path: PATH, body: { model: "hub/free" } },
+      { path: PATH, body: last },
+    ]);
+    expect(now().switches).toEqual({});
+    expect(now().app.sessions.s_1).toMatchObject(last);
+  });
+
+  test("says nothing any more once the phone belongs to another Mac", async () => {
+    const { live, load, now, replies } = start();
+    await load();
+    const gate = Promise.withResolvers<Response>();
+    replies.model = () => gate.promise;
+    const sent = live.setModel("s_1", { thinking: "low" });
+    live.connect({ ...LOGIN, token: "new" });
+    gate.resolve(refusal("internal", "Broken.", 500));
+    await sent;
+    expect(now().switches).toEqual({});
+  });
 });
