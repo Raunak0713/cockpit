@@ -27,9 +27,9 @@ import {
   askText,
   chatContext,
   connectionText,
+  effortOf,
   isHighRisk,
   isShown,
-  modelText,
   needsValue,
   openLabel,
   riskText,
@@ -382,7 +382,10 @@ function Conversation({
         stopping={stop?.isSending}
         compact={keyboardOpen}
         draft={draft}
-        model={session.agent === "pi" ? modelText(session) : undefined}
+        {...(session.agent === "pi"
+          ? { model: session.modelDisplay ?? session.model ?? "Pick a model" }
+          : {})}
+        effort={effortOf(session)}
         onModel={() => {
           Keyboard.dismiss();
           on.onModel();

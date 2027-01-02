@@ -221,8 +221,9 @@ export const isShown = ({ kind, text = "Done", notice }: TimelineItem): boolean 
 export const levelName = (level: string): string =>
   `${level.charAt(0).toUpperCase()}${level.slice(1)}`;
 
-/** What answers in a chat. Without thinking there is no effort to speak of. */
-export function modelText({ model, modelDisplay, thinking }: Session): string {
-  const effort = thinking && thinking !== "off" ? levelName(thinking) : undefined;
-  return [modelDisplay ?? model ?? "Pick a model", effort].filter(Boolean).join(" · ");
-}
+/** How much the model of a chat thinks. Without thinking there is no effort to speak of. */
+export const effortOf = ({ thinking }: Session): string | undefined =>
+  thinking && thinking !== "off" ? levelName(thinking) : undefined;
+
+/** Without a note at the end, such as "(Free)". */
+export const shortModel = (name: string): string => name.replace(/\s*\([^()]*\)$/, "") || name;

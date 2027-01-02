@@ -9,6 +9,7 @@ import { CockpitMark } from "./CockpitMark.tsx";
 import { CodeBlock } from "./CodeBlock.tsx";
 import { Composer } from "./Composer.tsx";
 import { typography } from "./colors.ts";
+import { LevelPicker } from "./LevelPicker.tsx";
 import { NeedsYouCard } from "./NeedsYouCard.tsx";
 import { SectionHeader } from "./SectionHeader.tsx";
 import { SessionRow } from "./SessionRow.tsx";
@@ -240,8 +241,29 @@ export function DesignLab() {
         <CodeBlock mode={theme} code={"bun run migrate\nbun test --bail"} />
 
         <SectionHeader label="Message box" mode={theme} />
-        <Composer agent="pi" model="DeepSeek V4.1 Flash (Free) · High" compact mode={theme} />
-        <Composer agent="pi" model="Opus · Max" draft="And now the tests" running mode={theme} />
+        <Composer
+          agent="pi"
+          model="DeepSeek V4.1 Flash (Free)"
+          effort="High"
+          compact
+          mode={theme}
+        />
+        <Composer agent="pi" model="Opus 5" effort="Max" running mode={theme} />
+        <Composer
+          agent="pi"
+          model="Opus 5"
+          effort="Max"
+          draft="And now the tests, but only the ones for the new folder"
+          running
+          mode={theme}
+        />
+
+        <SectionHeader label="Effort" mode={theme} />
+        <LevelPicker
+          levels={["off", "minimal", "low", "medium", "high", "xhigh", "max"]}
+          selected="high"
+          onSelect={() => undefined}
+        />
 
         <SectionHeader label="Loading" mode={theme} />
         <SessionRowSkeleton mode={theme} />

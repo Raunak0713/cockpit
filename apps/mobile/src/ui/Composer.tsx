@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { palette, tokens } from "../theme/tokens.ts";
 import { agentMeta, typography } from "./colors.ts";
+import { shortModel } from "./copy.ts";
 import { Icon } from "./Icon.tsx";
 import { PressableScale } from "./PressableScale.tsx";
 import { useScreenInsets } from "./use-screen-insets.ts";
@@ -22,8 +23,9 @@ export interface ComposerProps {
   draft?: string;
   onDraft?: (text: string) => void;
   mode?: "dark" | "light";
-  /** What answers here, such as "Opus · High". A tap changes it. */
+  /** What answers here. A tap changes it. */
   model?: string;
+  effort?: string;
   onModel?: () => void;
   onSend?: (text: string, when: SendWhen) => void;
   onStop?: () => void;
@@ -46,6 +48,7 @@ export function Composer({
   onDraft,
   mode = "dark",
   model,
+  effort,
   onModel,
   onSend,
   onStop,
@@ -56,6 +59,7 @@ export function Composer({
   const insets = useScreenInsets();
   const [text, setText] = useState(draft);
   const [when, setWhen] = useState<SendWhen>("steer");
+  const soft = { color: colors["text.secondary"] };
   const canSend = text.trim() !== "";
   const write = (next: string) => {
     setText(next);
@@ -112,45 +116,44 @@ export function Composer({
             numberOfLines={1}
             style={[inputType, styles.input, { color: colors["text.primary"] }]}
           />
-          <View style={styles.tools}>
-            {model ? (
-              <PressableScale
-                accessibilityLabel={`Change model and effort: ${model}`}
-                onPress={onModel}
-                outerStyle={styles.modelOuter}
-                style={styles.model}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    typography("caption"),
-                    styles.modelText,
-                    { color: colors["text.secondary"] },
-                  ]}
-                >
-                  {model}
-                </Text>
-                <Icon name="down" color={colors["text.secondary"]} size={11} />
-              </PressableScale>
-            ) : null}
+          {model ? (
             <PressableScale
-              accessibilityLabel="Send"
-              disabled={!canSend}
-              dimDisabled={false}
-              onPress={send}
-              outerStyle={styles.sendOuter}
-              style={[
-                styles.send,
-                { backgroundColor: canSend ? colors["text.primary"] : colors["bg.surface3"] },
-              ]}
+              accessibilityLabel={`Change model and effort: ${[model, effort].filter(Boolean).join(", ")}`}
+              onPress={onModel}
+              outerStyle={styles.modelOuter}
+              style={styles.model}
             >
-              <Icon
-                name="up"
-                color={canSend ? colors["bg.canvas"] : colors["text.tertiary"]}
-                size={17}
-              />
+              {/* Typed text needs the room more than the name does. */}
+              {canSend && effort ? null : (
+                <Text numberOfLines={1} style={[typography("caption"), styles.name, soft]}>
+                  {shortModel(model)}
+                </Text>
+              )}
+              {effort ? (
+                <Text numberOfLines={1} style={[typography("caption"), styles.effort, soft]}>
+                  {effort}
+                </Text>
+              ) : null}
+              <Icon name="down" color={colors["text.secondary"]} size={11} />
             </PressableScale>
-          </View>
+          ) : null}
+          <PressableScale
+            accessibilityLabel="Send"
+            disabled={!canSend}
+            dimDisabled={false}
+            onPress={send}
+            outerStyle={styles.sendOuter}
+            style={[
+              styles.send,
+              { backgroundColor: canSend ? colors["text.primary"] : colors["bg.surface3"] },
+            ]}
+          >
+            <Icon
+              name="up"
+              color={canSend ? colors["bg.canvas"] : colors["text.tertiary"]}
+              size={17}
+            />
+          </PressableScale>
         </View>
         {running ? (
           <PressableScale
@@ -191,31 +194,35 @@ const styles = StyleSheet.create({
   },
   field: {
     flex: 1,
+    flexDirection: "row",
+    // The buttons stay at the bottom while a long message grows.
+    alignItems: "flex-end",
+    minHeight: 48,
     borderRadius: tokens.radius.input,
   },
   input: {
+    flex: 1,
+    minWidth: 0,
     maxHeight: 120,
-    paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 4,
-  },
-  tools: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
+    alignSelf: "center",
+    paddingLeft: 18,
+    paddingVertical: 12,
   },
   modelOuter: {
-    flexShrink: 1,
+    maxWidth: "50%",
   },
   model: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    minHeight: 44,
-    paddingLeft: 18,
-    paddingRight: 6,
+    height: 48,
+    paddingLeft: 10,
+    paddingRight: 4,
   },
-  modelText: {
+  effort: {
+    flexShrink: 0,
+  },
+  name: {
     flexShrink: 1,
   },
   sendOuter: {

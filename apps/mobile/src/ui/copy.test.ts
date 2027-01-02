@@ -10,11 +10,11 @@ import {
   canAlwaysAllow,
   chatContext,
   connectionText,
+  effortOf,
   formatDuration,
   inboxHeadline,
   inboxTop,
   isHighRisk,
-  modelText,
   needsValue,
   openLabel,
   outboxText,
@@ -22,6 +22,7 @@ import {
   plural,
   riskText,
   sessionLine,
+  shortModel,
   sortedRisks,
   startLabel,
   toolSummary,
@@ -235,12 +236,16 @@ describe("session text", () => {
     expect(chatContext({ ...session, repo: undefined, title: "shop", cwd: "/shop" })).toBe("");
   });
 
-  test("the model goes by its name, with the effort if it thinks", () => {
-    expect(modelText(session)).toBe("Pick a model");
-    expect(modelText({ ...session, model: "m", thinking: "off" })).toBe("m");
-    expect(modelText({ ...session, model: "m", modelDisplay: "Model M", thinking: "max" })).toBe(
-      "Model M · Max",
-    );
+  test("the effort is only there if the model thinks", () => {
+    expect(effortOf(session)).toBeUndefined();
+    expect(effortOf({ ...session, thinking: "off" })).toBeUndefined();
+    expect(effortOf({ ...session, thinking: "max" })).toBe("Max");
+  });
+
+  test("a short model name has no note at its end", () => {
+    expect(shortModel("DeepSeek V4.1 Flash (Free)")).toBe("DeepSeek V4.1 Flash");
+    expect(shortModel("Opus (new) 5")).toBe("Opus (new) 5");
+    expect(shortModel("(Free)")).toBe("(Free)");
   });
 
   test("the start button says what will start", () => {

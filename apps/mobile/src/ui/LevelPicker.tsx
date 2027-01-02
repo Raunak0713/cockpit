@@ -15,7 +15,10 @@ export interface LevelPickerProps {
 export function LevelPicker({ levels, selected, disabled = false, onSelect }: LevelPickerProps) {
   const colors = palette("dark");
   return (
-    <View accessibilityRole="radiogroup" style={styles.levels}>
+    <View
+      accessibilityRole="radiogroup"
+      style={[styles.levels, { backgroundColor: colors["bg.surface"] }]}
+    >
       {levels.map((level) => {
         const isPicked = level === selected;
         return (
@@ -28,10 +31,12 @@ export function LevelPicker({ levels, selected, disabled = false, onSelect }: Le
             onPress={() => onSelect(level)}
             style={[
               styles.level,
-              { backgroundColor: isPicked ? colors["bg.surface3"] : colors["bg.surface"] },
+              { backgroundColor: isPicked ? colors["bg.surface3"] : "transparent" },
             ]}
           >
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
               style={[
                 typography("caption"),
                 styles.strong,
@@ -50,16 +55,18 @@ export function LevelPicker({ levels, selected, disabled = false, onSelect }: Le
 const styles = StyleSheet.create({
   levels: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
+    borderRadius: tokens.radius.card,
+    padding: 3,
   },
   level: {
-    minWidth: 64,
+    // Each is as wide as its name needs, and they share what is left. So seven fit in one row.
+    flexGrow: 1,
+    flexShrink: 1,
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 16,
-    borderRadius: tokens.radius.pill,
+    paddingHorizontal: 4,
+    borderRadius: tokens.radius.card - 3,
   },
   strong: {
     fontWeight: "600",

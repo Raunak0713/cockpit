@@ -16,6 +16,7 @@ import {
 import type { OutMessage } from "../state/outbox.ts";
 import { applyEvents, initialState, pendingApprovalForSession } from "../state/reducer.ts";
 import { type InboxState, inboxState } from "../state/selectors.ts";
+import type { ComposerProps } from "./Composer.tsx";
 import type { ModelViewProps } from "./ModelScreen.tsx";
 import type { NewSessionViewProps } from "./NewSessionScreen.tsx";
 import type { RulesViewProps } from "./RulesScreen.tsx";
@@ -456,6 +457,15 @@ describe("session parts", () => {
     expect(html(<Composer agent="pi" draft="half a" />)).toContain("half a");
   });
 
+  test("the model makes room for what is typed, and its effort stays", () => {
+    const show = (props: Partial<ComposerProps>) =>
+      text(html(<Composer agent="pi" model="Big (Free)" effort="Max" {...props} />));
+    expect(show({})).toContain("|Big|Max|");
+    expect(show({ draft: "Fix it" })).toContain("Max");
+    expect(show({ draft: "Fix it" })).not.toContain("Big");
+    expect(show({ draft: "Fix it", effort: undefined })).toContain("Big");
+  });
+
   test("regression: the text in the message box sat too low", () => {
     // iOS puts all the extra height of a line above its text.
     const [box = ""] = html(<Composer agent="pi" />).match(/<textarea[^>]*>/) ?? [];
@@ -642,7 +652,7 @@ describe("screens", () => {
     if (!pi) throw new Error("no sample session");
     const used = { ...pi, model: "a/big", modelDisplay: "Big", thinking: "max" };
     const chat = conversation(pi.id, { session: used });
-    expect(labels(chat)).toContain("Change model and effort: Big · Max");
+    expect(labels(chat)).toContain("Change model and effort: Big, Max");
     expect(text(chat).split("Big").length - 1).toBe(1);
     const codex = conversation(pi.id, { session: { ...used, agent: "codex" } });
     expect(text(codex)).not.toContain("Big");
@@ -886,6 +896,6 @@ describe("screens", () => {
 
   test("the design lab draws every part", () => {
     expect(text(html(<DesignLab />))).toContain("Review first");
-    expect(labels(html(<DesignLab />))).toContain("Change model and effort: Opus · Max");
+    expect(labels(html(<DesignLab />))).toContain("Change model and effort: Opus 5, Max");
   });
 });
