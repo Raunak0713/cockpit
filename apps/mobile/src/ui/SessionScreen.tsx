@@ -224,8 +224,10 @@ function Conversation({
             </Text>
           ) : null}
         </View>
-        {/* Waiting and running already have their own line above the message box. */}
-        {session.status === "needs_you" || (running && session.lastLine) ? null : (
+        {/* Waiting and running have their own line above the message box, and idle is no news. */}
+        {session.status === "idle" ||
+        session.status === "needs_you" ||
+        (running && session.lastLine) ? null : (
           <StatusChip status={session.status} />
         )}
         {session.agent === "pi" ? (
@@ -237,14 +239,25 @@ function Conversation({
             onPress={() => on.onAutoEdits(!isAuto)}
             style={styles.mode}
           >
-            <Text
+            <View
               style={[
-                typography("caption"),
-                { color: isAuto ? colors["status.running"] : colors["text.tertiary"] },
+                styles.pill,
+                {
+                  backgroundColor: isAuto
+                    ? withAlpha(colors["status.running"], 0.18)
+                    : colors["bg.surface2"],
+                },
               ]}
             >
-              {isAuto ? "Auto edits" : "Asks first"}
-            </Text>
+              <Text
+                style={[
+                  typography("caption"),
+                  { color: isAuto ? colors["status.running"] : colors["text.primary"] },
+                ]}
+              >
+                {isAuto ? "Auto edits" : "Asks first"}
+              </Text>
+            </View>
           </PressableScale>
         ) : null}
       </View>
@@ -518,7 +531,11 @@ const styles = StyleSheet.create({
   mode: {
     minHeight: 44,
     justifyContent: "center",
-    paddingHorizontal: 8,
+  },
+  pill: {
+    borderRadius: tokens.radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
   backButton: {
     width: 44,

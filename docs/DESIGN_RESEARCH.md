@@ -193,3 +193,10 @@ things, and `TRUSTED ONCE` before anything was trusted.
     every colour is a pastel: lime `#D8E8A6`, blue `#AFCBE6`, coral `#EE9F8E`. Each agent has a faint
     tint behind its logo: rose for pi, lavender for Codex, peach for Claude. The pi logo is the
     unchanged one-colour file from its press kit (pi.dev/press-kit). Rule 8 still applies.
+11. **The answer is the loudest thing in a chat.** What an agent did on its way is one quiet line per
+    step, without a card. Tap it to see the output. Only a failure shows its output by itself. A time
+    under a second isn't shown, and neither is "Idle".
+12. **A chat wears its agent's colour.** Your bubbles and the code in an answer have the tint of the
+    agent: rose, lavender or peach. Nothing else does.
+13. **Only code sits in a box.** Code keeps its lines and scrolls sideways. Plain text in a code block
+    wraps, so that all of it can be read.

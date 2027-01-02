@@ -666,6 +666,21 @@ describe("screens", () => {
     expect(sending).not.toContain("Allow once");
   });
 
+  test("the top of a chat only says how it is when that is news", () => {
+    const show = (status: Session["status"]) =>
+      labels(
+        conversation("s_pi_migrate", { session: { ...session, lastLine: undefined, status } }),
+      );
+    expect(show("idle").some((label) => label.startsWith("Status"))).toBe(false);
+    for (const [status, word] of [
+      ["running", "Running"],
+      ["error", "Error"],
+      ["closed", "Closed"],
+    ] as const) {
+      expect(show(status)).toContain(`Status: ${word}`);
+    }
+  });
+
   test("messages that were not read yet say how they are doing", () => {
     const message = (state: OutMessage["state"], problem?: string): OutMessage => ({
       ...{ clientMsgId: state, sessionId: "s", text: `text ${state}`, disposition: "auto" },
