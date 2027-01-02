@@ -1330,7 +1330,7 @@ fake agent you control. No phone and no AI cost.
 - **Goal:** the approval sheet is trustworthy.
 - **Size:** M
 - **Depends on:** M2-07
-- **Files:** `app/approval/[id].tsx`, `ApprovalSheet.tsx`, `RiskChip.tsx`
+- **Files:** `app/approval/[id].tsx`, `ApprovalSheet.tsx`, `copy.ts` (risk wording)
 - **Steps:**
   1. Load the approval by ID. Show "already answered" if it is closed, with the outcome.
   2. Add a view for each kind: command, file change with diff, confirm, select, text, editor and

@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
-import { palette } from "../theme/tokens.ts";
+import { palette, tokens } from "../theme/tokens.ts";
 import { typography } from "./colors.ts";
 
 export interface CodeBlockProps {
@@ -9,27 +9,17 @@ export interface CodeBlockProps {
   label?: string;
 }
 
-export function CodeBlock({
-  code,
-  mode = "dark",
-  maxLines = 12,
-  label = "$ COMMAND",
-}: CodeBlockProps) {
+export function CodeBlock({ code, mode = "dark", maxLines = 12, label }: CodeBlockProps) {
   const colors = palette(mode);
   const lines = code.split("\n");
   const clamped = lines.slice(0, maxLines).join("\n");
   const truncated = lines.length > maxLines;
   return (
-    <View
-      style={[
-        styles.block,
-        { backgroundColor: colors["bg.canvas"], borderColor: colors["border.hairline"] },
-      ]}
-    >
-      <View style={[styles.header, { borderBottomColor: colors["border.hairline"] }]}>
-        <Text style={[typography("chip"), { color: colors["status.needsYou"] }]}>{label}</Text>
-      </View>
-      <Text selectable style={[styles.text, typography("code"), { color: colors["text.primary"] }]}>
+    <View style={[styles.block, { backgroundColor: colors["bg.surface"] }]}>
+      {label ? (
+        <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>{label}</Text>
+      ) : null}
+      <Text selectable style={[typography("code"), { color: colors["text.primary"] }]}>
         {clamped}
         {truncated ? "\n…" : ""}
       </Text>
@@ -39,15 +29,8 @@ export function CodeBlock({
 
 const styles = StyleSheet.create({
   block: {
-    borderWidth: 1,
-  },
-  header: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderBottomWidth: 1,
-  },
-  text: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: tokens.radius.card,
+    padding: 14,
+    gap: 6,
   },
 });

@@ -1,8 +1,8 @@
 import type { SessionStatus } from "@cockpit/protocol";
 import { StyleSheet, Text, View } from "react-native";
-import { palette } from "../theme/tokens.ts";
-import { statusMeta, typography, withAlpha } from "./colors.ts";
-import { PulseDot } from "./PulseDot.tsx";
+import { palette, tokens } from "../theme/tokens.ts";
+import { ActivityBars } from "./ActivityBars.tsx";
+import { statusMeta, typography } from "./colors.ts";
 
 export interface StatusChipProps {
   status: SessionStatus;
@@ -10,35 +10,24 @@ export interface StatusChipProps {
   mode?: "dark" | "light";
 }
 
+/** Status in words. Only "needs you" gets a filled background. */
 export function StatusChip({ status, label, mode = "dark" }: StatusChipProps) {
   const colors = palette(mode);
   const meta = statusMeta(status);
-  const text = (label ?? meta.label).toUpperCase();
-  const muted = status === "idle" || status === "closed";
+  const text = label ?? meta.label;
   const urgent = status === "needs_you";
-  const color = urgent
-    ? colors["primary.fg"]
-    : muted
-      ? colors["text.tertiary"]
-      : colors[meta.colorKey];
-  const border = urgent
-    ? colors["status.needsYou"]
-    : muted
-      ? colors["border.hairline"]
-      : withAlpha(colors[meta.colorKey].startsWith("#") ? colors[meta.colorKey] : "#F5F2E8", 0.45);
+  const color = urgent ? colors["primary.fg"] : colors[meta.colorKey];
   return (
     <View
+      accessible
       accessibilityLabel={`Status: ${text}`}
       style={[
         styles.chip,
-        {
-          backgroundColor: urgent ? colors["status.needsYou"] : "transparent",
-          borderColor: border,
-        },
+        urgent ? [styles.urgent, { backgroundColor: colors["primary.bg"] }] : null,
       ]}
     >
-      {urgent ? null : <PulseDot color={color} size={5} pulse={meta.pulse} />}
-      <Text style={[typography("chip"), styles.label, { color }]}>{text}</Text>
+      {meta.pulse ? <ActivityBars color={color} size={12} /> : null}
+      <Text style={[typography("caption"), styles.label, { color }]}>{text}</Text>
     </View>
   );
 }
@@ -47,14 +36,15 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    alignSelf: "flex-start",
+    alignSelf: "center",
     gap: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 2,
-    borderWidth: 1,
+    borderRadius: tokens.radius.pill,
+  },
+  urgent: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
   label: {
-    letterSpacing: 1,
+    fontWeight: "600",
   },
 });

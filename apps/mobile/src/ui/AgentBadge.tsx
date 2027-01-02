@@ -2,17 +2,18 @@ import type { AgentKind } from "@cockpit/protocol";
 import { StyleSheet, View } from "react-native";
 import { palette } from "../theme/tokens.ts";
 import { AgentLogo } from "./AgentLogo.tsx";
+import { agentMeta, withAlpha } from "./colors.ts";
 
 export interface AgentBadgeProps {
   agent: AgentKind;
-  size?: 20 | 28 | 40;
+  size?: 20 | 28 | 32 | 40;
   live?: boolean;
   mode?: "dark" | "light";
 }
 
-/** Square logo tile using the real agent brand mark. */
+/** Logo tile using the real agent brand mark. */
 export function AgentBadge({ agent, size = 28, live = false, mode = "dark" }: AgentBadgeProps) {
-  const colors = palette(mode);
+  const accent = palette(mode)[agentMeta(agent).accentKey];
   return (
     <View
       accessibilityLabel={`${agent} agent${live ? ", active" : ""}`}
@@ -21,24 +22,13 @@ export function AgentBadge({ agent, size = 28, live = false, mode = "dark" }: Ag
         {
           width: size,
           height: size,
-          backgroundColor: "#101010",
-          borderColor: colors["border.strong"],
+          borderRadius: size * 0.28,
+          backgroundColor: withAlpha(accent, 0.2),
+          borderColor: withAlpha(accent, 0.3),
         },
       ]}
     >
-      <AgentLogo agent={agent} size={Math.round(size * 0.68)} mode={mode} />
-      {live ? (
-        <View
-          style={[
-            styles.live,
-            {
-              backgroundColor: colors["status.needsYou"],
-              width: Math.max(5, size * 0.19),
-              height: Math.max(5, size * 0.19),
-            },
-          ]}
-        />
-      ) : null}
+      <AgentLogo agent={agent} size={Math.round(size * 0.6)} mode={mode} />
     </View>
   );
 }
@@ -48,11 +38,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderRadius: 2,
-  },
-  live: {
-    position: "absolute",
-    top: -3,
-    right: -3,
   },
 });

@@ -11,7 +11,7 @@ export interface SkeletonProps {
 export function Skeleton({
   width = "100%",
   height = 14,
-  radius = 0,
+  radius = 6,
   mode = "dark",
 }: SkeletonProps) {
   const colors = palette(mode);
@@ -29,19 +29,12 @@ export function Skeleton({
 }
 
 export function SessionRowSkeleton({ mode = "dark" }: { mode?: "dark" | "light" }) {
-  const colors = palette(mode);
   return (
-    <View
-      style={[
-        styles.row,
-        { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] },
-      ]}
-    >
-      <Skeleton width={28} height={28} mode={mode} />
+    <View style={styles.row}>
+      <Skeleton width={40} height={40} radius={11} mode={mode} />
       <View style={styles.lines}>
         <Skeleton width="60%" height={12} mode={mode} />
         <Skeleton width="85%" height={10} mode={mode} />
-        <Skeleton width="40%" height={9} mode={mode} />
       </View>
     </View>
   );
@@ -50,9 +43,8 @@ export function SessionRowSkeleton({ mode = "dark" }: { mode?: "dark" | "light" 
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
-    gap: 12,
-    padding: 14,
-    borderWidth: 1,
+    gap: 14,
+    paddingVertical: 14,
   },
   lines: {
     flex: 1,

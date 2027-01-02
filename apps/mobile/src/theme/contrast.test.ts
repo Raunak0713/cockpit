@@ -39,6 +39,9 @@ describe("design token contrast floors", () => {
     ["text.primary", "bg.surface2"],
     ["text.secondary", "bg.surface"],
     ["text.secondary", "bg.surface2"],
+    ["text.tertiary", "bg.canvas"],
+    ["text.tertiary", "bg.surface"],
+    ["text.tertiary", "bg.surface2"],
     ["danger.fg", "bg.surface"],
   ];
   const brandPairs: Array<[keyof ColorTokens, keyof ColorTokens]> = [

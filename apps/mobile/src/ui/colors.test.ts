@@ -41,10 +41,10 @@ describe("ui colour helpers", () => {
 
   test("typography helper maps token roles including mono", () => {
     expect(typography("largeTitle")).toEqual({
-      fontSize: 40,
-      lineHeight: 42,
+      fontSize: 36,
+      lineHeight: 40,
       fontWeight: "800",
-      letterSpacing: -1.4,
+      letterSpacing: -1.2,
       fontFamily: undefined,
     });
     expect(typography("code").fontFamily).toBe("Menlo");

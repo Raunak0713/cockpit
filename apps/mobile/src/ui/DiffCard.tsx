@@ -3,6 +3,13 @@ import { StyleSheet, Text, View } from "react-native";
 import { palette } from "../theme/tokens.ts";
 import { typography } from "./colors.ts";
 
+/** File name first, because on a phone the folder is what gets cut. */
+export function splitPath(path: string): { name: string; folder: string } {
+  const at = path.lastIndexOf("/");
+  return { name: path.slice(at + 1), folder: at > 0 ? path.slice(0, at) : "" };
+}
+
+/** Changed files as plain rows. Sits inside a tool card. */
 export function DiffCard({
   diff,
   mode = "dark",
@@ -11,78 +18,49 @@ export function DiffCard({
   mode?: "dark" | "light";
 }) {
   const colors = palette(mode);
-  const additions = diff.additions ?? diff.files.reduce((sum, f) => sum + f.additions, 0);
-  const deletions = diff.deletions ?? diff.files.reduce((sum, f) => sum + f.deletions, 0);
-  const total = Math.max(1, additions + deletions);
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] },
-      ]}
-    >
-      <View style={styles.header}>
-        <Text style={[typography("chip"), { color: colors["text.primary"] }]}>
-          DIFF / {String(diff.files.length).padStart(2, "0")} FILES
-        </Text>
-        <Text style={[typography("chip"), { color: colors["diff.add.fg"] }]}>+{additions}</Text>
-        <Text style={[typography("chip"), { color: colors["diff.del.fg"] }]}>−{deletions}</Text>
-      </View>
-      <View style={styles.bar}>
-        <View
-          style={{
-            width: `${Math.round((additions / total) * 100)}%`,
-            backgroundColor: colors["diff.add.fg"],
-          }}
-        />
-        <View style={{ flex: 1, backgroundColor: colors["diff.del.fg"] }} />
-      </View>
-      {diff.files.map((file) => (
-        <View
-          key={file.path}
-          style={[styles.fileRow, { borderTopColor: colors["border.hairline"] }]}
-        >
-          <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>M</Text>
-          <Text
-            numberOfLines={1}
-            style={[styles.path, typography("codeSmall"), { color: colors["text.secondary"] }]}
+    <View style={styles.list}>
+      {diff.files.map((file) => {
+        const { name, folder } = splitPath(file.path);
+        return (
+          <View
+            key={file.path}
+            accessible
+            accessibilityLabel={`${file.path}, ${file.additions} added, ${file.deletions} removed`}
+            style={styles.row}
           >
-            {file.path}
-          </Text>
-          <Text style={[typography("codeSmall"), { color: colors["diff.add.fg"] }]}>
-            +{file.additions}
-          </Text>
-          <Text style={[typography("codeSmall"), { color: colors["diff.del.fg"] }]}>
-            −{file.deletions}
-          </Text>
-        </View>
-      ))}
+            <Text
+              numberOfLines={1}
+              style={[typography("codeSmall"), styles.path, { color: colors["text.tertiary"] }]}
+            >
+              <Text style={{ color: colors["text.primary"] }}>{name}</Text>
+              {folder ? `  ${folder}` : ""}
+            </Text>
+            {file.additions > 0 ? (
+              <Text style={[typography("codeSmall"), { color: colors["diff.add.fg"] }]}>
+                +{file.additions}
+              </Text>
+            ) : null}
+            {file.deletions > 0 ? (
+              <Text style={[typography("codeSmall"), { color: colors["diff.del.fg"] }]}>
+                −{file.deletions}
+              </Text>
+            ) : null}
+          </View>
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderWidth: 1,
+  list: {
+    gap: 6,
   },
-  header: {
+  row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  bar: {
-    flexDirection: "row",
-    height: 3,
-  },
-  fileRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderTopWidth: 1,
   },
   path: {
     flex: 1,

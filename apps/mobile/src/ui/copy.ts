@@ -1,0 +1,146 @@
+import type { AgentKind, Approval, Session, TimelineItem } from "@cockpit/protocol";
+import { agentMeta } from "./colors.ts";
+
+/** A stray tap must not approve something, so Allow ignores taps this long after the sheet opens. */
+export const ALLOW_GUARD_MS = 600;
+/** How long Allow has to be held for a high-risk request. */
+export const HOLD_TO_ALLOW_MS = 900;
+
+export interface Headline {
+  title: string;
+  detail: string;
+}
+
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** The top of the inbox answers one question: does anything need me? */
+export function inboxHeadline(counts: {
+  needsYou: number;
+  running: number;
+  agentsReady: number;
+}): Headline {
+  const { needsYou, running, agentsReady } = counts;
+  const agents = agentsReady === 0 ? "No agents ready" : `${plural(agentsReady, "agent")} ready`;
+  if (needsYou > 0) {
+    return {
+      title: `${needsYou} waiting on you`,
+      detail: running > 0 ? `${running} still running · ${agents}` : agents,
+    };
+  }
+  if (running > 0) return { title: `${running} running`, detail: `Nothing needs you · ${agents}` };
+  return { title: "All quiet", detail: `Nothing needs you · ${agents}` };
+}
+
+export type Risk = Approval["risk"][number];
+
+const RISK_TEXT: Record<Risk, string> = {
+  runs_command: "Runs a command on your Mac",
+  writes_files: "Changes files in the repo",
+  network: "Uses the network",
+  destructive: "Can delete or overwrite work",
+  outside_repo: "Reaches outside the repo",
+  opaque: "Cockpit can't tell what this does",
+};
+
+/** Most serious first, so the line you read first is the one that matters. */
+const RISK_ORDER: Risk[] = [
+  "destructive",
+  "opaque",
+  "outside_repo",
+  "network",
+  "writes_files",
+  "runs_command",
+];
+
+export function riskText(risk: Risk): string {
+  return RISK_TEXT[risk];
+}
+
+export function sortedRisks(approval: Pick<Approval, "risk" | "destructive">): Risk[] {
+  const risks = new Set(approval.risk);
+  if (approval.destructive) risks.add("destructive");
+  return RISK_ORDER.filter((risk) => risks.has(risk));
+}
+
+export function isHighRisk(approval: Pick<Approval, "risk" | "destructive">): boolean {
+  const risks = sortedRisks(approval);
+  return risks.includes("destructive") || risks.includes("opaque");
+}
+
+export function canAlwaysAllow(
+  approval: Pick<Approval, "risk" | "destructive" | "allowAlways">,
+): boolean {
+  return approval.allowAlways === true && !isHighRisk(approval);
+}
+
+export function allowIsReady(openedAt: number, now: number): boolean {
+  return now - openedAt >= ALLOW_GUARD_MS;
+}
+
+const ASK_TEXT: Partial<Record<Approval["kind"], string>> = {
+  command: "wants to run a command",
+  file_change: "wants to change files",
+  permissions: "wants more access",
+};
+
+export function askText(approval: Pick<Approval, "agent" | "kind">): string {
+  return `${agentMeta(approval.agent).label} ${ASK_TEXT[approval.kind] ?? "has a question"}`;
+}
+
+export function formatDuration(ms: number): string {
+  if (ms < 1000) return `${Math.max(0, Math.round(ms))}ms`;
+  const seconds = ms / 1000;
+  if (seconds < 10) return `${Number(seconds.toFixed(1))}s`;
+  const whole = Math.round(seconds);
+  if (whole < 60) return `${whole}s`;
+  return `${Math.floor(whole / 60)}m ${whole % 60}s`;
+}
+
+/** The second line of a session row: where it is, then what it is doing. */
+export function sessionLine(
+  session: Pick<Session, "repo" | "lastLine" | "error" | "pendingApprovalId">,
+): string {
+  const doing = session.pendingApprovalId
+    ? "Waiting for your answer"
+    : (session.error ?? session.lastLine ?? "No activity yet");
+  return session.repo ? `${session.repo.name} · ${doing}` : doing;
+}
+
+export function sessionContext(session: Session): string {
+  return [
+    session.repo?.name,
+    session.repo?.branch,
+    session.modelDisplay ?? session.model,
+    typeof session.contextPct === "number"
+      ? `${Math.round(session.contextPct)}% context`
+      : undefined,
+  ]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+}
+
+export interface ToolSummary {
+  title: string;
+  detail?: string;
+  /** Right edge: how long it took, or that it failed. */
+  meta: string;
+  failed: boolean;
+}
+
+export function toolSummary(item: TimelineItem): ToolSummary {
+  const failed = item.status === "error" || item.tool?.isError === true;
+  const time = typeof item.durationMs === "number" ? formatDuration(item.durationMs) : "";
+  return {
+    title: item.tool?.title ?? "Tool call",
+    // The file list below a diff already says what the subtitle would.
+    detail: item.diff ? undefined : item.tool?.subtitle,
+    meta: failed ? "Failed" : item.status === "streaming" ? "" : time,
+    failed,
+  };
+}
+
+export function startLabel(agent: AgentKind, repo: string): string {
+  return `Start ${agentMeta(agent).label} in ${repo}`;
+}

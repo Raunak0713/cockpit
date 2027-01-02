@@ -123,3 +123,72 @@ hairline rules, alert strips), **#5 SNAB** (hard 1px black/white borders, tabula
   square selectable tiles (selected = lime border + black inverse), full-width black/lime `START`.
 - **Design Lab:** paper/ink/lime swatch table (numbers + hex), type specimen, components on flat
   panels.
+
+---
+
+# Second round (January 2027): **"Your Turn"**
+
+The first round chose the look: near-black, bone, one acid lime, flat panels, mono details. That stays.
+This round asks why popular apps feel easier to use than ours, and fixes that.
+
+## What was studied
+
+App Store screenshots of 28 apps, looked at side by side: Linear, GitHub, ChatGPT, Claude, Flighty,
+Things 3, Superhuman, Revolut, Robinhood, Cash App, Telegram, Uber, Airbnb, Duolingo, Notion, Spotify,
+Tide Guide, Copilot Money, Perplexity, Nothing X, CARROT Weather, Strava, WHOOP, Slack, Termius,
+Moonlitt, Sozoro (also a remote for coding agents) and Halide. Marketing screenshots show a team's best
+screens, not every state, so this says little about their errors and empty screens.
+
+Articles:
+
+- [Linear, design refresh](https://linear.app/now/behind-the-latest-design-refresh): things that only
+  help you find your way should recede. Fewer separators, softer borders, warmer greys.
+- [Linear, mobile redesign](https://linear.app/changelog/2025-10-16-mobile-app-redesign): core actions
+  sit in a toolbar at the bottom.
+- [Apple on Flighty](https://developer.apple.com/news/?id=970ncww4): "boringly obvious" status, one
+  line per item, like an airport board.
+- [Superhuman, mobile redesign](https://blog.superhuman.com/we-redesigned-superhuman-mail-for-ios-and-android/):
+  larger type, higher contrast, and no important action hidden behind a gesture.
+- [Approving agents from a phone](https://codeongrass.com/blog/approve-deny-coding-agent-action-mobile/):
+  show the agent, the repo and the exact command, and let a denial carry a message.
+- [Nothing on its type](https://nothing.community/d/61774-nothing-os-evolution): character type is used
+  on purpose in a few places, and a plain face does the reading work.
+- [AWS on approval tiers](https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec04-bp02.html):
+  friction should follow the consequence of an action, or people approve by reflex.
+
+## What they share, and what we did instead
+
+| Pattern | Seen in | Cockpit before |
+|---|---|---|
+| The top of the screen answers one question | Flighty, Cash App, Robinhood | A logo, four counters, tabs and section counts, all repeating the same numbers |
+| The accent colour means one thing | Robinhood, Nothing X, Uber | Lime marked the agent count, badges, tabs, results and the cursor as well as requests |
+| Capital mono labels are rare | Nothing X, Halide | Nearly every label |
+| Main action in thumb reach | Things 3, GitHub, Sozoro, Telegram | Start sat at the end of a scrolling form |
+| Structure from space, not lines | Linear, Things 3 | Boxes in boxes, section rules, and grid lines drawn behind the text |
+| One-line header in a conversation | Telegram, ChatGPT, Superhuman | A header about a quarter of the screen tall, which cut off the first message |
+| Time at the right edge of a row | Slack, GitHub, Superhuman | A status box there, which cut titles short |
+
+Two labels were also misleading. The approval sheet said `READ ONLY` above a command that changes
+things, and `TRUSTED ONCE` before anything was trusted.
+
+## Rules that replace the first round where they differ
+
+1. **Lime means "your turn".** Only a request waiting for you, and the button that answers or starts
+   something, may be lime. Running is soft blue and moves. Finished is grey.
+2. **People read sentences, machines write mono.** Interface text is sentence case in the system font.
+   Mono is only for commands, paths, counts and durations.
+3. **The headline is the status.** "1 waiting on you", "2 running", "All quiet". No dashboard of counters.
+4. **Friction follows risk.** Ordinary requests take one tap. Destructive ones, and ones Cockpit can't
+   read, can't be allowed from the inbox, and on the sheet Allow has to be held. Allow also ignores
+   taps for 600 ms after the sheet opens.
+5. **Say what the button does.** "Start pi in crypt", not "Start". Risks are sentences, not tags.
+6. **Bottom of the screen for action, top for orientation.** Every control is at least 44 points tall.
+7. **Softer corners, still flat.** 12 on cards, 20 on sheets, round on controls. No gradients, glows,
+   blur or shadows. No lines behind content.
+8. **All text meets 4.5:1**, including the quietest grey, which did not before.
+9. **One signature movement.** Three small bars rise and fall while an agent works. They stand still
+   when the phone asks for reduced motion.
+10. **Soft on the eyes (owner's choice, January 2027).** This replaces the neon palette of both rounds.
+    The background is a warm charcoal instead of near-black, text is cream instead of near-white, and
+    every colour is a pastel: lime `#D8E8A6`, blue `#AFCBE6`, coral `#EE9F8E`. Each agent has a faint
+    tint behind its logo: rose for pi, lavender for Codex, peach for Claude. Rule 8 still applies.

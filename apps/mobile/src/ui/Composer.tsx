@@ -1,21 +1,31 @@
 import type { AgentKind } from "@cockpit/protocol";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { palette } from "../theme/tokens.ts";
-import { typography } from "./colors.ts";
+import { palette, tokens } from "../theme/tokens.ts";
+import { agentMeta, typography } from "./colors.ts";
+import { Icon } from "./Icon.tsx";
 import { PressableScale } from "./PressableScale.tsx";
+import { useScreenInsets } from "./use-screen-insets.ts";
+
+export type SendWhen = "steer" | "follow_up";
 
 export interface ComposerProps {
   agent: AgentKind;
   running?: boolean;
   compact?: boolean;
   mode?: "dark" | "light";
-  onSend?: () => void;
+  onSend?: (text: string, when: SendWhen) => void;
   onStop?: () => void;
   onFocus?: () => void;
   onBlur?: () => void;
 }
 
+const WHEN: Array<{ key: SendWhen; label: string }> = [
+  { key: "steer", label: "Send now" },
+  { key: "follow_up", label: "After this run" },
+];
+
+/** Send and Stop are separate buttons, so a running agent can be steered as well as stopped. */
 export function Composer({
   agent,
   running = false,
@@ -27,80 +37,88 @@ export function Composer({
   onBlur,
 }: ComposerProps) {
   const colors = palette(mode);
-  const [sendMode, setSendMode] = useState<"steer" | "follow_up">("steer");
+  const insets = useScreenInsets();
+  const [text, setText] = useState("");
+  const [when, setWhen] = useState<SendWhen>("steer");
+  const canSend = text.trim() !== "";
+  const send = () => {
+    if (!canSend) return;
+    onSend?.(text.trim(), when);
+    setText("");
+  };
   return (
-    <View
-      style={[
-        styles.wrap,
-        { backgroundColor: colors["bg.canvas"], borderTopColor: colors["border.strong"] },
-        compact ? styles.wrapCompact : null,
-      ]}
-    >
-      {running ? (
-        <View style={styles.segmentRow}>
-          <View style={[styles.segments, { borderColor: colors["border.hairline"] }]}>
-            {(["steer", "follow_up"] as const).map((m) => {
-              const selected = sendMode === m;
-              return (
-                <Pressable
-                  key={m}
-                  accessibilityRole="button"
-                  accessibilityLabel={m === "steer" ? "Steer now" : "Follow up after"}
-                  onPress={() => setSendMode(m)}
+    <View style={[styles.wrap, { paddingBottom: compact ? 8 : insets.bottom }]}>
+      {running && canSend ? (
+        <View style={styles.whenRow}>
+          {WHEN.map(({ key, label }) => {
+            const selected = when === key;
+            return (
+              <Pressable
+                key={key}
+                accessibilityRole="radio"
+                accessibilityLabel={label}
+                accessibilityState={{ checked: selected }}
+                onPress={() => setWhen(key)}
+                hitSlop={{ top: 5, bottom: 5 }}
+                style={[
+                  styles.when,
+                  { backgroundColor: selected ? colors["bg.surface3"] : "transparent" },
+                ]}
+              >
+                <Text
                   style={[
-                    styles.segmentItem,
-                    {
-                      backgroundColor: selected ? colors["text.primary"] : "transparent",
-                    },
+                    typography("caption"),
+                    { color: selected ? colors["text.primary"] : colors["text.tertiary"] },
                   ]}
                 >
-                  <Text
-                    style={[
-                      typography("chip"),
-                      { color: selected ? colors["bg.canvas"] : colors["text.tertiary"] },
-                    ]}
-                  >
-                    {m === "steer" ? "STEER NOW" : "FOLLOW UP"}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
-            {sendMode === "steer" ? "INJECTED MID-RUN" : "QUEUED UNTIL DONE"}
-          </Text>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       ) : null}
-      <View
-        style={[
-          styles.bar,
-          { backgroundColor: colors["bg.surface"], borderColor: colors["border.hairline"] },
-        ]}
-      >
-        <Text style={[styles.prompt, typography("code"), { color: colors["status.needsYou"] }]}>
-          ›
-        </Text>
-        <TextInput
-          placeholder={`message ${agent}…`}
-          placeholderTextColor={colors["text.tertiary"]}
-          accessibilityLabel={`Message ${agent}`}
-          onFocus={onFocus}
-          onBlur={onBlur}
-          multiline
-          style={[styles.input, typography("code"), { color: colors["text.primary"] }]}
-        />
-        <PressableScale
-          accessibilityLabel={running ? "Stop" : "Send"}
-          onPress={running ? onStop : onSend}
-          style={[
-            styles.action,
-            { backgroundColor: running ? colors["status.error"] : colors["status.needsYou"] },
-          ]}
-        >
-          <Text style={[styles.actionGlyph, { color: colors["primary.fg"] }]}>
-            {running ? "■" : "↑"}
-          </Text>
-        </PressableScale>
+      <View style={styles.bar}>
+        <View style={[styles.field, { backgroundColor: colors["bg.surface2"] }]}>
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            placeholder={`Message ${agentMeta(agent).label}`}
+            placeholderTextColor={colors["text.tertiary"]}
+            accessibilityLabel={`Message ${agentMeta(agent).label}`}
+            onFocus={onFocus}
+            onBlur={onBlur}
+            multiline
+            numberOfLines={1}
+            style={[typography("body"), styles.input, { color: colors["text.primary"] }]}
+          />
+          <PressableScale
+            accessibilityLabel="Send"
+            disabled={!canSend}
+            dimDisabled={false}
+            onPress={send}
+            outerStyle={styles.sendOuter}
+            style={[
+              styles.send,
+              { backgroundColor: canSend ? colors["text.primary"] : colors["bg.surface3"] },
+            ]}
+          >
+            <Icon
+              name="up"
+              color={canSend ? colors["bg.canvas"] : colors["text.tertiary"]}
+              size={17}
+            />
+          </PressableScale>
+        </View>
+        {running ? (
+          <PressableScale
+            accessibilityLabel="Stop"
+            onPress={onStop}
+            style={[styles.stop, { borderColor: colors["danger.border"] }]}
+          >
+            <Icon name="stop" color={colors["danger.fg"]} size={18} />
+          </PressableScale>
+        ) : null}
       </View>
     </View>
   );
@@ -108,53 +126,60 @@ export function Composer({
 
 const styles = StyleSheet.create({
   wrap: {
-    borderTopWidth: 1,
     paddingHorizontal: 12,
     paddingTop: 8,
-    paddingBottom: 24,
-    gap: 8,
+    gap: 6,
   },
-  wrapCompact: {
-    paddingBottom: 8,
-  },
-  segmentRow: {
+  whenRow: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 2,
+    gap: 4,
+    paddingHorizontal: 4,
   },
-  segments: {
-    flexDirection: "row",
-    borderWidth: 1,
-  },
-  segmentItem: {
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+  when: {
+    minHeight: 34,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    borderRadius: tokens.radius.pill,
   },
   bar: {
     flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    paddingLeft: 10,
-    paddingRight: 5,
-    paddingVertical: 5,
+    alignItems: "flex-end",
+    gap: 8,
   },
-  prompt: {},
+  field: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "flex-end",
+    minHeight: 48,
+    borderRadius: tokens.radius.input,
+    paddingLeft: 18,
+  },
   input: {
     flex: 1,
-    maxHeight: 110,
-    paddingTop: 7,
-    paddingBottom: 7,
-    paddingHorizontal: 8,
+    minWidth: 0,
+    maxHeight: 120,
+    paddingTop: 12,
+    paddingBottom: 12,
   },
-  action: {
-    width: 36,
-    height: 36,
+  sendOuter: {
+    width: 48,
+    height: 48,
     alignItems: "center",
     justifyContent: "center",
   },
-  actionGlyph: {
-    fontSize: 16,
-    fontWeight: "800",
+  send: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stop: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

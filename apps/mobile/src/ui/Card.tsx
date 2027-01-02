@@ -11,7 +11,7 @@ export interface CardProps {
   accessibilityLabel?: string;
 }
 
-/** Flat instrument panel: 1px border, 4px radius, optional left signal rail. */
+/** Flat panel with an optional left rail. */
 export function Card({
   children,
   accentColor,
@@ -24,8 +24,6 @@ export function Card({
   const base: ViewStyle = {
     backgroundColor: colors["bg.surface"],
     borderRadius: tokens.radius.card,
-    borderWidth: 1,
-    borderColor: colors["border.hairline"],
     padding: 14,
     overflow: "hidden",
   };

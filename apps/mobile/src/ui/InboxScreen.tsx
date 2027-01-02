@@ -10,47 +10,40 @@ import {
   initialState,
   pendingApprovalForSession,
 } from "../state/reducer.ts";
-import { palette } from "../theme/tokens.ts";
-import { AmbientBackground } from "./AmbientBackground.tsx";
+import { palette, tokens } from "../theme/tokens.ts";
+import { AgentLogo } from "./AgentLogo.tsx";
 import { CockpitMark } from "./CockpitMark.tsx";
-import { typography } from "./colors.ts";
+import { agentMeta, typography } from "./colors.ts";
+import { inboxHeadline } from "./copy.ts";
+import { Icon } from "./Icon.tsx";
 import { NeedsYouCard } from "./NeedsYouCard.tsx";
 import { PressableScale } from "./PressableScale.tsx";
 import { SectionHeader } from "./SectionHeader.tsx";
 import { SessionRow } from "./SessionRow.tsx";
+import { useScreenInsets } from "./use-screen-insets.ts";
 
-const AGENT_FILTERS: Array<{ key: AgentKind | "all"; label: string }> = [
-  { key: "all", label: "ALL" },
-  { key: "pi", label: "PI" },
-  { key: "codex", label: "CODEX" },
-  { key: "claude", label: "CLAUDE" },
-];
-
-function pad(n: number): string {
-  return String(n).padStart(2, "0");
-}
+type Filter = AgentKind | "all";
+const FILTERS: Filter[] = ["all", "pi", "codex", "claude"];
 
 export function InboxScreen() {
   const router = useRouter();
+  const insets = useScreenInsets();
   const colors = palette("dark");
   const initial = useMemo(() => applyEvents(initialState(), buildMockEvents().slice(0, 7)), []);
   const [state, setState] = useState(initial);
-  const [filter, setFilter] = useState<AgentKind | "all">("all");
-  const allSections = inboxSections(state);
-  const sections =
-    filter === "all"
-      ? allSections
-      : {
-          needsYou: allSections.needsYou.filter((s) => s.agent === filter),
-          running: allSections.running.filter((s) => s.agent === filter),
-          recent: allSections.recent.filter((s) => s.agent === filter),
-        };
-  const allSessions = Object.values(state.sessions);
-  const countByAgent = (key: AgentKind | "all"): number =>
-    key === "all" ? allSessions.length : allSessions.filter((s) => s.agent === key).length;
-  const onlineAgents = state.agents
+  const [filter, setFilter] = useState<Filter>("all");
+  const all = inboxSections(state);
+  const matches = (session: { agent: AgentKind }) => filter === "all" || session.agent === filter;
+  const running = all.running.filter(matches);
+  const recent = all.recent.filter(matches);
+  const agentsReady = state.agents
     ? Object.values(state.agents).filter((a) => a.available).length
     : 0;
+  const headline = inboxHeadline({
+    needsYou: all.needsYou.length,
+    running: all.running.length,
+    agentsReady,
+  });
 
   const resolve = (approval: Approval, decision: ApprovalDecision) => {
     setState((prev) => {
@@ -67,116 +60,46 @@ export function InboxScreen() {
         type: "session_status",
         sessionId: approval.sessionId,
         status: "running",
-        lastLine: decision === "deny" ? "Denied — agent notified" : "Running migrations…",
+        lastLine: decision === "deny" ? "Denied, looking for another way" : "Running migrations…",
       });
     });
   };
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors["bg.canvas"] }]}>
-      <AmbientBackground />
-      <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <CockpitMark size={34} />
-          <View>
-            <Text
-              style={[styles.brand, typography("largeTitle"), { color: colors["text.primary"] }]}
-            >
-              COCKPIT
-            </Text>
-            <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>
-              <Text style={{ color: colors["status.needsYou"] }}>■</Text> {onlineAgents} AGENTS /
-              PRIVATE MESH
-            </Text>
-          </View>
-        </View>
-        <View style={styles.headerRight}>
-          <View style={[styles.liveBox, { borderColor: colors["border.strong"] }]}>
-            <View style={[styles.liveSquare, { backgroundColor: colors["status.needsYou"] }]} />
-            <Text style={[typography("chip"), { color: colors["text.primary"] }]}>LIVE</Text>
-          </View>
+    <View style={[styles.screen, { backgroundColor: colors["bg.canvas"], paddingTop: insets.top }]}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 96 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.topBar}>
+          <CockpitMark size={26} />
+          <Text style={[typography("bodyStrong"), styles.grow, { color: colors["text.primary"] }]}>
+            Cockpit
+          </Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Open Design Lab"
             onPress={() => router.push("/design")}
-            style={[styles.labButton, { borderColor: colors["border.strong"] }]}
+            style={styles.lab}
           >
-            <Text style={[typography("chip"), { color: colors["text.primary"] }]}>LAB</Text>
+            <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>Lab</Text>
           </Pressable>
         </View>
-      </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View
-          style={[
-            styles.telemetry,
-            { borderColor: colors["border.hairline"], backgroundColor: colors["bg.surface"] },
-          ]}
+        <Text
+          accessibilityRole="header"
+          style={[typography("largeTitle"), styles.headline, { color: colors["text.primary"] }]}
         >
-          <View style={[styles.cell, { borderRightColor: colors["border.hairline"] }]}>
-            <Text style={[styles.cellNum, { color: colors["status.needsYou"] }]}>
-              {pad(allSections.needsYou.length)}
-            </Text>
-            <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>NEEDS YOU</Text>
-          </View>
-          <View style={[styles.cell, { borderRightColor: colors["border.hairline"] }]}>
-            <Text style={[styles.cellNum, { color: colors["text.primary"] }]}>
-              {pad(allSections.running.length)}
-            </Text>
-            <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>RUNNING</Text>
-          </View>
-          <View style={[styles.cell, { borderRightColor: colors["border.hairline"] }]}>
-            <Text style={[styles.cellNum, { color: colors["text.primary"] }]}>
-              {pad(allSessions.length)}
-            </Text>
-            <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>SESSIONS</Text>
-          </View>
-          <View style={styles.cell}>
-            <Text style={[styles.cellNum, { color: colors["status.needsYou"] }]}>
-              {pad(onlineAgents)}
-            </Text>
-            <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>AGENTS</Text>
-          </View>
-        </View>
+          {headline.title}
+        </Text>
+        <Text style={[typography("caption"), { color: colors["text.secondary"] }]}>
+          {headline.detail}
+        </Text>
 
-        <View style={[styles.tabs, { borderColor: colors["border.hairline"] }]}>
-          {AGENT_FILTERS.map(({ key, label }) => {
-            const selected = filter === key;
-            return (
-              <Pressable
-                key={key}
-                accessibilityRole="button"
-                accessibilityLabel={`Filter by ${label}`}
-                onPress={() => setFilter(key)}
-                style={[
-                  styles.tab,
-                  {
-                    backgroundColor: selected ? colors["bg.surface2"] : "transparent",
-                    borderBottomColor: selected ? colors["status.needsYou"] : "transparent",
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    typography("chip"),
-                    { color: selected ? colors["text.primary"] : colors["text.tertiary"] },
-                  ]}
-                >
-                  {label} {pad(countByAgent(key))}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {sections.needsYou.length > 0 ? (
-          <>
-            <SectionHeader
-              label="NEEDS YOU"
-              count={sections.needsYou.length}
-              right="OLDEST FIRST"
-            />
-            {sections.needsYou.map((session) => {
+        {/* Requests ignore the filter: something waiting on you must never be hidden. */}
+        {all.needsYou.length > 0 ? (
+          <View style={styles.requests}>
+            {all.needsYou.map((session) => {
               const approval = pendingApprovalForSession(state, session.id);
               if (!approval) return null;
               return (
@@ -190,16 +113,52 @@ export function InboxScreen() {
                 />
               );
             })}
-          </>
+          </View>
         ) : null}
 
-        {sections.running.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filters}
+          contentContainerStyle={styles.filtersInner}
+        >
+          {FILTERS.map((key) => {
+            const selected = filter === key;
+            const label = key === "all" ? "All" : agentMeta(key).label;
+            return (
+              <Pressable
+                key={key}
+                accessibilityRole="button"
+                accessibilityLabel={key === "all" ? "Show all agents" : `Show only ${label}`}
+                accessibilityState={{ selected }}
+                onPress={() => setFilter(key)}
+                hitSlop={{ top: 4, bottom: 4 }}
+                style={[
+                  styles.filter,
+                  { backgroundColor: selected ? colors["bg.surface3"] : colors["bg.surface"] },
+                ]}
+              >
+                {key === "all" ? null : <AgentLogo agent={key} size={15} />}
+                <Text
+                  style={[
+                    typography("caption"),
+                    styles.filterText,
+                    { color: selected ? colors["text.primary"] : colors["text.secondary"] },
+                  ]}
+                >
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {running.length > 0 ? (
           <>
-            <SectionHeader label="RUNNING" count={sections.running.length} right="LIVE" />
-            {sections.running.map((session, i) => (
+            <SectionHeader label="Running" />
+            {running.map((session) => (
               <SessionRow
                 key={session.id}
-                index={pad(i + 1)}
                 session={session}
                 timeLabel="0:42"
                 onPress={() => router.push(`/session/${session.id}`)}
@@ -208,41 +167,40 @@ export function InboxScreen() {
           </>
         ) : null}
 
-        {sections.recent.length > 0 ? (
+        {recent.length > 0 ? (
           <>
-            <SectionHeader label="RECENT" count={sections.recent.length} />
-            {sections.recent.map((session, i) => (
+            <SectionHeader label="Recent" />
+            {recent.map((session) => (
               <SessionRow
                 key={session.id}
-                index={pad(i + 1)}
                 session={session}
-                timeLabel="2H AGO"
+                timeLabel="2h"
                 onPress={() => router.push(`/session/${session.id}`)}
               />
             ))}
           </>
-        ) : (
-          <Text style={[styles.empty, typography("chip"), { color: colors["text.tertiary"] }]}>
-            NO SESSIONS FOR THIS AGENT
+        ) : null}
+
+        {running.length + recent.length === 0 ? (
+          <Text style={[typography("caption"), styles.empty, { color: colors["text.tertiary"] }]}>
+            {filter === "all"
+              ? "No other sessions yet"
+              : `No running or recent ${agentMeta(filter).label} sessions`}
           </Text>
-        )}
+        ) : null}
       </ScrollView>
 
       <PressableScale
         onPress={() => router.push("/new-session")}
         accessibilityLabel="New session"
+        outerStyle={[styles.newOuter, { bottom: insets.bottom + 8 }]}
         style={[
-          styles.newSession,
-          { backgroundColor: colors["bg.surface"], borderColor: colors["border.strong"] },
+          styles.newButton,
+          { backgroundColor: colors["text.primary"], borderColor: colors["bg.canvas"] },
         ]}
       >
-        <Text style={[typography("chip"), styles.newPlus, { color: colors["status.needsYou"] }]}>
-          +
-        </Text>
-        <Text style={[typography("chip"), styles.newLabel, { color: colors["text.primary"] }]}>
-          NEW SESSION
-        </Text>
-        <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>3 AGENTS →</Text>
+        <Icon name="plus" color={colors["bg.canvas"]} size={17} />
+        <Text style={[typography("button"), { color: colors["bg.canvas"] }]}>New session</Text>
       </PressableScale>
     </View>
   );
@@ -251,95 +209,69 @@ export function InboxScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    paddingTop: 54,
-  },
-  header: {
-    paddingHorizontal: 16,
-    paddingBottom: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  brandRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  brand: {
-    fontSize: 38,
-    lineHeight: 40,
-  },
-  headerRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  liveBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-  },
-  liveSquare: {
-    width: 6,
-    height: 6,
-  },
-  labButton: {
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
   },
   content: {
-    paddingHorizontal: 16,
-    paddingBottom: 20,
+    paddingHorizontal: 20,
   },
-  telemetry: {
-    flexDirection: "row",
-    borderWidth: 1,
-    marginTop: 4,
-  },
-  cell: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    gap: 2,
-    borderRightWidth: 1,
-  },
-  cellNum: {
-    fontSize: 28,
-    lineHeight: 30,
-    fontWeight: "800",
-    letterSpacing: -0.8,
-  },
-  tabs: {
-    flexDirection: "row",
-    borderBottomWidth: 1,
-    marginTop: 12,
-  },
-  tab: {
-    paddingVertical: 9,
-    paddingHorizontal: 10,
-    borderBottomWidth: 2,
-  },
-  empty: {
-    marginTop: 24,
-    textAlign: "center",
-  },
-  newSession: {
+  topBar: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    height: 54,
-    paddingHorizontal: 16,
-    borderTopWidth: 1,
+    minHeight: 44,
   },
-  newPlus: {
-    fontSize: 16,
-  },
-  newLabel: {
+  grow: {
     flex: 1,
-    letterSpacing: 1.4,
+  },
+  lab: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  headline: {
+    marginTop: 18,
+    marginBottom: 4,
+  },
+  requests: {
+    marginTop: 20,
+    marginHorizontal: -8,
+    gap: 10,
+  },
+  filters: {
+    marginTop: 24,
+    marginHorizontal: -20,
+    flexGrow: 0,
+  },
+  filtersInner: {
+    paddingHorizontal: 20,
+    gap: 8,
+  },
+  filter: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    minHeight: 36,
+    paddingHorizontal: 14,
+    borderRadius: tokens.radius.pill,
+  },
+  filterText: {
+    fontWeight: "600",
+  },
+  empty: {
+    marginTop: 40,
+    textAlign: "center",
+  },
+  newOuter: {
+    position: "absolute",
+    right: 20,
+  },
+  newButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 54,
+    paddingHorizontal: 22,
+    borderRadius: tokens.radius.pill,
+    borderWidth: 4,
   },
 });

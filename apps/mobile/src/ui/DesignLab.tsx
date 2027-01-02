@@ -1,10 +1,10 @@
 import type { Session, TimelineItem } from "@cockpit/protocol";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { mockApproval } from "../state/mock.ts";
-import { palette, type ThemeMode } from "../theme/tokens.ts";
+import { mockApproval, mockRiskyApproval } from "../state/mock.ts";
+import { palette, type ThemeMode, tokens } from "../theme/tokens.ts";
 import { AgentBadge } from "./AgentBadge.tsx";
-import { AmbientBackground } from "./AmbientBackground.tsx";
+import { Button } from "./Button.tsx";
 import { CockpitMark } from "./CockpitMark.tsx";
 import { CodeBlock } from "./CodeBlock.tsx";
 import { typography } from "./colors.ts";
@@ -86,7 +86,6 @@ export function DesignLab() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors["bg.canvas"] }]}>
-      <AmbientBackground mode={theme} />
       <ScrollView
         style={{ backgroundColor: "transparent" }}
         contentContainerStyle={styles.content}
@@ -103,13 +102,13 @@ export function DesignLab() {
             <CockpitMark size={30} mode={theme} />
             <View>
               <Text style={[typography("title2"), { color: colors["text.primary"] }]}>
-                DESIGN LAB
+                Design Lab
               </Text>
               <Text
                 numberOfLines={1}
-                style={[typography("chip"), { color: colors["text.secondary"] }]}
+                style={[typography("caption"), { color: colors["text.secondary"] }]}
               >
-                TOKENS / PRIMITIVES
+                Colours, type and parts
               </Text>
             </View>
           </View>
@@ -122,23 +121,23 @@ export function DesignLab() {
                 onPress={() => setTheme(m)}
                 style={[
                   styles.segmentItem,
-                  { backgroundColor: theme === m ? colors["primary.bg"] : "transparent" },
+                  { backgroundColor: theme === m ? colors["text.primary"] : "transparent" },
                 ]}
               >
                 <Text
                   style={[
-                    typography("chip"),
-                    { color: theme === m ? colors["primary.fg"] : colors["text.secondary"] },
+                    typography("caption"),
+                    { color: theme === m ? colors["bg.canvas"] : colors["text.secondary"] },
                   ]}
                 >
-                  {m.toUpperCase()}
+                  {m === "dark" ? "Dark" : "Light"}
                 </Text>
               </Pressable>
             ))}
           </View>
         </View>
 
-        <SectionHeader label="01 / COLOUR" right="FLAT · NO GRADIENT" mode={theme} />
+        <SectionHeader label="Colour" right="Lime means your turn" mode={theme} />
         <View style={styles.grid}>
           {swatches.map((key) => (
             <View key={key} style={styles.swatchCell}>
@@ -164,7 +163,7 @@ export function DesignLab() {
           ))}
         </View>
 
-        <SectionHeader label="02 / TYPE" right="SF PRO + MENLO" mode={theme} />
+        <SectionHeader label="Type" right="Mono is for machines" mode={theme} />
         {roles.map((role) => (
           <View
             key={role}
@@ -188,7 +187,7 @@ export function DesignLab() {
           </View>
         ))}
 
-        <SectionHeader label="03 / MARKS" right="● PI / ■ CODEX / ◆ CLAUDE" mode={theme} />
+        <SectionHeader label="Agents and status" mode={theme} />
         <View style={styles.marksRow}>
           {(["pi", "codex", "claude"] as const).map((agent) => (
             <View key={agent} style={styles.markSample}>
@@ -204,11 +203,19 @@ export function DesignLab() {
           ))}
         </View>
 
-        <SectionHeader label="04 / SIGNAL TICKET" right="ONE LOUD OBJECT" mode={theme} />
+        <SectionHeader label="Requests" right="High risk needs a review" mode={theme} />
         <NeedsYouCard approval={mockApproval} session={SAMPLE_SESSION} mode={theme} />
+        <NeedsYouCard approval={mockRiskyApproval} mode={theme} />
 
-        <SectionHeader label="05 / QUEUE ROW" mode={theme} />
-        <SessionRow session={SAMPLE_SESSION} timeLabel="0:42" index="01" mode={theme} />
+        <SectionHeader label="Buttons" mode={theme} />
+        <Button kind="signal" label="Answers a request" mode={theme} />
+        <Button kind="solid" label="Main action" mode={theme} />
+        <Button kind="quiet" label="Other action" mode={theme} />
+        <Button kind="danger" label="Says no" mode={theme} />
+        <Button label="Not ready" disabled mode={theme} />
+
+        <SectionHeader label="Sessions" mode={theme} />
+        <SessionRow session={SAMPLE_SESSION} timeLabel="0:42" mode={theme} />
         <SessionRow
           session={{
             ...SAMPLE_SESSION,
@@ -218,12 +225,11 @@ export function DesignLab() {
             title: "Fix flaky test in payments",
             lastLine: "Completed · 2m 14s",
           }}
-          timeLabel="2H AGO"
-          index="02"
+          timeLabel="2h"
           mode={theme}
         />
 
-        <SectionHeader label="06 / LOG PANELS" mode={theme} />
+        <SectionHeader label="Timeline" mode={theme} />
         <ThinkingDisclosure
           text="Inspect schema, write migration, run bun test."
           durationMs={6000}
@@ -232,17 +238,12 @@ export function DesignLab() {
         <ToolCard item={SAMPLE_TOOL} mode={theme} />
         <CodeBlock mode={theme} code={"bun run migrate\nbun test --bail"} />
 
-        <SectionHeader label="07 / LOADING" mode={theme} />
+        <SectionHeader label="Loading" mode={theme} />
         <SessionRowSkeleton mode={theme} />
       </ScrollView>
     </View>
   );
 }
-
-function Section({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
-}
-void Section;
 
 const styles = StyleSheet.create({
   root: {
@@ -250,6 +251,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 16,
+    gap: 8,
     paddingBottom: 64,
   },
   header: {
@@ -269,11 +271,14 @@ const styles = StyleSheet.create({
   },
   segment: {
     flexDirection: "row",
+    borderRadius: tokens.radius.pill,
     borderWidth: 1,
+    overflow: "hidden",
   },
   segmentItem: {
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 14,
   },
   grid: {
     flexDirection: "row",
@@ -286,6 +291,7 @@ const styles = StyleSheet.create({
   },
   swatch: {
     height: 40,
+    borderRadius: tokens.radius.cardSmall,
     borderWidth: 1,
   },
   swatchLabel: {

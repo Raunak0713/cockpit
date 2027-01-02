@@ -17,6 +17,9 @@ export interface PressableScaleProps {
   accessibilityLabel?: string;
   accessibilityRole?: AccessibilityRole;
   disabled?: boolean;
+  selected?: boolean;
+  /** Off when the caller already draws its own disabled look. */
+  dimDisabled?: boolean;
 }
 
 export function PressableScale({
@@ -28,6 +31,8 @@ export function PressableScale({
   accessibilityLabel,
   accessibilityRole = "button",
   disabled = false,
+  selected,
+  dimDisabled = true,
 }: PressableScaleProps) {
   const scale = useRef(new Animated.Value(1)).current;
   const animate = (toValue: number) => {
@@ -43,6 +48,7 @@ export function PressableScale({
     <Pressable
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled, checked: selected }}
       onPress={onPress}
       onLongPress={onLongPress}
       onPressIn={() => animate(0.97)}
@@ -50,7 +56,9 @@ export function PressableScale({
       disabled={disabled}
       style={outerStyle}
     >
-      <Animated.View style={[style, { transform: [{ scale }], opacity: disabled ? 0.5 : 1 }]}>
+      <Animated.View
+        style={[style, { transform: [{ scale }], opacity: disabled && dimDisabled ? 0.5 : 1 }]}
+      >
         {children}
       </Animated.View>
     </Pressable>

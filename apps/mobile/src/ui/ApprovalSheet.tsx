@@ -1,11 +1,21 @@
 import type { Approval, ApprovalDecision } from "@cockpit/protocol";
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { palette } from "../theme/tokens.ts";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { palette, tokens } from "../theme/tokens.ts";
 import { AgentBadge } from "./AgentBadge.tsx";
-import { typography, withAlpha } from "./colors.ts";
-import { PressableScale } from "./PressableScale.tsx";
-import { RiskChip } from "./RiskChip.tsx";
+import { Button } from "./Button.tsx";
+import { agentMeta, typography } from "./colors.ts";
+import {
+  ALLOW_GUARD_MS,
+  allowIsReady,
+  askText,
+  canAlwaysAllow,
+  isHighRisk,
+  riskText,
+  sortedRisks,
+} from "./copy.ts";
+import { HoldButton } from "./HoldButton.tsx";
+import { useScreenInsets } from "./use-screen-insets.ts";
 
 export interface ApprovalSheetProps {
   approval: Approval;
@@ -13,159 +23,174 @@ export interface ApprovalSheetProps {
   onResolve?: (decision: ApprovalDecision, message?: string) => void;
 }
 
-/** Approval ticket: lime signal bar, hard panels, heavy mono labels. */
+/** Everything needed to decide, in reading order: who, what exactly, what it can do, then answer. */
 export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSheetProps) {
   const colors = palette(mode);
+  const insets = useScreenInsets();
   const [denyOpen, setDenyOpen] = useState(false);
   const [denyText, setDenyText] = useState("");
-  const lime = colors["status.needsYou"];
-  const ink = colors["primary.fg"];
+  const openedAt = useRef(Date.now());
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), ALLOW_GUARD_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const allow = (decision: "allow_once" | "allow_always") => {
+    if (allowIsReady(openedAt.current, Date.now())) onResolve?.(decision);
+  };
+  const risks = sortedRisks(approval);
+  const highRisk = isHighRisk(approval);
+  const agent = agentMeta(approval.agent).label;
+  const facts = [
+    { label: "Folder", value: approval.cwd, mono: true },
+    { label: "Why", value: approval.reason ?? approval.message, mono: false },
+  ].filter((fact) => fact.value);
   return (
     <View
       style={[
         styles.sheet,
-        { backgroundColor: colors["bg.surface"], borderColor: colors["border.strong"] },
+        { backgroundColor: colors["bg.surface"], paddingBottom: insets.bottom + 8 },
       ]}
     >
-      <View style={[styles.signalBar, { backgroundColor: lime }]} />
-      <View style={styles.inner}>
-        <View style={styles.header}>
-          <View style={[styles.signalBox, { backgroundColor: lime, borderColor: lime }]}>
-            <Text style={[styles.bang, { color: ink }]}>!</Text>
-          </View>
-          <View style={styles.headerText}>
-            <Text style={[typography("chip"), { color: lime }]}>
-              APPROVAL REQUIRED / {approval.kind.replace("_", " ").toUpperCase()}
-            </Text>
-            <Text style={[styles.title, { color: colors["text.primary"] }]}>{approval.title}</Text>
-            <View style={styles.metaRow}>
-              <AgentBadge agent={approval.agent} size={20} mode={mode} />
-              <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>
-                {approval.cwd ?? "repo"}
-              </Text>
-            </View>
-          </View>
-        </View>
+      <View style={[styles.grabber, { backgroundColor: colors["border.strong"] }]} />
+      <View style={styles.who}>
+        <AgentBadge agent={approval.agent} size={28} mode={mode} />
+        <Text style={[typography("caption"), { color: colors["text.secondary"] }]}>
+          {askText(approval)}
+        </Text>
+      </View>
+      <Text accessibilityRole="header" style={[styles.title, { color: colors["text.primary"] }]}>
+        {approval.title}
+      </Text>
 
-        {approval.risk.length > 0 ? (
-          <View style={styles.riskRow}>
-            {approval.risk.map((risk) => (
-              <RiskChip key={risk} risk={risk} mode={mode} />
-            ))}
-          </View>
-        ) : null}
-
-        {approval.command ? (
-          <View
-            style={[
-              styles.commandBox,
-              { backgroundColor: colors["bg.canvas"], borderColor: colors["border.hairline"] },
-            ]}
-          >
-            <View style={[styles.commandHeader, { borderBottomColor: colors["border.hairline"] }]}>
-              <Text style={[typography("chip"), { color: lime }]}>$ COMMAND</Text>
-              <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
-                READ ONLY
-              </Text>
-            </View>
-            <Text
-              selectable
-              style={[styles.commandText, typography("code"), { color: colors["text.primary"] }]}
-            >
-              {approval.command}
-            </Text>
-          </View>
-        ) : null}
-
-        {approval.message ? (
-          <Text style={[typography("caption"), { color: colors["text.secondary"] }]}>
-            <Text style={{ color: colors["text.tertiary"] }}>WHY / </Text>
-            {approval.message}
-          </Text>
-        ) : null}
-
-        <View style={[styles.trustRow, { borderColor: colors["border.hairline"] }]}>
-          <View style={[styles.lockSquare, { borderColor: colors["text.tertiary"] }]} />
-          <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
-            TRUSTED ONCE — REVIEW OUTPUT IN SESSION
-          </Text>
-        </View>
-
-        <PressableScale
-          onPress={() => onResolve?.("allow_once")}
-          accessibilityLabel="Allow once"
-          style={[styles.primary, { backgroundColor: lime }]}
+      {approval.command ? (
+        <ScrollView
+          style={[styles.command, { backgroundColor: colors["bg.canvas"] }]}
+          contentContainerStyle={styles.commandInner}
         >
-          <Text style={[typography("button"), styles.btnText, { color: ink }]}>ALLOW ONCE</Text>
-        </PressableScale>
+          <Text
+            selectable
+            style={[typography("code"), styles.commandText, { color: colors["text.primary"] }]}
+          >
+            {approval.command}
+          </Text>
+        </ScrollView>
+      ) : null}
 
-        <View style={styles.secondaryRow}>
-          <PressableScale
-            onPress={() => onResolve?.("allow_always")}
-            accessibilityLabel="Always allow in this repo"
-            outerStyle={styles.halfOuter}
+      <View style={styles.risks}>
+        {risks.map((risk) => {
+          const serious = risk === "destructive" || risk === "opaque";
+          return (
+            <View key={risk} style={styles.riskRow}>
+              <View
+                style={[
+                  styles.riskDot,
+                  { backgroundColor: serious ? colors["status.error"] : colors["text.tertiary"] },
+                ]}
+              />
+              <Text
+                style={[
+                  typography(serious ? "bodyStrong" : "body"),
+                  { color: serious ? colors["danger.fg"] : colors["text.primary"] },
+                ]}
+              >
+                {riskText(risk)}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+
+      {facts.map((fact) => (
+        <View key={fact.label} style={styles.fact}>
+          <Text
+            style={[typography("caption"), styles.factLabel, { color: colors["text.tertiary"] }]}
+          >
+            {fact.label}
+          </Text>
+          <Text
             style={[
-              styles.secondary,
-              { backgroundColor: colors["bg.surface2"], borderColor: colors["border.strong"] },
+              typography(fact.mono ? "codeSmall" : "caption"),
+              styles.grow,
+              { color: colors["text.secondary"] },
             ]}
           >
-            <Text style={[typography("chip"), styles.btnText, { color: colors["text.primary"] }]}>
-              ALWAYS IN REPO
-            </Text>
-          </PressableScale>
-          <PressableScale
+            {fact.value}
+          </Text>
+        </View>
+      ))}
+
+      <View style={styles.answers}>
+        {highRisk ? (
+          <HoldButton
+            label="Hold to allow once"
+            disabled={!ready}
+            onConfirm={() => allow("allow_once")}
+            mode={mode}
+          />
+        ) : (
+          <Button
+            kind="signal"
+            label="Allow once"
+            onPress={() => allow("allow_once")}
+            mode={mode}
+          />
+        )}
+        <View style={styles.pair}>
+          <Button
+            kind="danger"
+            label="Deny"
             onPress={() => onResolve?.("deny")}
-            accessibilityLabel="Deny"
-            outerStyle={styles.halfOuter}
-            style={[styles.secondary, { borderColor: withAlpha("#FF5A3C", 0.6) }]}
-          >
-            <Text style={[typography("chip"), styles.btnText, { color: colors["danger.fg"] }]}>
-              DENY
-            </Text>
-          </PressableScale>
+            outerStyle={styles.grow}
+            mode={mode}
+          />
+          {canAlwaysAllow(approval) ? (
+            <Button
+              kind="quiet"
+              label="Always allow"
+              accessibilityLabel="Always allow in this repo"
+              onPress={() => allow("allow_always")}
+              outerStyle={styles.grow}
+              mode={mode}
+            />
+          ) : null}
         </View>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Deny with a message"
-          onPress={() => setDenyOpen((v) => !v)}
-          style={styles.denyToggle}
-        >
-          <Text style={[typography("chip"), { color: colors["text.secondary"] }]}>
-            {denyOpen ? "▾" : "▸"} DENY WITH A MESSAGE
-          </Text>
-        </Pressable>
         {denyOpen ? (
-          <View style={styles.denyArea}>
+          <View style={styles.reason}>
             <TextInput
+              autoFocus
               value={denyText}
               onChangeText={setDenyText}
-              placeholder="Reason for the agent…"
+              placeholder={`Tell ${agent} what to do instead`}
               placeholderTextColor={colors["text.tertiary"]}
               accessibilityLabel="Denial message"
               style={[
+                typography("body"),
                 styles.input,
-                {
-                  backgroundColor: colors["bg.canvas"],
-                  borderColor: colors["border.strong"],
-                  color: colors["text.primary"],
-                },
+                { backgroundColor: colors["bg.surface2"], color: colors["text.primary"] },
               ]}
             />
-            <PressableScale
-              onPress={() => onResolve?.("deny_with_message", denyText)}
-              accessibilityLabel="Send denial"
-              style={[
-                styles.smallDanger,
-                { backgroundColor: colors["danger.bg"], borderColor: colors["danger.border"] },
-              ]}
-            >
-              <Text style={[typography("chip"), styles.btnText, { color: colors["danger.fg"] }]}>
-                SEND DENIAL
-              </Text>
-            </PressableScale>
+            <Button
+              kind="quiet"
+              label="Send"
+              accessibilityLabel="Deny and send the message"
+              disabled={denyText.trim() === ""}
+              onPress={() => onResolve?.("deny_with_message", denyText.trim())}
+              mode={mode}
+            />
           </View>
-        ) : null}
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Deny and tell ${agent} why`}
+            onPress={() => setDenyOpen(true)}
+            style={styles.reasonLink}
+          >
+            <Text style={[typography("caption"), { color: colors["text.secondary"] }]}>
+              Deny and tell {agent} why
+            </Text>
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -173,123 +198,89 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
 
 const styles = StyleSheet.create({
   sheet: {
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    overflow: "hidden",
-  },
-  signalBar: {
-    height: 5,
-  },
-  inner: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 28,
+    borderTopLeftRadius: tokens.radius.sheet,
+    borderTopRightRadius: tokens.radius.sheet,
+    paddingHorizontal: 20,
+    paddingTop: 10,
     gap: 12,
   },
-  header: {
+  grabber: {
+    alignSelf: "center",
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    marginBottom: 6,
+  },
+  who: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-  },
-  signalBox: {
-    width: 42,
-    height: 42,
-    borderWidth: 1,
     alignItems: "center",
-    justifyContent: "center",
-  },
-  bang: {
-    fontSize: 24,
-    fontWeight: "900",
-    lineHeight: 28,
-  },
-  headerText: {
-    flex: 1,
-    gap: 3,
+    gap: 10,
   },
   title: {
-    fontSize: 24,
-    lineHeight: 28,
+    fontSize: 28,
+    lineHeight: 33,
     fontWeight: "800",
-    letterSpacing: -0.5,
+    letterSpacing: -0.8,
   },
-  metaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
+  command: {
+    flexGrow: 0,
+    maxHeight: 180,
+    borderRadius: tokens.radius.card,
+  },
+  commandInner: {
+    padding: 16,
+  },
+  commandText: {
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  risks: {
+    gap: 4,
   },
   riskRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-  },
-  commandBox: {
-    borderWidth: 1,
-  },
-  commandHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderBottomWidth: 1,
+    gap: 10,
   },
-  commandText: {
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+  riskDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
-  trustRow: {
+  fact: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    alignItems: "baseline",
+    gap: 10,
   },
-  lockSquare: {
-    width: 8,
-    height: 8,
-    borderWidth: 1,
+  factLabel: {
+    width: 48,
   },
-  primary: {
-    height: 52,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  btnText: {
-    letterSpacing: 1.2,
-  },
-  secondaryRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  halfOuter: {
+  grow: {
     flex: 1,
   },
-  secondary: {
-    height: 46,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
+  answers: {
+    gap: 8,
+    marginTop: 8,
   },
-  denyToggle: {
-    paddingVertical: 4,
-  },
-  denyArea: {
+  pair: {
+    flexDirection: "row",
     gap: 8,
   },
-  input: {
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
+  reason: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 4,
   },
-  smallDanger: {
-    alignSelf: "flex-start",
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+  input: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 50,
+    borderRadius: tokens.radius.input,
+    paddingHorizontal: 16,
+  },
+  reasonLink: {
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

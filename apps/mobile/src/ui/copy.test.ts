@@ -1,0 +1,199 @@
+import { describe, expect, test } from "bun:test";
+import type { Approval, Session, TimelineItem } from "@cockpit/protocol";
+import { APPROVAL_RISKS } from "@cockpit/protocol";
+import * as fc from "fast-check";
+import { findMockApproval, mockApproval, mockRiskyApproval } from "../state/mock.ts";
+import {
+  ALLOW_GUARD_MS,
+  allowIsReady,
+  askText,
+  canAlwaysAllow,
+  formatDuration,
+  inboxHeadline,
+  isHighRisk,
+  plural,
+  riskText,
+  sessionContext,
+  sessionLine,
+  sortedRisks,
+  startLabel,
+  toolSummary,
+} from "./copy.ts";
+
+const session: Session = {
+  id: "s",
+  agent: "pi",
+  nativeId: "n",
+  title: "t",
+  repo: { id: "r", name: "crypt", path: "~/crypt", branch: "main" },
+  cwd: "~/crypt",
+  status: "running",
+  unread: false,
+  createdAt: 1,
+  updatedAt: 1,
+};
+
+describe("inbox headline", () => {
+  test("puts what waits on you first", () => {
+    expect(inboxHeadline({ needsYou: 1, running: 2, agentsReady: 3 })).toEqual({
+      title: "1 waiting on you",
+      detail: "2 still running · 3 agents ready",
+    });
+    expect(inboxHeadline({ needsYou: 2, running: 0, agentsReady: 1 })).toEqual({
+      title: "2 waiting on you",
+      detail: "1 agent ready",
+    });
+  });
+
+  test("says so when nothing needs you", () => {
+    expect(inboxHeadline({ needsYou: 0, running: 2, agentsReady: 3 })).toEqual({
+      title: "2 running",
+      detail: "Nothing needs you · 3 agents ready",
+    });
+    expect(inboxHeadline({ needsYou: 0, running: 0, agentsReady: 0 })).toEqual({
+      title: "All quiet",
+      detail: "Nothing needs you · No agents ready",
+    });
+  });
+
+  test("plural handles one, many and irregular words", () => {
+    expect(plural(1, "file")).toBe("1 file");
+    expect(plural(0, "file")).toBe("0 files");
+    expect(plural(2, "reply", "replies")).toBe("2 replies");
+  });
+});
+
+describe("approval risk", () => {
+  test("every risk has its own plain sentence", () => {
+    const texts = APPROVAL_RISKS.map(riskText);
+    expect(new Set(texts).size).toBe(APPROVAL_RISKS.length);
+    for (const text of texts) expect(text).not.toContain("_");
+  });
+
+  test("the most serious risk comes first and nothing is lost", () => {
+    expect(sortedRisks({ risk: ["runs_command", "network", "destructive"] })).toEqual([
+      "destructive",
+      "network",
+      "runs_command",
+    ]);
+    fc.assert(
+      fc.property(fc.uniqueArray(fc.constantFrom(...APPROVAL_RISKS)), (risk) => {
+        expect(sortedRisks({ risk }).sort()).toEqual([...risk].sort());
+      }),
+    );
+  });
+
+  test("destructive and unreadable requests are high risk, however they are marked", () => {
+    expect(isHighRisk({ risk: ["runs_command"] })).toBe(false);
+    expect(isHighRisk({ risk: ["network", "outside_repo", "writes_files"] })).toBe(false);
+    expect(isHighRisk({ risk: ["opaque"] })).toBe(true);
+    expect(isHighRisk({ risk: ["destructive"] })).toBe(true);
+    expect(isHighRisk({ risk: [], destructive: true })).toBe(true);
+  });
+
+  test("always is offered only when allowed, and never for high risk", () => {
+    expect(canAlwaysAllow({ risk: ["runs_command"], allowAlways: true })).toBe(true);
+    expect(canAlwaysAllow({ risk: ["runs_command"] })).toBe(false);
+    expect(canAlwaysAllow({ risk: ["opaque"], allowAlways: true })).toBe(false);
+    expect(canAlwaysAllow({ risk: [], allowAlways: true, destructive: true })).toBe(false);
+  });
+
+  test("allow ignores taps until the guard time has passed", () => {
+    expect(allowIsReady(1_000, 1_000)).toBe(false);
+    expect(allowIsReady(1_000, 1_000 + ALLOW_GUARD_MS - 1)).toBe(false);
+    expect(allowIsReady(1_000, 1_000 + ALLOW_GUARD_MS)).toBe(true);
+  });
+
+  test("the request line names the agent and what it wants", () => {
+    const ask = (kind: Approval["kind"]) => askText({ agent: "codex", kind });
+    expect(ask("command")).toBe("Codex wants to run a command");
+    expect(ask("file_change")).toBe("Codex wants to change files");
+    expect(ask("permissions")).toBe("Codex wants more access");
+    expect(ask("select")).toBe("Codex has a question");
+  });
+
+  test("sample requests cover both levels and unknown ids find nothing", () => {
+    expect(isHighRisk(mockApproval)).toBe(false);
+    expect(isHighRisk(mockRiskyApproval)).toBe(true);
+    expect(findMockApproval("a_migrate")).toBe(mockApproval);
+    expect(findMockApproval("a_force_push")).toBe(mockRiskyApproval);
+    expect(findMockApproval("gone")).toBeUndefined();
+    expect(findMockApproval(undefined)).toBeUndefined();
+  });
+});
+
+describe("session text", () => {
+  test("durations stay short", () => {
+    expect(formatDuration(42)).toBe("42ms");
+    expect(formatDuration(-5)).toBe("0ms");
+    expect(formatDuration(1_000)).toBe("1s");
+    expect(formatDuration(1_240)).toBe("1.2s");
+    expect(formatDuration(14_300)).toBe("14s");
+    expect(formatDuration(59_700)).toBe("1m 0s");
+    expect(formatDuration(134_000)).toBe("2m 14s");
+  });
+
+  test("the row line says where, then what", () => {
+    expect(sessionLine({ ...session, lastLine: "Editing" })).toBe("crypt · Editing");
+    expect(sessionLine({ ...session, lastLine: "Editing", error: "Lost" })).toBe("crypt · Lost");
+    expect(sessionLine({ ...session, lastLine: "Editing", pendingApprovalId: "a" })).toBe(
+      "crypt · Waiting for your answer",
+    );
+    expect(sessionLine({ ...session, repo: undefined })).toBe("No activity yet");
+  });
+
+  test("the header line leaves out what is not known", () => {
+    expect(sessionContext(session)).toBe("crypt · main");
+    expect(sessionContext({ ...session, model: "m", contextPct: 12.4 })).toBe(
+      "crypt · main · m · 12% context",
+    );
+    expect(sessionContext({ ...session, model: "m", modelDisplay: "Model M" })).toBe(
+      "crypt · main · Model M",
+    );
+    expect(sessionContext({ ...session, repo: undefined })).toBe("");
+  });
+
+  test("the start button says what will start", () => {
+    expect(startLabel("pi", "crypt")).toBe("Start pi in crypt");
+    expect(startLabel("claude", "payments")).toBe("Start Claude in payments");
+  });
+});
+
+describe("tool summary", () => {
+  const item: TimelineItem = {
+    id: "i",
+    sessionId: "s",
+    seq: 1,
+    kind: "tool_call",
+    createdAt: 1,
+    status: "done",
+    durationMs: 1_200,
+    tool: { callId: "c", name: "test", title: "Ran bun test", subtitle: "bun test --bail" },
+  };
+
+  test("shows time when done, nothing while running", () => {
+    expect(toolSummary(item)).toEqual({
+      title: "Ran bun test",
+      detail: "bun test --bail",
+      meta: "1.2s",
+      failed: false,
+    });
+    expect(toolSummary({ ...item, status: "streaming" }).meta).toBe("");
+    expect(toolSummary({ ...item, durationMs: undefined }).meta).toBe("");
+  });
+
+  test("failure wins over time, from the item or from the tool", () => {
+    expect(toolSummary({ ...item, status: "error" })).toMatchObject({
+      meta: "Failed",
+      failed: true,
+    });
+    const tool = { callId: "c", name: "test" as const, title: "Ran bun test", isError: true };
+    expect(toolSummary({ ...item, tool }).failed).toBe(true);
+  });
+
+  test("a diff replaces the subtitle, and a missing tool still has a title", () => {
+    const diff = { files: [{ path: "a.ts", additions: 1, deletions: 0 }] };
+    expect(toolSummary({ ...item, diff }).detail).toBeUndefined();
+    expect(toolSummary({ ...item, tool: undefined }).title).toBe("Tool call");
+  });
+});

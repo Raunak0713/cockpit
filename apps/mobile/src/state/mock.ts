@@ -60,8 +60,31 @@ export const mockApproval: Approval = {
   command: "bun run migrate",
   cwd: crypt.path,
   risk: ["runs_command"],
+  allowAlways: true,
   status: "pending",
 };
+
+/** A request that must never be one tap away. */
+export const mockRiskyApproval: Approval = {
+  id: "a_force_push",
+  sessionId: codexSession.id,
+  agent: "codex",
+  createdAt: T0 + 5_500,
+  kind: "command",
+  title: "Force push to main?",
+  message: "the branch was rebased",
+  command: "git push --force origin main",
+  cwd: payments.path,
+  risk: ["runs_command", "network", "destructive"],
+  destructive: true,
+  status: "pending",
+};
+
+export const mockRepos = [crypt, payments];
+
+export function findMockApproval(id: string | undefined): Approval | undefined {
+  return [mockApproval, mockRiskyApproval].find((approval) => approval.id === id);
+}
 
 export function buildMockEvents(): DaemonEvent[] {
   return [
@@ -287,6 +310,7 @@ export function buildMockLiveSessionEvents(): DaemonEvent[] {
   const session: Session = {
     ...piSession,
     status: "running",
+    contextPct: 12.4,
     lastLine: "Editing src/db/schema.ts…",
   };
   const approval: Approval = { ...mockApproval, createdAt: T0 + 1_000, status: "pending" };

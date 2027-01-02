@@ -1,16 +1,25 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { palette } from "../src/theme/tokens.ts";
+
+const canvas = { backgroundColor: palette("dark")["bg.canvas"] };
 
 export default function RootLayout() {
   return (
     <>
       <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: "#080807" },
-        }}
-      />
+      <Stack screenOptions={{ headerShown: false, contentStyle: canvas }}>
+        {/* The sheet slides over the screen you came from, so you keep your place. */}
+        <Stack.Screen
+          name="approval/[id]"
+          options={{
+            presentation: "transparentModal",
+            animation: "slide_from_bottom",
+            contentStyle: { backgroundColor: "transparent" },
+          }}
+        />
+        <Stack.Screen name="new-session" options={{ presentation: "modal" }} />
+      </Stack>
     </>
   );
 }

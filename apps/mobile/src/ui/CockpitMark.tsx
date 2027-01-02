@@ -1,4 +1,4 @@
-import { StyleSheet, View } from "react-native";
+import { View } from "react-native";
 import { palette } from "../theme/tokens.ts";
 
 export function CockpitMark({
@@ -16,7 +16,8 @@ export function CockpitMark({
       style={{
         width: size,
         height: size,
-        borderWidth: 1,
+        borderWidth: 1.5,
+        borderRadius: size * 0.26,
         borderColor: colors["text.primary"],
         alignItems: "center",
         justifyContent: "center",
@@ -27,18 +28,6 @@ export function CockpitMark({
         <View style={{ width: mark, height: mark, backgroundColor: colors["accent.codex"] }} />
         <View style={{ width: mark, height: mark, backgroundColor: colors["status.needsYou"] }} />
       </View>
-      <View
-        style={{
-          position: "absolute",
-          right: -1,
-          bottom: -1,
-          width: mark + 2,
-          height: mark + 2,
-          backgroundColor: colors["status.needsYou"],
-        }}
-      />
     </View>
   );
 }
-
-export const _styles = StyleSheet.create({});

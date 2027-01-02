@@ -1,69 +1,60 @@
 import type { Session } from "@cockpit/protocol";
 import { StyleSheet, Text, View } from "react-native";
 import { palette } from "../theme/tokens.ts";
+import { ActivityBars } from "./ActivityBars.tsx";
 import { AgentBadge } from "./AgentBadge.tsx";
-import { typography } from "./colors.ts";
+import { agentMeta, statusMeta, typography } from "./colors.ts";
+import { sessionLine } from "./copy.ts";
 import { PressableScale } from "./PressableScale.tsx";
-import { StatusChip } from "./StatusChip.tsx";
 
 export interface SessionRowProps {
   session: Session;
   timeLabel: string;
-  index?: string;
   onPress?: () => void;
   mode?: "dark" | "light";
 }
 
-/** Rule-separated queue row with mono index/code tags. */
-export function SessionRow({ session, timeLabel, index, onPress, mode = "dark" }: SessionRowProps) {
+/** One session, two lines: what it is, then where and what it is doing. Time on the right. */
+export function SessionRow({ session, timeLabel, onPress, mode = "dark" }: SessionRowProps) {
   const colors = palette(mode);
-  const statusLine = session.pendingApprovalId
-    ? "Waiting for approval"
-    : (session.lastLine ?? session.error ?? "No activity yet");
+  const line = sessionLine(session);
+  const running = session.status === "running" || session.status === "connecting";
+  const title = session.title || "Untitled session";
   return (
     <PressableScale
       onPress={onPress}
-      accessibilityLabel={`${session.agent} session in ${session.repo?.name ?? session.cwd}, ${statusLine}`}
-      style={[styles.row, { borderBottomColor: colors["border.hairline"] }]}
+      accessibilityLabel={`${title}, ${agentMeta(session.agent).label}, ${statusMeta(session.status).label}, ${line}, ${timeLabel}`}
+      style={styles.row}
     >
-      <Text style={[styles.index, typography("chip"), { color: colors["text.tertiary"] }]}>
-        {index ?? ""}
-      </Text>
-      <AgentBadge
-        agent={session.agent}
-        size={28}
-        mode={mode}
-        live={session.status === "running" || session.status === "needs_you"}
-      />
+      <AgentBadge agent={session.agent} size={40} mode={mode} />
       <View style={styles.body}>
-        <Text
-          numberOfLines={1}
-          style={[styles.title, typography("bodyStrong"), { color: colors["text.primary"] }]}
-        >
-          {session.title || "Untitled session"}
-        </Text>
-        <Text
-          numberOfLines={1}
-          style={[styles.sub, typography("caption"), { color: colors["text.secondary"] }]}
-        >
-          {statusLine}
-        </Text>
-        <View style={styles.metaRow}>
+        <View style={styles.line}>
           <Text
             numberOfLines={1}
-            style={[styles.metaText, typography("chip"), { color: colors["text.tertiary"] }]}
+            style={[typography("bodyStrong"), styles.grow, { color: colors["text.primary"] }]}
           >
-            {session.repo?.name ?? "repo"} / {timeLabel}
+            {title}
           </Text>
+          {running ? <ActivityBars color={colors["status.running"]} size={12} /> : null}
+          <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>{timeLabel}</Text>
         </View>
-      </View>
-      <View style={styles.right}>
-        <StatusChip status={session.status} mode={mode} />
-        {typeof session.costUsd === "number" ? (
-          <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
-            ${session.costUsd.toFixed(2)}
+        <View style={styles.line}>
+          <Text
+            numberOfLines={1}
+            style={[
+              typography("caption"),
+              styles.grow,
+              { color: session.error ? colors["danger.fg"] : colors["text.secondary"] },
+            ]}
+          >
+            {line}
           </Text>
-        ) : null}
+          {typeof session.costUsd === "number" ? (
+            <Text style={[typography("chip"), { color: colors["text.tertiary"] }]}>
+              ${session.costUsd.toFixed(2)}
+            </Text>
+          ) : null}
+        </View>
       </View>
     </PressableScale>
   );
@@ -73,31 +64,20 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingVertical: 14,
-    paddingHorizontal: 2,
-    borderBottomWidth: 1,
-  },
-  index: {
-    width: 18,
+    gap: 14,
+    minHeight: 68,
+    paddingVertical: 12,
   },
   body: {
     flex: 1,
     gap: 2,
   },
-  title: {},
-  sub: {},
-  metaRow: {
+  line: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    marginTop: 2,
   },
-  metaText: {
-    flexShrink: 1,
-  },
-  right: {
-    alignItems: "flex-end",
-    gap: 4,
+  grow: {
+    flex: 1,
   },
 });

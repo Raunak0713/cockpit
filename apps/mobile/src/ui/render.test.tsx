@@ -1,0 +1,236 @@
+// Draws the real components to HTML through react-native-web. This checks what a person would read
+// and what a screen reader would announce. Taps are covered later by PLAN.md M2-09.
+import { describe, expect, mock, test } from "bun:test";
+import type { Approval, Session, TimelineItem } from "@cockpit/protocol";
+import { plugin } from "bun";
+import type { ReactElement } from "react";
+import { mockApproval, mockRiskyApproval } from "../state/mock.ts";
+
+plugin({
+  name: "images",
+  setup(build) {
+    build.onLoad({ filter: /\.png$/ }, ({ path }) => ({
+      exports: { uri: path },
+      loader: "object",
+    }));
+  },
+});
+
+const load = (name: string) => import(name);
+const web = await load("react-native-web");
+mock.module("react-native", () => web);
+mock.module("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 59, bottom: 34, left: 0, right: 0 }),
+}));
+mock.module("expo-router", () => ({
+  useRouter: () => ({ push: () => undefined, back: () => undefined }),
+}));
+
+const { renderToStaticMarkup } = await load("react-dom/server");
+const { ApprovalSheet } = await import("./ApprovalSheet.tsx");
+const { Button, buttonColors } = await import("./Button.tsx");
+const { Composer } = await import("./Composer.tsx");
+const { DiffCard, splitPath } = await import("./DiffCard.tsx");
+const { InboxScreen } = await import("./InboxScreen.tsx");
+const { DesignLab } = await import("./DesignLab.tsx");
+const { NeedsYouCard } = await import("./NeedsYouCard.tsx");
+const { NewSessionScreen } = await import("./NewSessionScreen.tsx");
+const { SessionRow } = await import("./SessionRow.tsx");
+const { SessionScreen } = await import("./SessionScreen.tsx");
+const { StatusChip } = await import("./StatusChip.tsx");
+const { ThinkingDisclosure } = await import("./ThinkingDisclosure.tsx");
+const { ToolCard } = await import("./ToolCard.tsx");
+
+const html = (element: ReactElement): string => renderToStaticMarkup(element);
+const labels = (markup: string): string[] =>
+  [...markup.matchAll(/aria-label="([^"]*)"/g)].map((match) => match[1] ?? "");
+const text = (markup: string): string =>
+  markup
+    .replace(/<[^>]+>/g, "|")
+    .replace(/\|+/g, "|")
+    .replaceAll("&#x27;", "'");
+
+const session: Session = {
+  id: "s",
+  agent: "claude",
+  nativeId: "n",
+  title: "Refactoring the auth middleware",
+  repo: { id: "r", name: "crypt", path: "~/crypt", branch: "main" },
+  cwd: "~/crypt",
+  status: "running",
+  unread: false,
+  createdAt: 1,
+  updatedAt: 1,
+  lastLine: "Editing src/auth.ts…",
+};
+
+describe("request card", () => {
+  test("an ordinary request can be answered from the inbox", () => {
+    const names = labels(html(<NeedsYouCard approval={mockApproval} session={session} />));
+    expect(names).toContain("Allow once");
+    expect(names).toContain("Deny");
+  });
+
+  test("a high-risk request can't be allowed from the inbox", () => {
+    const markup = html(<NeedsYouCard approval={mockRiskyApproval} />);
+    expect(labels(markup)).not.toContain("Allow once");
+    expect(labels(markup)).toContain("Review first");
+    expect(text(markup)).toContain("Can delete or overwrite work");
+  });
+});
+
+describe("approval sheet", () => {
+  test("shows who asks, the whole command, where, and why", () => {
+    const seen = text(html(<ApprovalSheet approval={mockApproval} />));
+    expect(seen).toContain("pi wants to run a command");
+    expect(seen).toContain("bun run migrate");
+    expect(seen).toContain("~/Documents/Code/crypt");
+    expect(seen).toContain("applies the new payments schema");
+  });
+
+  test("a long command is never shortened", () => {
+    const command = `echo ${"x".repeat(900)} && rm -rf build`;
+    expect(text(html(<ApprovalSheet approval={{ ...mockApproval, command }} />))).toContain(
+      `${"x".repeat(900)} &amp;&amp; rm -rf build`,
+    );
+  });
+
+  test("always is hidden unless the request permits it", () => {
+    const names = (approval: Approval) => labels(html(<ApprovalSheet approval={approval} />));
+    expect(names(mockApproval)).toContain("Always allow in this repo");
+    expect(names({ ...mockApproval, allowAlways: false })).not.toContain(
+      "Always allow in this repo",
+    );
+    expect(names({ ...mockRiskyApproval, allowAlways: true })).not.toContain(
+      "Always allow in this repo",
+    );
+  });
+
+  test("high risk has to be held, and deny never does", () => {
+    const names = labels(html(<ApprovalSheet approval={mockRiskyApproval} />));
+    expect(names).toContain("Hold to allow once");
+    expect(names).not.toContain("Allow once");
+    expect(names).toContain("Deny");
+  });
+});
+
+describe("session parts", () => {
+  test("a row announces title, agent, status, activity and time", () => {
+    expect(labels(html(<SessionRow session={session} timeLabel="0:42" />))).toContain(
+      "Refactoring the auth middleware, Claude, Running, crypt · Editing src/auth.ts…, 0:42",
+    );
+    const other = html(
+      <SessionRow
+        session={{ ...session, title: "", status: "error", error: "Lost", costUsd: 0.14 }}
+        timeLabel="2h"
+      />,
+    );
+    expect(text(other)).toContain("Untitled session");
+    expect(text(other).replaceAll("|", "")).toContain("$0.14");
+  });
+
+  test("the composer offers Stop only while running, and Send always", () => {
+    const idle = labels(html(<Composer agent="pi" />));
+    expect(idle).toContain("Send");
+    expect(idle).not.toContain("Stop");
+    const running = labels(html(<Composer agent="pi" running compact />));
+    expect(running).toContain("Send");
+    expect(running).toContain("Stop");
+  });
+
+  test("status is always written in words", () => {
+    for (const [status, word] of [
+      ["running", "Running"],
+      ["needs_you", "Needs you"],
+      ["error", "Error"],
+    ] as const) {
+      expect(text(html(<StatusChip status={status} />))).toContain(word);
+    }
+  });
+
+  test("a tool step shows its result, and a failure shows all of it", () => {
+    const item: TimelineItem = {
+      id: "i",
+      sessionId: "s",
+      seq: 1,
+      kind: "tool_call",
+      createdAt: 1,
+      status: "done",
+      durationMs: 1_200,
+      tool: { callId: "c", name: "test", title: "Ran bun test", resultPreview: "12 passed" },
+    };
+    expect(text(html(<ToolCard item={item} />))).toContain("Ran bun test|1.2s|12 passed");
+    expect(text(html(<ToolCard item={{ ...item, status: "error" }} />))).toContain("Failed");
+    expect(text(html(<ToolCard item={{ ...item, status: "streaming" }} />))).not.toContain("1.2s");
+  });
+
+  test("a changed file leads with its name and hides empty counts", () => {
+    expect(splitPath("src/db/schema.ts")).toEqual({ name: "schema.ts", folder: "src/db" });
+    expect(splitPath("README.md")).toEqual({ name: "README.md", folder: "" });
+    const files = [{ path: "src/a.ts", additions: 14, deletions: 0 }];
+    const markup = html(<DiffCard diff={{ files }} />);
+    expect(text(markup).replaceAll("|", "")).toContain("+14");
+    expect(text(markup)).not.toContain("−");
+    expect(labels(markup)).toContain("src/a.ts, 14 added, 0 removed");
+  });
+
+  test("thinking shows how long it took once it is known", () => {
+    expect(labels(html(<ThinkingDisclosure text="a" durationMs={6_000} />))).toContain(
+      "Thought for 6s",
+    );
+    expect(labels(html(<ThinkingDisclosure />))).toContain("Thinking");
+  });
+});
+
+describe("buttons", () => {
+  test("only the answering button is lime, and every kind is readable", async () => {
+    const { contrastRatio } = await import("../theme/contrast.ts");
+    const { palette } = await import("../theme/tokens.ts");
+    for (const mode of ["dark", "light"] as const) {
+      const c = palette(mode);
+      for (const kind of ["signal", "solid", "quiet", "danger"] as const) {
+        const { bg, fg } = buttonColors(kind, mode);
+        expect(
+          contrastRatio(fg, bg === "transparent" ? c["bg.surface"] : bg),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+      // These two sit on the request card.
+      const ink = buttonColors("ink", mode);
+      expect(contrastRatio(ink.fg, ink.bg)).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(buttonColors("inkOutline", mode).fg, c["status.needsYou"]),
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(buttonColors("solid").bg).not.toBe(palette("dark")["status.needsYou"]);
+  });
+
+  test("a disabled button says so to a screen reader", () => {
+    expect(html(<Button label="Go" disabled />)).toContain('aria-disabled="true"');
+  });
+});
+
+describe("screens", () => {
+  test("the inbox opens with what waits on you", () => {
+    const markup = html(<InboxScreen />);
+    expect(text(markup)).toContain("1 waiting on you|1 still running · 3 agents ready");
+    expect(labels(markup)).toContain("New session");
+    expect(labels(markup)).toContain("Show only Codex");
+  });
+
+  test("the session shows its request and context once", () => {
+    const seen = text(html(<SessionScreen id="s_pi_migrate" />));
+    expect(seen).toContain("crypt · main · Claude Fable 5 · 12% context");
+    expect(seen.split("Run migrations?").length - 1).toBe(1);
+  });
+
+  test("a new session can't start without a task", () => {
+    const seen = text(html(<NewSessionScreen />));
+    expect(seen).toContain("Describe the task to start");
+    expect(seen).not.toContain("Start pi in crypt");
+    expect(seen).toContain("Claude Fable 5");
+  });
+
+  test("the design lab draws every part", () => {
+    expect(text(html(<DesignLab />))).toContain("Review first");
+  });
+});
