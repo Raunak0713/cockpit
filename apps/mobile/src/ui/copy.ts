@@ -108,12 +108,20 @@ export function needsValue({ kind }: Pick<Approval, "kind">): boolean {
   return ["select", "input", "editor", "question"].includes(kind);
 }
 
+/** The button that opens a request which can't be answered with one tap. */
+export function openLabel(approval: Pick<Approval, "kind" | "risk" | "destructive">): string {
+  return needsValue(approval) && !isHighRisk(approval) ? "Answer" : "Review first";
+}
+
 /** What became of a request that can't be answered any more. */
-export function outcomeText(approval: Pick<Approval, "status" | "resolution"> | undefined): string {
+export function outcomeText(
+  approval: Pick<Approval, "kind" | "status" | "resolution"> | undefined,
+): string {
   if (approval?.status === "expired") return "The time to answer has passed";
   if (approval?.status === "cancelled") return "The agent no longer needs an answer";
   if (approval?.status !== "resolved") return "This request is no longer waiting";
   const isAllowed = approval.resolution?.decision.startsWith("allow") === true;
+  if (needsValue(approval)) return isAllowed ? "This was answered" : "This was not answered";
   return isAllowed ? "This was allowed" : "This was denied";
 }
 

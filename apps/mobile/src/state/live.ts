@@ -15,6 +15,7 @@ import { forgetLogin, type Login, loadLogin, type Vault } from "../net/login.ts"
 import { Connection, type ConnectionStatus, type Line } from "../net/socket.ts";
 import { Sync } from "../net/sync.ts";
 import { type Schedule, withTimer } from "../util/schedule.ts";
+import type { Form } from "./answer-form.ts";
 import {
   afterError,
   afterReply,
@@ -94,6 +95,8 @@ interface Link {
 export class Live {
   /** What was typed but not sent, by session. */
   readonly drafts = new Map<string, string>();
+  /** What was picked and typed for a request, by its ID. Kept until the Mac has the answer. */
+  readonly forms = new Map<string, Form>();
   readonly store: StoreApi<LiveState> = createStore(() => NOTHING);
   private readonly options: LiveOptions;
   private readonly schedule: Schedule;
@@ -179,6 +182,7 @@ export class Live {
       this.callOffResend();
       this.sending.clear();
       this.drafts.clear();
+      this.forms.clear();
       sync.lineLost();
       connection.stop();
     };
@@ -262,6 +266,7 @@ export class Live {
     try {
       const path = `/v1/approvals/${encodeURIComponent(id)}/resolve`;
       await link.api.post(path, input, isApprovalResponse);
+      this.forms.delete(id);
     } catch (error) {
       const problem = error instanceof ApiError ? error.message : "Something went wrong.";
       if (this.link === link) this.note(id, { isSending: false, problem });

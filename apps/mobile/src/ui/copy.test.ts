@@ -14,6 +14,7 @@ import {
   inboxTop,
   isHighRisk,
   needsValue,
+  openLabel,
   outboxText,
   outcomeText,
   plural,
@@ -79,7 +80,7 @@ test.each([
   [{ status: "resolved", resolution: { decision: "deny", by: "phone", at: 1 } }, "This was denied"],
   [{ status: "resolved" }, "This was denied"],
 ] as const)("a closed request %j says what became of it", (approval, shown) => {
-  expect(outcomeText(approval)).toBe(shown);
+  expect(outcomeText(approval && { kind: "command", ...approval })).toBe(shown);
 });
 
 test("a message on its way says how it is doing", () => {
@@ -91,6 +92,20 @@ test("a message on its way says how it is doing", () => {
   expect(outboxText({ state: "sent", disposition: "follow_up" })).toBe("Comes after this run");
   expect(shown("failed", "No agent.")).toBe("No agent.");
   expect(shown("unsure")).toBe("Something went wrong.");
+});
+
+test("a question is answered, not allowed", () => {
+  const approval: Pick<Approval, "kind" | "risk"> = { kind: "select", risk: [] };
+  expect(openLabel(approval)).toBe("Answer");
+  expect(openLabel({ ...approval, risk: ["destructive"] })).toBe("Review first");
+  expect(openLabel({ ...approval, kind: "command" })).toBe("Review first");
+  const closed = (decision: "allow_once" | "deny") =>
+    outcomeText({
+      ...{ kind: "input", status: "resolved" },
+      resolution: { decision, by: "phone", at: 1 },
+    });
+  expect(closed("allow_once")).toBe("This was answered");
+  expect(closed("deny")).toBe("This was not answered");
 });
 
 test("only choices and texts need more than a yes", () => {

@@ -54,6 +54,28 @@ interface Message {
 type ItemInput = Omit<TimelineItem, "id" | "sessionId" | "seq" | "createdAt">;
 type ApprovalInput = Partial<Approval> & Pick<Approval, "kind" | "title">;
 
+/** `ask text`, `ask note` and `ask several`. Any other `ask` is a choice. */
+const QUESTIONS: Record<string, ApprovalInput | undefined> = {
+  text: { kind: "input", title: "What should the branch be called?", placeholder: "new-greeting" },
+  note: { kind: "editor", title: "Edit the commit message", prefill: "Say hello\n\nNot hi." },
+  several: {
+    ...{ kind: "question", title: "Plan the lunch" },
+    questions: [
+      {
+        ...{ id: "food", header: "Food", question: "What do you want to eat?", allowOther: true },
+        options: [
+          { label: "Pizza", description: "Takes half an hour" },
+          { label: "Salad", description: "Ready now" },
+        ],
+      },
+      {
+        ...{ id: "extras", header: "Extras", question: "Anything with it?", multiSelect: true },
+        options: [{ label: "Water" }, { label: "Coffee" }, { label: "Cake" }],
+      },
+    ],
+  },
+};
+
 /** The person stopped the run. */
 class Stopped extends Error {}
 /** The `fail` scenario: the run ends with an error, but the agent lives on. */
@@ -184,7 +206,7 @@ class FakeSession implements AttachedSession {
       case "edit":
         return this.edit(signal);
       case "ask":
-        return this.question(signal);
+        return this.question(words[0] ?? "", signal);
       case "slow":
         return this.slow(signal);
       case "long":
@@ -283,7 +305,15 @@ class FakeSession implements AttachedSession {
     await this.stream("assistant_text", "That worked.", signal);
   }
 
-  private async question(signal: AbortSignal): Promise<void> {
+  private async question(what: string, signal: AbortSignal): Promise<void> {
+    const question = QUESTIONS[what.toLowerCase()];
+    if (question) {
+      const { value, answers } = await this.ask(newApprovalId(), question, signal);
+      const given = value === undefined ? Object.values(answers ?? {}) : [[value]];
+      const said = given.map((each) => each.join(" and ")).join(", then ");
+      const text = given.length > 0 ? `You said ${said}.` : "You did not answer.";
+      return this.stream("assistant_text", text, signal);
+    }
     const options = ["red", "green", "blue"];
     const asked = { kind: "select", title: "Which colour?", options } as const;
     const answer = await this.ask(newApprovalId(), asked, signal);

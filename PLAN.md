@@ -1061,7 +1061,7 @@ fake agent you control. No phone and no AI cost.
      | `think` | Thinking, then text |
      | `run` | A tool card that needs approval, then output |
      | `edit` | An edit that needs approval, with a diff |
-     | `ask` | A multiple-choice question |
+     | `ask` | A multiple-choice question. `ask text`, `ask note` and `ask several` ask for other answers |
      | `two` | Two approvals waiting at once |
      | `slow` | Works for 60 seconds, for testing Stop |
      | `long` | 500 items |
@@ -1361,6 +1361,9 @@ fake agent you control. No phone and no AI cost.
   10. Vibrate lightly on success, and differently on failure.
 - **Tests:** each kind, each closed state, double tap, and a failed request.
 - **Done when:** all fake scenarios can be answered from the phone.
+- **Status:** choices, texts, long texts and several questions can be answered, and tried with a simulated
+  phone. Still to do: the diff of a file change, hidden characters, time left, Face ID for risky requests,
+  "1 more waiting" and vibration.
 
 ### M2-09 Component tests
 

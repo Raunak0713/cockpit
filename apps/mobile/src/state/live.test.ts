@@ -458,6 +458,7 @@ test("nothing that was written for one Mac goes to another", async () => {
   const { live, load, replies, settle, calls, now, say, clock } = start();
   await load();
   live.drafts.set("s_1", "half a");
+  live.forms.set("a_9", {});
   replies.messages = async () => {
     throw new Error("no network");
   };
@@ -468,7 +469,7 @@ test("nothing that was written for one Mac goes to another", async () => {
   say(HELLO);
   clock.advance(RESEND_MS);
   await settle();
-  expect([now().outbox, live.drafts.size]).toEqual([[], 0]);
+  expect([now().outbox, live.drafts.size, live.forms.size]).toEqual([[], 0, 0]);
   expect(calls.filter(({ path }) => path.endsWith("/messages"))).toEqual([]);
 });
 
@@ -508,6 +509,20 @@ describe("an answer", () => {
     replies.resolve = async () => Response.json({ approval: "yes" });
     await live.answer("a_1", ONCE);
     expect(now().answers.a_1?.problem).toBe("Your Mac sent something unexpected.");
+  });
+
+  test("keeps what was typed until the Mac has it", async () => {
+    const { live, load, replies } = start();
+    await load();
+    const works = replies.resolve;
+    replies.resolve = async () => refusal("agent_unavailable", "The agent is gone.", 503);
+    const form = { value: { picked: [], text: "main" } };
+    live.forms.set("a_1", form);
+    await live.answer("a_1", ONCE);
+    expect(live.forms.get("a_1")).toEqual(form);
+    replies.resolve = works;
+    await live.answer("a_1", ONCE);
+    expect(live.forms.has("a_1")).toBe(false);
   });
 
   test("that failed still says why when something else happens", async () => {

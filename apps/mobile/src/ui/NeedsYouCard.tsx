@@ -5,7 +5,7 @@ import { palette, tokens } from "../theme/tokens.ts";
 import { AgentLogo } from "./AgentLogo.tsx";
 import { Button } from "./Button.tsx";
 import { typography, withAlpha } from "./colors.ts";
-import { askText, isHighRisk, needsValue, riskText, sortedRisks } from "./copy.ts";
+import { askText, isHighRisk, needsValue, openLabel, riskText, sortedRisks } from "./copy.ts";
 import { Icon } from "./Icon.tsx";
 import { PressableScale } from "./PressableScale.tsx";
 
@@ -94,7 +94,7 @@ export function NeedsYouCard({
         {highRisk || needsValue(approval) ? (
           <Button
             kind="ink"
-            label={isSending ? "Sending…" : "Review first"}
+            label={isSending ? "Sending…" : openLabel(approval)}
             onPress={onOpen}
             disabled={isSending}
             outerStyle={styles.grow}

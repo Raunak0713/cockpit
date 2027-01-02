@@ -66,6 +66,27 @@ describe("the fake agent's own ways", () => {
     expect(texts(id, "assistant_text")).toEqual([answer]);
   });
 
+  test.each([
+    ["ask text", { value: "main" }, "You said main."],
+    ["ask note", { value: "Hi" }, "You said Hi."],
+    [
+      "ask several",
+      { answers: { food: ["Soup"], extras: ["Water", "Cake"] } },
+      "You said Soup, then Water and Cake.",
+    ],
+  ])("%p can be answered, or not", async (prompt, given, answer) => {
+    const { create, pending, approvals, settled, texts, send } = start();
+    const { id } = await create(prompt);
+    const [first] = await pending(id);
+    await approvals.resolve(first?.id ?? "", { decision: "allow_once", ...given }, "d_1");
+    await settled(id);
+    await send(id, prompt);
+    const [second] = await pending(id);
+    await approvals.resolve(second?.id ?? "", { decision: "deny" }, "d_1");
+    await settled(id);
+    expect(texts(id, "assistant_text")).toEqual([answer, "You did not answer."]);
+  });
+
   test("long makes 500 items", async () => {
     const { create, settled, texts } = start();
     const { id } = await create("long");

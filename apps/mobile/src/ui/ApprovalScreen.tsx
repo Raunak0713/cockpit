@@ -1,6 +1,7 @@
 import type { Approval, ResolveApprovalInput } from "@cockpit/protocol";
 import { useRouter } from "expo-router";
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { type Form, withoutSecrets } from "../state/answer-form.ts";
 import { live, useLive } from "../state/app-live.ts";
 import type { Answer } from "../state/live.ts";
 import { palette, tokens } from "../theme/tokens.ts";
@@ -8,6 +9,7 @@ import { ApprovalSheet } from "./ApprovalSheet.tsx";
 import { Button } from "./Button.tsx";
 import { typography } from "./colors.ts";
 import { outcomeText } from "./copy.ts";
+import { useScreenInsets } from "./use-screen-insets.ts";
 
 const colors = palette("dark");
 
@@ -22,9 +24,13 @@ export function ApprovalScreen({ id }: { id: string }) {
     <ApprovalView
       {...state}
       onClose={close}
-      onAnswer={(decision, message) => {
+      draft={live.forms.get(id)}
+      onDraft={(form) => {
+        if (state.approval) live.forms.set(id, withoutSecrets(state.approval, form));
+      }}
+      onAnswer={(input) => {
         // The inbox shows how the answer is doing.
-        void live.answer(id, { decision, ...(message === undefined ? {} : { message }) });
+        void live.answer(id, input);
         close();
       }}
     />
@@ -34,14 +40,24 @@ export function ApprovalScreen({ id }: { id: string }) {
 export interface ApprovalViewProps {
   approval?: Approval;
   answer?: Answer;
-  onAnswer: (decision: ResolveApprovalInput["decision"], message?: string) => void;
+  draft?: Form;
+  onDraft?: (form: Form) => void;
+  onAnswer: (input: ResolveApprovalInput) => void;
   onClose: () => void;
 }
 
-export function ApprovalView({ approval, answer, onAnswer, onClose }: ApprovalViewProps) {
+export function ApprovalView({
+  approval,
+  answer,
+  draft,
+  onDraft,
+  onAnswer,
+  onClose,
+}: ApprovalViewProps) {
   const isOpen = approval?.status === "pending" && !answer?.isSending;
+  const insets = useScreenInsets();
   return (
-    <View style={styles.overlay}>
+    <View style={[styles.overlay, { paddingTop: insets.top }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Close without answering"
@@ -53,7 +69,7 @@ export function ApprovalView({ approval, answer, onAnswer, onClose }: ApprovalVi
         style={styles.sheet}
       >
         {isOpen ? (
-          <ApprovalSheet approval={approval} onResolve={onAnswer} />
+          <ApprovalSheet key={approval.id} {...{ approval, draft, onDraft }} onResolve={onAnswer} />
         ) : (
           <View style={[styles.gone, { backgroundColor: colors["bg.surface"] }]}>
             <Text style={[typography("title2"), { color: colors["text.primary"] }]}>
@@ -74,6 +90,7 @@ const styles = StyleSheet.create({
   },
   sheet: {
     width: "100%",
+    flexShrink: 1,
   },
   gone: {
     borderTopLeftRadius: tokens.radius.sheet,

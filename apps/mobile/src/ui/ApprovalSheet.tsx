@@ -1,8 +1,11 @@
 import type { Approval, ResolveApprovalInput } from "@cockpit/protocol";
-import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { ScrollViewInstance } from "react-native";
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { answerFrom, type Form, fieldsOf } from "../state/answer-form.ts";
 import { palette, tokens } from "../theme/tokens.ts";
 import { AgentBadge } from "./AgentBadge.tsx";
+import { AnswerFields } from "./AnswerFields.tsx";
 import { Button } from "./Button.tsx";
 import { agentMeta, typography } from "./colors.ts";
 import {
@@ -21,15 +24,36 @@ import { useScreenInsets } from "./use-screen-insets.ts";
 export interface ApprovalSheetProps {
   approval: Approval;
   mode?: "dark" | "light";
-  onResolve?: (decision: ResolveApprovalInput["decision"], message?: string) => void;
+  /** What was already picked and typed here. */
+  draft?: Form;
+  onDraft?: (form: Form) => void;
+  onResolve?: (answer: ResolveApprovalInput) => void;
 }
 
 /** Everything needed to decide, in reading order: who, what exactly, what it can do, then answer. */
-export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSheetProps) {
+export function ApprovalSheet({
+  approval,
+  mode = "dark",
+  draft = {},
+  onDraft,
+  onResolve,
+}: ApprovalSheetProps) {
   const colors = palette(mode);
   const insets = useScreenInsets();
   const [denyOpen, setDenyOpen] = useState(false);
   const [denyText, setDenyText] = useState("");
+  const [form, setForm] = useState(draft);
+  const body = useRef<ScrollViewInstance>(null);
+  const writingAt = useRef<number | null>(null);
+  const showWriting = useCallback(() => {
+    if (writingAt.current === null) return;
+    body.current?.scrollTo({ y: Math.max(0, writingAt.current - 40), animated: true });
+  }, []);
+  useEffect(() => {
+    // Only then is it known how much room the keyboard leaves.
+    const shown = Keyboard.addListener("keyboardDidShow", showWriting);
+    return () => shown.remove();
+  }, [showWriting]);
   const openedAt = useRef(Date.now());
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -37,7 +61,14 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
     return () => clearTimeout(timer);
   }, []);
   const allow = (decision: "allow_once" | "allow_always") => {
-    if (allowIsReady(openedAt.current, Date.now())) onResolve?.(decision);
+    if (allowIsReady(openedAt.current, Date.now())) onResolve?.({ decision });
+  };
+  const fields = fieldsOf(approval);
+  const isQuestion = needsValue(approval);
+  const answer = answerFrom(approval, form);
+  const denyWhy = `${isQuestion ? "Don't answer, and" : "Deny and"} tell ${agentMeta(approval.agent).label} why`;
+  const sendAnswer = () => {
+    if (answer && allowIsReady(openedAt.current, Date.now())) onResolve?.(answer);
   };
   const risks = sortedRisks(approval);
   const highRisk = isHighRisk(approval);
@@ -68,73 +99,100 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
         {approval.title}
       </Text>
 
-      {approval.command ? (
-        <ScrollView
-          style={[styles.command, { backgroundColor: colors["bg.canvas"] }]}
-          contentContainerStyle={styles.commandInner}
-        >
-          <Text
-            selectable
-            style={[typography("code"), styles.commandText, { color: colors["text.primary"] }]}
+      <ScrollView
+        ref={body}
+        style={styles.body}
+        contentContainerStyle={styles.bodyInner}
+        keyboardShouldPersistTaps="handled"
+      >
+        {approval.command ? (
+          <ScrollView
+            nestedScrollEnabled
+            style={[styles.command, { backgroundColor: colors["bg.canvas"] }]}
+            contentContainerStyle={styles.commandInner}
           >
-            {approval.command}
-          </Text>
-        </ScrollView>
-      ) : null}
+            <Text
+              selectable
+              style={[typography("code"), styles.commandText, { color: colors["text.primary"] }]}
+            >
+              {approval.command}
+            </Text>
+          </ScrollView>
+        ) : null}
 
-      <View style={styles.risks}>
-        {risks.map((risk) => {
-          const serious = risk === "destructive" || risk === "opaque";
-          return (
-            <View key={risk} style={styles.riskRow}>
-              <View
-                style={[
-                  styles.riskDot,
-                  { backgroundColor: serious ? colors["status.error"] : colors["text.tertiary"] },
-                ]}
-              />
-              <Text
-                style={[
-                  typography(serious ? "bodyStrong" : "body"),
-                  { color: serious ? colors["danger.fg"] : colors["text.primary"] },
-                ]}
-              >
-                {riskText(risk)}
-              </Text>
-            </View>
-          );
-        })}
-      </View>
-
-      {facts.map((fact) => (
-        <View key={fact.label} style={styles.fact}>
-          <Text
-            style={[typography("caption"), styles.factLabel, { color: colors["text.tertiary"] }]}
-          >
-            {fact.label}
-          </Text>
-          <Text
-            style={[
-              typography(fact.mono ? "codeSmall" : "caption"),
-              styles.grow,
-              { color: colors["text.secondary"] },
-            ]}
-          >
-            {fact.value}
-          </Text>
+        <View style={styles.risks}>
+          {risks.map((risk) => {
+            const serious = risk === "destructive" || risk === "opaque";
+            return (
+              <View key={risk} style={styles.riskRow}>
+                <View
+                  style={[
+                    styles.riskDot,
+                    { backgroundColor: serious ? colors["status.error"] : colors["text.tertiary"] },
+                  ]}
+                />
+                <Text
+                  style={[
+                    typography(serious ? "bodyStrong" : "body"),
+                    { color: serious ? colors["danger.fg"] : colors["text.primary"] },
+                  ]}
+                >
+                  {riskText(risk)}
+                </Text>
+              </View>
+            );
+          })}
         </View>
-      ))}
+
+        <AnswerFields
+          fields={fields}
+          title={approval.title}
+          form={form}
+          mode={mode}
+          onChange={(next) => {
+            setForm(next);
+            onDraft?.(next);
+          }}
+          onWriting={(y) => {
+            writingAt.current = y;
+            showWriting();
+          }}
+        />
+
+        {facts.map((fact) => (
+          <View key={fact.label} style={styles.fact}>
+            <Text
+              style={[typography("caption"), styles.factLabel, { color: colors["text.tertiary"] }]}
+            >
+              {fact.label}
+            </Text>
+            <Text
+              style={[
+                typography(fact.mono ? "codeSmall" : "caption"),
+                styles.grow,
+                { color: colors["text.secondary"] },
+              ]}
+            >
+              {fact.value}
+            </Text>
+          </View>
+        ))}
+      </ScrollView>
 
       <View style={styles.answers}>
-        {needsValue(approval) ? (
-          <Text style={[typography("body"), { color: colors["text.primary"] }]}>
-            This needs more than a yes, and the app can't send that yet. You can only deny it here.
-          </Text>
+        {isQuestion && !highRisk ? (
+          <Button
+            kind="signal"
+            label="Send answer"
+            disabled={!answer}
+            onPress={sendAnswer}
+            mode={mode}
+          />
         ) : highRisk ? (
           <HoldButton
-            label="Hold to allow once"
-            disabled={!ready}
-            onConfirm={() => allow("allow_once")}
+            label={isQuestion ? "Hold to send answer" : "Hold to allow once"}
+            disabled={!ready || !answer}
+            onConfirm={() => (isQuestion ? sendAnswer() : allow("allow_once"))}
             mode={mode}
           />
         ) : (
@@ -148,12 +206,12 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
         <View style={styles.pair}>
           <Button
             kind="danger"
-            label="Deny"
-            onPress={() => onResolve?.("deny")}
+            label={isQuestion ? "Don't answer" : "Deny"}
+            onPress={() => onResolve?.({ decision: "deny" })}
             outerStyle={styles.grow}
             mode={mode}
           />
-          {canAlwaysAllow(approval) ? (
+          {canAlwaysAllow(approval) && !isQuestion ? (
             <Button
               kind="quiet"
               label="Always allow"
@@ -184,19 +242,21 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
               label="Send"
               accessibilityLabel="Deny and send the message"
               disabled={denyText.trim() === ""}
-              onPress={() => onResolve?.("deny_with_message", denyText.trim())}
+              onPress={() =>
+                onResolve?.({ decision: "deny_with_message", message: denyText.trim() })
+              }
               mode={mode}
             />
           </View>
         ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Deny and tell ${agent} why`}
+            accessibilityLabel={denyWhy}
             onPress={() => setDenyOpen(true)}
             style={styles.reasonLink}
           >
             <Text style={[typography("caption"), { color: colors["text.secondary"] }]}>
-              Deny and tell {agent} why
+              {denyWhy}
             </Text>
           </Pressable>
         )}
@@ -207,6 +267,7 @@ export function ApprovalSheet({ approval, mode = "dark", onResolve }: ApprovalSh
 
 const styles = StyleSheet.create({
   sheet: {
+    flexShrink: 1,
     borderTopLeftRadius: tokens.radius.sheet,
     borderTopRightRadius: tokens.radius.sheet,
     paddingHorizontal: 20,
@@ -230,6 +291,13 @@ const styles = StyleSheet.create({
     lineHeight: 33,
     fontWeight: "800",
     letterSpacing: -0.8,
+  },
+  body: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  bodyInner: {
+    gap: 12,
   },
   command: {
     flexGrow: 0,

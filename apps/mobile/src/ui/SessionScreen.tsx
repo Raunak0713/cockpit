@@ -28,6 +28,7 @@ import {
   connectionText,
   isHighRisk,
   needsValue,
+  openLabel,
   riskText,
   sessionContext,
   sortedRisks,
@@ -428,7 +429,7 @@ function RequestAlert({ approval, answer, compact, onAnswer, onReview }: Request
         />
         <Button
           kind="ink"
-          label={isSending ? "Sending…" : mustReview ? "Review first" : "Allow once"}
+          label={isSending ? "Sending…" : mustReview ? openLabel(approval) : "Allow once"}
           disabled={isSending}
           onPress={() => (mustReview ? onReview() : onAnswer("allow_once"))}
           outerStyle={styles.grow}

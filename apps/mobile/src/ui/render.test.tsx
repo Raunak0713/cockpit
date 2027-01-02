@@ -5,6 +5,7 @@ import { type Approval, pairLink, type Session, type TimelineItem } from "@cockp
 import { plugin } from "bun";
 import type { ReactElement } from "react";
 import type { PairStep } from "../net/pair-steps.ts";
+import type { Form } from "../state/answer-form.ts";
 import type { Answer } from "../state/live.ts";
 import {
   buildMockEvents,
@@ -150,7 +151,7 @@ describe("request card", () => {
 
   test("a question that needs more than a yes has to be opened", () => {
     const names = labels(html(<NeedsYouCard approval={{ ...mockApproval, kind: "select" }} />));
-    expect(names).toContain("Review first");
+    expect(names).toContain("Answer");
     expect(names).not.toContain("Allow once");
   });
 
@@ -201,6 +202,61 @@ describe("approval sheet", () => {
     expect(names).not.toContain("Allow once");
     expect(names).toContain("Deny");
   });
+
+  test("a choice shows its options, and waits for one", () => {
+    const approval: Approval = { ...mockApproval, kind: "select", options: ["red", "blue"] };
+    const show = (draft?: Form) => html(<ApprovalSheet approval={approval} draft={draft} />);
+    const empty = show();
+    for (const name of ["red", "blue", "Send answer", "Don&#x27;t answer"]) {
+      expect(labels(empty)).toContain(name);
+    }
+    for (const name of ["Allow once", "Always allow in this repo"]) {
+      expect(labels(empty)).not.toContain(name);
+    }
+    expect(empty.split('aria-disabled="true"').length - 1).toBe(1);
+    const picked = show({ value: { picked: ["blue"], text: "" } });
+    expect(picked).not.toContain('aria-disabled="true"');
+    expect(picked.split('aria-checked="true"').length - 1).toBe(1);
+  });
+
+  test("a text can be typed, and starts with what the agent suggests", () => {
+    const approval: Approval = { ...mockApproval, kind: "input", title: "Which branch?" };
+    const empty = html(<ApprovalSheet approval={approval} />);
+    expect(labels(empty)).toContain("Your answer: Which branch?");
+    expect(empty).toContain("Type your answer");
+    expect(html(<ApprovalSheet approval={{ ...approval, prefill: "main" }} />)).toContain("main");
+    const note = html(<ApprovalSheet approval={{ ...approval, kind: "editor", prefill: "a" }} />);
+    expect(note).toContain("<textarea");
+  });
+
+  test("several questions are shown together, and a secret is hidden", () => {
+    const approval: Approval = {
+      ...{ ...mockApproval, kind: "question" },
+      questions: [
+        {
+          ...{ id: "a", header: "Food", question: "What to eat?", allowOther: true },
+          options: [{ label: "Pizza", description: "Half an hour" }],
+        },
+        { id: "b", question: "The key?", isSecret: true },
+        { id: "c", question: "With it?", multiSelect: true, options: [{ label: "Water" }] },
+      ],
+    };
+    const markup = html(<ApprovalSheet approval={approval} />);
+    for (const part of ["Food", "What to eat?", "Pizza", "Half an hour", "The key?", "Water"]) {
+      expect(text(markup)).toContain(part);
+    }
+    expect(labels(markup)).toContain("Pizza, Half an hour");
+    expect(markup).toContain("Or type something else");
+    expect(markup.split('type="password"').length - 1).toBe(1);
+    expect(markup.split('role="checkbox"').length - 1).toBe(1);
+  });
+
+  test("a risky question still has to be held", () => {
+    const approval: Approval = { ...mockRiskyApproval, kind: "select", options: ["red"] };
+    const names = labels(html(<ApprovalSheet approval={approval} />));
+    expect(names).toContain("Hold to send answer");
+    expect(names).not.toContain("Send answer");
+  });
 });
 
 describe("approval screen", () => {
@@ -233,11 +289,12 @@ describe("approval screen", () => {
     for (const markup of [closed, show()]) expect(labels(markup)).not.toContain("Deny");
   });
 
-  test("a question that needs a choice can only be denied", () => {
-    const markup = show({ ...mockApproval, kind: "select" });
-    expect(labels(markup)).toContain("Deny");
+  test("a question that needs a choice gets one, or no answer", () => {
+    const markup = show({ ...mockApproval, kind: "select", options: ["red"] });
+    for (const name of ["red", "Send answer", "Don&#x27;t answer"]) {
+      expect(labels(markup)).toContain(name);
+    }
     expect(labels(markup)).not.toContain("Allow once");
-    expect(text(markup)).toContain("needs more than a yes");
   });
 
   test("a change to files names every file", () => {
