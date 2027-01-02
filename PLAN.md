@@ -1650,7 +1650,8 @@ use it for a few days before M4.
   3. Thinking picker showing only the levels the model supports.
   4. Remember the last choice per repo.
   5. Show unavailable agents as disabled, with the reason.
-  6. Start sends a `clientReqId`, opens the session at once and shows it connecting.
+  6. Start sends a `clientReqId`, opens the session at once and shows it connecting. It asks for no task:
+     the first message is written in the chat, which is then named after it.
   7. On failure, return to the form with everything still filled in.
 - **Done when:** a double tap on Start creates one session.
 - **So far:** steps 1, 6 and 7 work, with pi only. Each model shows its provider and price. The model of

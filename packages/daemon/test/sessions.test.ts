@@ -107,6 +107,37 @@ describe("create", () => {
     expect((await create()).approvalMode).toBe("ask");
   });
 
+  test("an empty chat is named after its first message, even if the agent can't be told", async () => {
+    const { create, hub, sessions, agent } = start();
+    const names: unknown[] = [];
+    agent.onConfigure = async (patch) => {
+      names.push(patch);
+      throw new Error("broken");
+    };
+    const { id } = await create();
+    const send = (text: string) =>
+      sessions.send(id, { clientMsgId: `cm_${text}`, text, disposition: "auto" });
+    expect(await send("\n Fix it \nplease")).toBe("started");
+    expect(hub.getSession(id)?.title).toBe("Fix it");
+    await send("And now the tests");
+    expect(hub.getSession(id)?.title).toBe("Fix it");
+    const named = await create(undefined, { title: "Mine" });
+    await sessions.send(named.id, { clientMsgId: "cm_1", text: "Hello", disposition: "auto" });
+    expect(hub.getSession(named.id)?.title).toBe("Mine");
+    expect(names).toEqual([{ title: "Fix it" }]);
+  });
+
+  test("a first message that did not arrive names nothing", async () => {
+    const { create, hub, sessions, agent } = start();
+    const { id } = await create();
+    agent.onSend = async () => {
+      throw new Error("broken");
+    };
+    const sent = sessions.send(id, { clientMsgId: "cm_1", text: "Fix it", disposition: "auto" });
+    await expect(sent).rejects.toThrow("broken");
+    expect(hub.getSession(id)?.title).toBe("shop");
+  });
+
   test.each([
     ["a folder outside the roots", { cwd: "/" }, "bad_request"],
     ["an agent that is not there", { agent: "codex" }, "agent_unavailable"],

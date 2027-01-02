@@ -42,13 +42,9 @@ export const PAGE_ITEMS = 100;
 /** How soon a message is sent again if the connection seems fine. */
 export const RESEND_MS = 5_000;
 
-/** The draft of a chat that doesn't exist yet is kept under this name. */
-export const NEW_CHAT = "new";
-
 export interface NewChat {
   cwd: string;
   model: string;
-  prompt: string;
   thinking?: Thinking;
 }
 
@@ -442,7 +438,6 @@ export class Live {
       const { session } = await link.api.post("/v1/sessions", body, isSessionResponse);
       if (this.link !== link) return null;
       this.attempt = null;
-      this.drafts.delete(NEW_CHAT);
       this.store.setState({ starting: null });
       return session.id;
     } catch (error) {

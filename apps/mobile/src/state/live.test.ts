@@ -5,7 +5,7 @@ import { approval, item, session } from "../../../../packages/daemon/test/helper
 import { createApi } from "../net/api.ts";
 import { LOGIN_KEY, type Login, type Vault } from "../net/login.ts";
 import type { Line } from "../net/socket.ts";
-import { Live, NEW_CHAT, type NewChat, PAGE_ITEMS, RESEND_MS, SHOW_EVERY_MS } from "./live.ts";
+import { Live, type NewChat, PAGE_ITEMS, RESEND_MS, SHOW_EVERY_MS } from "./live.ts";
 import type { PersonResult } from "./person.ts";
 
 const agent = { available: true };
@@ -666,7 +666,7 @@ describe("an answer", () => {
 });
 
 describe("a new chat", () => {
-  const CHAT: NewChat = { cwd: "/work/fruit", model: "hub/free", prompt: "Hello", thinking: "low" };
+  const CHAT: NewChat = { cwd: "/work/fruit", model: "hub/free", thinking: "low" };
   const unreachable = async (): Promise<Response> => {
     throw new Error("no network");
   };
@@ -705,26 +705,23 @@ describe("a new chat", () => {
     expect(now().choices?.state).toBe("ready");
   });
 
-  test("starts once, however often Start is tapped, and forgets the draft", async () => {
+  test("starts once, however often Start is tapped", async () => {
     const { live, now, calls } = await ready();
-    live.drafts.set(NEW_CHAT, "Hello");
     const both = [live.startChat(CHAT), live.startChat(CHAT)];
     expect(now().starting).toEqual({ isSending: true });
     expect(await Promise.all(both)).toEqual(["s_new", null]);
     expect(calls).toEqual([
       { path: "/v1/sessions", body: { ...CHAT, agent: "pi", clientReqId: "cm_1" } },
     ]);
-    expect([now().starting, live.drafts.has(NEW_CHAT)]).toEqual([null, false]);
+    expect(now().starting).toBeNull();
   });
 
   test("keeps its ID until it is known to have started, so that no second one can", async () => {
     const { live, now, replies, ids } = await ready();
     const { sessions } = replies;
-    live.drafts.set(NEW_CHAT, "Hello");
     replies.sessions = unreachable;
     expect(await live.startChat(CHAT)).toBeNull();
     expect(now().starting).toEqual({ isSending: false, problem: "Can't reach your Mac." });
-    expect(live.drafts.get(NEW_CHAT)).toBe("Hello");
     replies.sessions = sessions;
     expect(await live.startChat(CHAT)).toBe("s_new");
     await live.startChat(CHAT);
@@ -739,7 +736,7 @@ describe("a new chat", () => {
     replies.sessions = async () => refusal("bad_request", "No.", 400);
     await live.startChat(CHAT);
     await live.startChat(CHAT);
-    await live.startChat({ ...CHAT, prompt: "Bye" });
+    await live.startChat({ ...CHAT, cwd: "/work/other" });
     expect(ids()).toEqual(["cm_1", "cm_2", "cm_2", "cm_3"]);
     await live.loadChoices();
     expect(now().starting).toBeNull();

@@ -98,6 +98,8 @@ export function checkFolder(folder: string, roots: string[]): string {
   return found;
 }
 
+const titleOf = (text: string): string => shorten(text, TITLE_CHARS);
+
 export class SessionManager {
   private options: SessionManagerOptions;
   private readonly hub: Hub;
@@ -196,7 +198,9 @@ export class SessionManager {
     const { text, clientMsgId, disposition } = message;
     try {
       const agent = await entry.ready;
-      return await agent.send({ text, clientMsgId, disposition });
+      const result = await agent.send({ text, clientMsgId, disposition });
+      this.nameAfter(id, text, agent);
+      return result;
     } catch (error) {
       if (!(error instanceof NotDeliveredError)) throw error;
       throw new CockpitError("agent_unavailable", "The agent did not get your message.");
@@ -275,6 +279,19 @@ export class SessionManager {
     return session;
   }
 
+  /** A chat that started empty is called like its folder, until the first message says more. */
+  private nameAfter(id: string, text: string, agent: AttachedSession): void {
+    const session = this.hub.getSession(id);
+    const [line] = lines(text);
+    if (!session || !line || session.title !== titleOf(basename(session.cwd))) return;
+    const title = titleOf(line);
+    this.hub.emit({ type: "session_patch", sessionId: id, patch: { title } });
+    // The message has arrived, so this may neither hold it up nor fail it.
+    agent.configure({ title }).catch((error: unknown) => {
+      this.log.warn("could not name a session", { sessionId: id, error });
+    });
+  }
+
   private find(matches: (session: Session) => boolean): Session | undefined {
     return this.hub.inboxSnapshot().sessions.find(matches);
   }
@@ -290,7 +307,7 @@ export class SessionManager {
       id: newSessionId(),
       agent: input.agent,
       nativeId,
-      title: shorten(title, TITLE_CHARS),
+      title: titleOf(title),
       cwd: input.cwd,
       status: "connecting",
       unread: false,

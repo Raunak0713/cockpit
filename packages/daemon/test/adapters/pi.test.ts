@@ -299,6 +299,27 @@ describe("pi's own ways", () => {
     expect(existsSync(join(cwd, "src/other.ts"))).toBe(false);
   });
 
+  test.each(["still open", "closed in between"])(
+    "an empty chat that is %s takes its first message",
+    async (how) => {
+      const { create, send, settled, items, hub, sessions } = start();
+      const { id } = await create();
+      expect(hub.getSession(id)).toMatchObject({ title: "shop", status: "idle" });
+      expect(items(id)).toEqual([]);
+      if (how !== "still open") await sessions.detach(id);
+      await send(id, "say hello");
+      await settled(id);
+      expect(items(id).map(({ text }) => text)).toEqual(["say hello", "hello", "Done"]);
+      expect(hub.getSession(id)).toMatchObject({ title: "say hello", status: "idle" });
+      // pi knows the name too, and the chat goes on where it was.
+      await sessions.detach(id);
+      await send(id, "say bye");
+      await settled(id);
+      expect(items(id).length).toBe(6);
+      expect(hub.getSession(id)?.title).toBe("say hello");
+    },
+  );
+
   test("lists the models of this pi", async () => {
     const { models, thinkingLevels } = await makeAdapter().models();
     expect(models).toEqual([

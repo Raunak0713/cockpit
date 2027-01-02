@@ -1,7 +1,12 @@
 // An agent that does nothing by itself. Tests pull the strings.
 
 import { FakeAdapter } from "../../src/adapters/fake.ts";
-import type { AdapterSink, AttachedSession, AttachInput } from "../../src/adapters/types.ts";
+import type {
+  AdapterSink,
+  AttachedSession,
+  AttachInput,
+  ConfigurePatch,
+} from "../../src/adapters/types.ts";
 
 export interface Puppet {
   input: AttachInput;
@@ -15,6 +20,7 @@ export class PuppetAdapter extends FakeAdapter {
   /** Replace these to make a step slow or fail. */
   onAttach: (sink: AdapterSink) => Promise<void> = async () => undefined;
   onSend: () => Promise<void> = async () => undefined;
+  onConfigure: (patch: ConfigurePatch) => Promise<void> = async () => undefined;
   onStop: () => Promise<void> = async () => undefined;
   onDetach: () => Promise<void> = async () => undefined;
 
@@ -37,7 +43,7 @@ export class PuppetAdapter extends FakeAdapter {
       resolve: async (approval, answer) => {
         calls.push(`${answer.decision} ${approval.id}`);
       },
-      configure: async () => undefined,
+      configure: (patch) => this.onConfigure(patch),
       clearQueue: async () => ({ steering: [], followUp: [] }),
       detach: async () => {
         calls.push("detach");

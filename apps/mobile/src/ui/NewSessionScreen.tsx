@@ -8,11 +8,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { live, useLive } from "../state/app-live.ts";
-import { type Answer, NEW_CHAT, type NewChat } from "../state/live.ts";
+import type { Answer, NewChat } from "../state/live.ts";
 import {
   type Choices,
   lastModel,
@@ -44,8 +43,6 @@ export function NewSessionScreen() {
   return (
     <NewSessionView
       {...state}
-      draft={live.drafts.get(NEW_CHAT)}
-      onDraft={(text) => void live.drafts.set(NEW_CHAT, text)}
       onCancel={() => (router.canGoBack() ? router.back() : router.replace("/"))}
       onTryAgain={() => void live.loadChoices()}
       onStart={async (chat) => {
@@ -60,24 +57,15 @@ export interface NewSessionViewProps {
   choices: Choices | null;
   starting: Answer | null;
   sessions: Record<string, Session>;
-  draft?: string;
-  onDraft: (text: string) => void;
   onCancel: () => void;
   onTryAgain: () => void;
   onStart: (chat: NewChat) => void;
 }
 
-/** The task comes first. Below it, what the last chat used is already picked. */
-export function NewSessionView({
-  choices,
-  starting,
-  sessions,
-  draft = "",
-  ...on
-}: NewSessionViewProps) {
+/** What the last chat used is already picked. The first message is written in the chat itself. */
+export function NewSessionView({ choices, starting, sessions, ...on }: NewSessionViewProps) {
   const insets = useScreenInsets();
   const colors = palette("dark");
-  const [prompt, setPrompt] = useState(draft);
   const [path, setPath] = useState<string>();
   const [modelId, setModelId] = useState<string>();
   const [thinking, setThinking] = useState<Thinking>("high");
@@ -90,21 +78,19 @@ export function NewSessionView({
   const model = models.find(({ id }) => id === modelId) ?? lastModel(models, chats, folder?.path);
   const isSending = starting?.isSending === true;
   const missing =
-    prompt.trim() === ""
-      ? "Describe the task to start"
-      : state !== "ready"
-        ? "Waiting for your Mac"
-        : !folder
-          ? "Pick a folder to start"
-          : !model
-            ? "Pick a model to start"
-            : null;
+    state !== "ready"
+      ? "Waiting for your Mac"
+      : !folder
+        ? "Pick a folder to start"
+        : !model
+          ? "Pick a model to start"
+          : null;
   const label = isSending ? "Starting…" : (missing ?? startLabel("pi", folder?.name ?? ""));
 
   const start = () => {
     if (!folder || !model) return;
     const level = model.thinks ? { thinking } : {};
-    on.onStart({ cwd: folder.path, model: model.id, prompt: prompt.trim(), ...level });
+    on.onStart({ cwd: folder.path, model: model.id, ...level });
   };
 
   return (
@@ -131,19 +117,6 @@ export function NewSessionView({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
-        <TextInput
-          multiline
-          value={prompt}
-          onChangeText={(text) => {
-            setPrompt(text);
-            on.onDraft(text);
-          }}
-          placeholder="What should it do?"
-          placeholderTextColor={colors["text.tertiary"]}
-          accessibilityLabel="Task for the agent"
-          style={[styles.prompt, { color: colors["text.primary"] }]}
-        />
-
         {state === "loading" ? (
           <View accessible accessibilityLabel="Loading folders and models" style={styles.loading}>
             <Skeleton width="60%" />
@@ -266,15 +239,6 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 20,
     paddingBottom: 24,
-  },
-  prompt: {
-    minHeight: 128,
-    paddingTop: 16,
-    fontSize: 24,
-    lineHeight: 31,
-    fontWeight: "600",
-    letterSpacing: -0.5,
-    textAlignVertical: "top",
   },
   loading: {
     gap: 12,

@@ -755,8 +755,6 @@ describe("screens", () => {
           choices={{ state: "ready", folders, models }}
           starting={null}
           sessions={{ s: last }}
-          draft="Fix it"
-          onDraft={() => undefined}
           onCancel={() => undefined}
           onTryAgain={() => undefined}
           onStart={() => undefined}
@@ -764,11 +762,12 @@ describe("screens", () => {
         />,
       );
 
-    test("can't start without a task", () => {
-      for (const markup of [html(<NewSessionScreen />), form({ draft: " " })]) {
-        expect(text(markup)).toContain("Describe the task to start");
-        expect(text(markup)).not.toContain("Start pi in");
-      }
+    test("starts without a task, but not before the Mac has answered", () => {
+      expect(form()).not.toContain('aria-disabled="true"');
+      expect(labels(form())).not.toContain("Task for the agent");
+      const early = html(<NewSessionScreen />);
+      expect(text(early)).toContain("Waiting for your Mac");
+      expect(early).toContain('aria-disabled="true"');
     });
 
     test("begins with the folder and model of the last one, and says what it costs", () => {
