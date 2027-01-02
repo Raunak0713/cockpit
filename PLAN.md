@@ -688,7 +688,8 @@ these changes:
 - A new `requests` table: `key`, `created_at`, `state`, `response`. This makes repeats safe.
 - A new `rules` table for "always allow": `id`, `agent`, `repo_path`, `tool`, `match`, `created_at`,
   `device_id`.
-- A new `pairings` table: `id`, `secret_hash`, `code_hash`, `expires_at`, `used_at`, `attempts`.
+- A new `pairings` table: `id`, `secret_hash`, `code_hash`, `expires_at`, `used_at`, `attempts`. Not used:
+  a pairing ends with its terminal, so the daemon keeps the hashes in memory only.
 - `PRAGMA busy_timeout = 5000`.
 
 Migrations are numbered and run in a transaction. The daemon copies the database before migrating, and

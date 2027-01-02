@@ -56,6 +56,16 @@ export interface HealthResponse {
   version: string;
 }
 
+/** `POST /v1/pair/exchange`. Holds the secret from the QR code, or the 6 digits typed by hand. */
+export type PairExchangeRequest = { deviceName: string } & ({ token: string } | { code: string });
+
+/** The only time the phone's token is sent. */
+export interface PairExchangeResponse {
+  deviceToken: string;
+  device: { id: string; name: string };
+  daemon: { id: string; name: string; version: string };
+}
+
 /** `GET /v1/me` */
 export interface MeResponse {
   device: { id: string; name: string };
@@ -100,6 +110,9 @@ export interface AuditResponse {
   entries: AuditEntry[];
 }
 
+/** A phone's name ends up in a question on the Mac, so it has to stay readable. */
+export const MAX_DEVICE_NAME_CHARS = 64;
+
 const PHONE_DECISIONS: readonly string[] = [
   "allow_once",
   "allow_always",
@@ -120,6 +133,14 @@ export function isApiErrorBody(v: unknown): v is ApiErrorBody {
   const { code, message, detail } = v.error;
   if (!isString(code) || !Object.hasOwn(API_ERROR_STATUS, code)) return false;
   return isString(message) && (detail === undefined || isRecord(detail));
+}
+
+export function isPairExchangeRequest(v: unknown): v is PairExchangeRequest {
+  if (!isRecord(v) || !isString(v.deviceName)) return false;
+  if (v.deviceName.trim() === "" || v.deviceName.length > MAX_DEVICE_NAME_CHARS) return false;
+  // Exactly one of the two, so that it is always clear which one was wrong.
+  if (v.code === undefined) return isNonEmptyString(v.token);
+  return v.token === undefined && isNonEmptyString(v.code);
 }
 
 export function isResolveApprovalInput(v: unknown): v is ResolveApprovalInput {

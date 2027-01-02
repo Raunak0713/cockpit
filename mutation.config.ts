@@ -123,6 +123,12 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "daemon/pairing",
+      file: "packages/daemon/src/pairing.ts",
+      test: "packages/daemon/test/pairing.test.ts",
+      threshold: 80,
+    },
+    {
       name: "daemon/body",
       file: "packages/daemon/src/body.ts",
       test: "packages/daemon/test/body.test.ts",

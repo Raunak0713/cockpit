@@ -6,7 +6,9 @@ import {
   isClientFrame,
   isInboxSnapshot,
   isItemsPage,
+  isPairExchangeRequest,
   isResolveApprovalInput,
+  MAX_DEVICE_NAME_CHARS,
 } from "../src/api.ts";
 import { MAX_PROMPT_CHARS } from "../src/guards.ts";
 
@@ -40,6 +42,33 @@ const snapshot = {
   approvals: [approval],
   agents: { pi: health, codex: health, claude: health },
 };
+
+describe("isPairExchangeRequest", () => {
+  const deviceName = "My iPhone";
+
+  test("takes the secret or the code, with a name", () => {
+    expect(isPairExchangeRequest({ deviceName, token: "t" })).toBe(true);
+    expect(isPairExchangeRequest({ deviceName, code: "123456" })).toBe(true);
+    const longest = "x".repeat(MAX_DEVICE_NAME_CHARS);
+    expect(isPairExchangeRequest({ deviceName: longest, code: "1" })).toBe(true);
+  });
+
+  test.each([
+    null,
+    { deviceName },
+    { deviceName, token: "" },
+    { deviceName, token: 1 },
+    { deviceName, code: "" },
+    { deviceName, code: 123456 },
+    { deviceName, code: "1", token: "t" },
+    { code: "1" },
+    { deviceName: 1, code: "1" },
+    { deviceName: "  ", code: "1" },
+    { deviceName: "x".repeat(MAX_DEVICE_NAME_CHARS + 1), code: "1" },
+  ])("refuses %p", (bad) => {
+    expect(isPairExchangeRequest(bad)).toBe(false);
+  });
+});
 
 describe("isResolveApprovalInput", () => {
   test("accepts the four answers a phone can give", () => {
