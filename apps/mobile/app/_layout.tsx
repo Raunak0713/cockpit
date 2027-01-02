@@ -1,10 +1,15 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { AppState } from "react-native";
+import { live } from "../src/state/app-live.ts";
+import { followApp } from "../src/state/follow-app.ts";
 import { palette } from "../src/theme/tokens.ts";
 
 const canvas = { backgroundColor: palette("dark")["bg.canvas"] };
 
 export default function RootLayout() {
+  useEffect(() => followApp(live, AppState), []);
   return (
     <>
       <StatusBar style="light" />

@@ -1,7 +1,9 @@
+import { useStore } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import { createApi } from "../net/api.ts";
 import { keychain } from "../net/keychain.ts";
 import { openLine } from "../net/open-line.ts";
-import { Live } from "./live.ts";
+import { Live, type LiveState } from "./live.ts";
 
 /** The one connection of this app. */
 export const live = new Live({
@@ -9,3 +11,8 @@ export const live = new Live({
   api: (login) => createApi(login),
   openLine: (login) => openLine(login),
 });
+
+/** Draws again only if one of the values in the picked object is a different one. */
+export function useLive<T>(pick: (state: LiveState) => T): T {
+  return useStore(live.store, useShallow(pick));
+}

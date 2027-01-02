@@ -5,7 +5,9 @@ import { type Approval, pairLink, type Session, type TimelineItem } from "@cockp
 import { plugin } from "bun";
 import type { ReactElement } from "react";
 import type { PairStep } from "../net/pair-steps.ts";
-import { mockApproval, mockRiskyApproval } from "../state/mock.ts";
+import { buildMockEvents, mockApproval, mockRiskyApproval } from "../state/mock.ts";
+import { applyEvents, initialState } from "../state/reducer.ts";
+import { type InboxState, inboxState } from "../state/selectors.ts";
 
 plugin({
   name: "images",
@@ -25,6 +27,7 @@ mock.module("react-native-safe-area-context", () => ({
 }));
 mock.module("expo-router", () => ({
   useRouter: () => ({ push: () => undefined, back: () => undefined }),
+  useFocusEffect: () => undefined,
 }));
 mock.module("expo-constants", () => ({ default: { deviceName: "My iPhone" } }));
 // All the names that the keychain uses, because test files share the modules they load.
@@ -47,7 +50,7 @@ const { ApprovalSheet } = await import("./ApprovalSheet.tsx");
 const { Button, buttonColors } = await import("./Button.tsx");
 const { Composer } = await import("./Composer.tsx");
 const { DiffCard, splitPath } = await import("./DiffCard.tsx");
-const { InboxScreen } = await import("./InboxScreen.tsx");
+const { InboxScreen, InboxView } = await import("./InboxScreen.tsx");
 const { DesignLab } = await import("./DesignLab.tsx");
 const { NeedsYouCard } = await import("./NeedsYouCard.tsx");
 const { NewSessionScreen } = await import("./NewSessionScreen.tsx");
@@ -81,7 +84,39 @@ const session: Session = {
   lastLine: "Editing src/auth.ts…",
 };
 
+const MINUTE = 60_000;
+/** The inbox with the sample sessions, as if they came from a Mac. */
+const inbox = (extra: Partial<InboxState> = {}, now = 0): string => {
+  const app = applyEvents(initialState(), buildMockEvents().slice(0, 7));
+  const link = { phase: "paired", macName: "My Mac", status: "live", hasLoaded: true } as const;
+  return html(
+    <InboxView state={{ ...inboxState({ ...link, app, answers: {} }), ...extra }} now={now} />,
+  );
+};
+
 describe("request card", () => {
+  test("an answer that is on its way can't be given twice", () => {
+    for (const approval of [mockApproval, mockRiskyApproval]) {
+      const markup = html(<NeedsYouCard approval={approval} answer={{ isSending: true }} />);
+      expect(labels(markup)).toContain("Sending…");
+      expect(labels(markup)).not.toContain("Allow once");
+      expect(markup.split('aria-disabled="true"').length - 1).toBe(2);
+    }
+  });
+
+  test("an answer that failed says why, and can be given again", () => {
+    const answer = { isSending: false, problem: "The agent is gone." };
+    const markup = html(<NeedsYouCard approval={mockApproval} answer={answer} />);
+    expect(text(markup)).toContain("The agent is gone.");
+    expect(labels(markup)).toContain("Allow once");
+  });
+
+  test("a question that needs more than a yes has to be opened", () => {
+    const names = labels(html(<NeedsYouCard approval={{ ...mockApproval, kind: "select" }} />));
+    expect(names).toContain("Review first");
+    expect(names).not.toContain("Allow once");
+  });
+
   test("an ordinary request can be answered from the inbox", () => {
     const names = labels(html(<NeedsYouCard approval={mockApproval} session={session} />));
     expect(names).toContain("Allow once");
@@ -174,7 +209,11 @@ describe("pairing", () => {
   });
 
   test("the inbox leads to it", () => {
-    expect(labels(html(<InboxScreen />))).toContain("Pair with your Mac");
+    const unpaired = inbox({ phase: "unpaired", hasLoaded: false });
+    expect(labels(unpaired)).toContain("Pair with your Mac");
+    expect(labels(unpaired)).not.toContain("New session");
+    expect(labels(inbox())).not.toContain("Pair with your Mac");
+    expect(labels(inbox({ status: "offline" }))).toContain("Pair again");
   });
 });
 
@@ -302,10 +341,42 @@ describe("buttons", () => {
 
 describe("screens", () => {
   test("the inbox opens with what waits on you", () => {
-    const markup = html(<InboxScreen />);
+    const markup = inbox();
     expect(text(markup)).toContain("1 waiting on you|1 still running · 3 agents ready");
     expect(labels(markup)).toContain("New session");
     expect(labels(markup)).toContain("Show only Codex");
+  });
+
+  test("the inbox shows nothing before it knows whether there is a Mac", () => {
+    const seen = text(html(<InboxScreen />));
+    expect(seen).toContain("Cockpit");
+    for (const word of ["Mac", "quiet", "waiting", "Live"]) expect(seen).not.toContain(word);
+  });
+
+  test("the inbox says how the connection is, and never calls old news the truth", () => {
+    expect(labels(inbox())).toContain("Connection: Live");
+    const lost = inbox({ status: "reconnecting" });
+    expect(labels(lost)).toContain("Connection: Reconnecting");
+    expect(text(lost)).toContain("1 waiting on you|From before the connection was lost");
+    const off = inbox({ status: "offline", hasLoaded: false });
+    expect(labels(off)).toContain("Try now");
+    expect(text(off)).toContain("Check that your Mac is awake");
+    expect(text(off)).not.toContain("No other sessions yet");
+    const loading = inbox({ hasLoaded: false });
+    expect(labels(loading)).toContain("Connection: Loading");
+    expect(labels(loading)).toContain("Loading");
+  });
+
+  test("the inbox shows real times and answers", () => {
+    const { createdAt, id } = mockApproval;
+    expect(text(inbox({}, createdAt + 5 * MINUTE))).toContain("5m");
+    expect(labels(inbox({ answers: { [id]: { isSending: true } } }))).toContain("Sending…");
+  });
+
+  test("an inbox without sessions says so", () => {
+    const seen = text(inbox({ sessions: {}, approvals: {}, agents: null }));
+    expect(seen).toContain("All quiet|Nothing needs you · No agents ready");
+    expect(seen).toContain("No other sessions yet");
   });
 
   test("the session shows its request and context once", () => {
@@ -337,6 +408,7 @@ describe("screens", () => {
   test("a new session can't start without a task", () => {
     const seen = text(html(<NewSessionScreen />));
     expect(seen).toContain("Describe the task to start");
+    expect(seen).toContain("This is a preview");
     expect(seen).not.toContain("Start pi in crypt");
     expect(seen).toContain("Claude Fable 5");
   });

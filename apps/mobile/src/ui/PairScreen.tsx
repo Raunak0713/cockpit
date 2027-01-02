@@ -15,6 +15,7 @@ import { keychain } from "../net/keychain.ts";
 import { loadLogin, saveLogin } from "../net/login.ts";
 import { PairError, type PairSecret, pairWith } from "../net/pair.ts";
 import { firstStep, type PairStep, readTyped } from "../net/pair-steps.ts";
+import { live } from "../state/app-live.ts";
 import { palette, tokens } from "../theme/tokens.ts";
 import { Button } from "./Button.tsx";
 import { typography } from "./colors.ts";
@@ -172,6 +173,7 @@ export function PairScreen({ link }: { link?: string }) {
       const old = await loadLogin(keychain);
       const login = await pairWith(url, secret, name, { old, signal: current.signal });
       await saveLogin(keychain, login);
+      live.connect(login);
       setStep({ name: "done", daemonName: login.daemonName });
     } catch (error) {
       if (current.signal.aborted) return;

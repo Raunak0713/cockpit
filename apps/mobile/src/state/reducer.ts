@@ -212,20 +212,23 @@ export function applyEvents(state: AppState, events: DaemonEvent[]): AppState {
   return next;
 }
 
+/** What the inbox needs to know about sessions. */
+export type InboxData = Pick<AppState, "sessions" | "approvals">;
+
 export interface InboxSections {
   needsYou: Session[];
   running: Session[];
   recent: Session[];
 }
 
-function approvalTimestamp(state: AppState, session: Session): number {
+function approvalTimestamp(state: InboxData, session: Session): number {
   const approval = session.pendingApprovalId
     ? state.approvals[session.pendingApprovalId]
     : undefined;
   return approval?.createdAt ?? session.updatedAt;
 }
 
-export function inboxSections(state: AppState): InboxSections {
+export function inboxSections(state: InboxData): InboxSections {
   const sessions = Object.values(state.sessions);
   const needsYou = sessions
     .filter((s) => s.status === "needs_you")
@@ -239,7 +242,10 @@ export function inboxSections(state: AppState): InboxSections {
   return { needsYou, running, recent };
 }
 
-export function pendingApprovalForSession(state: AppState, sessionId: string): Approval | null {
+export function pendingApprovalForSession(
+  state: Pick<AppState, "approvals">,
+  sessionId: string,
+): Approval | null {
   return oldestPending(state.approvals, sessionId);
 }
 

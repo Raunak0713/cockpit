@@ -1,10 +1,11 @@
 import type { Approval, Session } from "@cockpit/protocol";
 import { StyleSheet, Text, View } from "react-native";
+import type { Answer } from "../state/live.ts";
 import { palette, tokens } from "../theme/tokens.ts";
 import { AgentLogo } from "./AgentLogo.tsx";
 import { Button } from "./Button.tsx";
 import { typography, withAlpha } from "./colors.ts";
-import { askText, isHighRisk, riskText, sortedRisks } from "./copy.ts";
+import { askText, isHighRisk, needsValue, riskText, sortedRisks } from "./copy.ts";
 import { Icon } from "./Icon.tsx";
 import { PressableScale } from "./PressableScale.tsx";
 
@@ -12,6 +13,8 @@ export interface NeedsYouCardProps {
   approval: Approval;
   session?: Session;
   timeLabel?: string;
+  /** The answer that was given here, until the Mac confirms it. */
+  answer?: Answer;
   mode?: "dark" | "light";
   onOpen?: () => void;
   onAllow?: () => void;
@@ -23,6 +26,7 @@ export function NeedsYouCard({
   approval,
   session,
   timeLabel = "now",
+  answer,
   mode = "dark",
   onOpen,
   onAllow,
@@ -35,6 +39,7 @@ export function NeedsYouCard({
   const repoName = session?.repo?.name;
   const [topRisk] = sortedRisks(approval);
   const highRisk = isHighRisk(approval);
+  const isSending = answer?.isSending === true;
   return (
     <View style={[styles.card, { backgroundColor: lime }]}>
       <PressableScale
@@ -72,27 +77,35 @@ export function NeedsYouCard({
           </Text>
         ) : null}
       </PressableScale>
+      {answer?.problem ? (
+        <Text accessibilityRole="alert" style={[typography("bodyStrong"), { color: ink }]}>
+          {answer.problem}
+        </Text>
+      ) : null}
       <View style={styles.actions}>
         <Button
           kind="inkOutline"
           label="Deny"
           onPress={onDeny}
+          disabled={isSending}
           outerStyle={styles.deny}
           mode={mode}
         />
-        {highRisk ? (
+        {highRisk || needsValue(approval) ? (
           <Button
             kind="ink"
-            label="Review first"
+            label={isSending ? "Sending…" : "Review first"}
             onPress={onOpen}
+            disabled={isSending}
             outerStyle={styles.grow}
             mode={mode}
           />
         ) : (
           <Button
             kind="ink"
-            label="Allow once"
+            label={isSending ? "Sending…" : "Allow once"}
             onPress={onAllow}
+            disabled={isSending}
             outerStyle={styles.grow}
             mode={mode}
           />

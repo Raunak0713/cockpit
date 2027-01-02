@@ -70,6 +70,9 @@ export function NewSessionScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
+        <Text style={[typography("caption"), { color: colors["text.secondary"] }]}>
+          This is a preview with sample folders. It doesn't start anything on your Mac yet.
+        </Text>
         <TextInput
           multiline
           value={prompt}

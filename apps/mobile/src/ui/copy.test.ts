@@ -8,9 +8,12 @@ import {
   allowIsReady,
   askText,
   canAlwaysAllow,
+  connectionText,
   formatDuration,
   inboxHeadline,
+  inboxTop,
   isHighRisk,
+  needsValue,
   plural,
   riskText,
   sessionContext,
@@ -32,6 +35,39 @@ const session: Session = {
   createdAt: 1,
   updatedAt: 1,
 };
+
+describe("connection", () => {
+  test("is live only once everything is loaded", () => {
+    expect(connectionText("live", true)).toBe("Live");
+    expect(connectionText("live", false)).toBe("Loading");
+  });
+
+  test.each([
+    ["connecting", "Connecting"],
+    ["reconnecting", "Reconnecting"],
+    ["offline", "Offline"],
+    ["unpaired", "Not paired"],
+  ] as const)("%s is shown in words", (status, shown) => {
+    expect(connectionText(status, true)).toBe(shown);
+  });
+
+  test("the top of the inbox doesn't say that all is quiet before it knows", () => {
+    const counts = { needsYou: 0, running: 0, agentsReady: 1 };
+    const top = (status: Parameters<typeof connectionText>[0], hasLoaded: boolean) =>
+      inboxTop({ status, hasLoaded, macName: "My Mac" }, counts);
+    expect(top("live", true)).toEqual(inboxHeadline(counts));
+    expect(top("offline", true).detail).toBe("From before the connection was lost");
+    expect(top("live", false)).toEqual({ title: "Connecting", detail: "Looking for My Mac" });
+    expect(top("offline", false).title).toBe("Can't reach your Mac");
+  });
+});
+
+test("only choices and texts need more than a yes", () => {
+  const kinds = ["command", "file_change", "permissions", "confirm"] as const;
+  const open = ["select", "input", "editor", "question"] as const;
+  expect(kinds.filter((kind) => needsValue({ kind }))).toEqual([]);
+  expect(open.filter((kind) => needsValue({ kind }))).toEqual([...open]);
+});
 
 describe("inbox headline", () => {
   test("puts what waits on you first", () => {

@@ -1,4 +1,5 @@
 import type { AgentKind, Approval, Session, TimelineItem } from "@cockpit/protocol";
+import type { ConnectionStatus } from "../net/socket.ts";
 import { agentMeta } from "./colors.ts";
 
 /** A stray tap must not approve something, so Allow ignores taps this long after the sheet opens. */
@@ -31,6 +32,36 @@ export function inboxHeadline(counts: {
   }
   if (running > 0) return { title: `${running} running`, detail: `Nothing needs you · ${agents}` };
   return { title: "All quiet", detail: `Nothing needs you · ${agents}` };
+}
+
+export function connectionText(status: ConnectionStatus, hasLoaded: boolean): string {
+  switch (status) {
+    case "live":
+      return hasLoaded ? "Live" : "Loading";
+    case "connecting":
+      return "Connecting";
+    case "reconnecting":
+      return "Reconnecting";
+    case "offline":
+      return "Offline";
+    case "unpaired":
+      return "Not paired";
+  }
+}
+
+/** Like the headline, but never presents old or missing news as the truth. */
+export function inboxTop(
+  link: { status: ConnectionStatus; hasLoaded: boolean; macName: string },
+  counts: Parameters<typeof inboxHeadline>[0],
+): Headline {
+  const { status, hasLoaded, macName } = link;
+  if (hasLoaded) {
+    const { title, detail } = inboxHeadline(counts);
+    return { title, detail: status === "live" ? detail : "From before the connection was lost" };
+  }
+  if (status === "offline")
+    return { title: "Can't reach your Mac", detail: `${macName} is silent` };
+  return { title: "Connecting", detail: `Looking for ${macName}` };
 }
 
 export type Risk = Approval["risk"][number];
@@ -67,6 +98,11 @@ export function sortedRisks(approval: Pick<Approval, "risk" | "destructive">): R
 export function isHighRisk(approval: Pick<Approval, "risk" | "destructive">): boolean {
   const risks = sortedRisks(approval);
   return risks.includes("destructive") || risks.includes("opaque");
+}
+
+/** Some requests ask for a choice or a text, so a plain yes doesn't answer them. */
+export function needsValue({ kind }: Pick<Approval, "kind">): boolean {
+  return ["select", "input", "editor", "question"].includes(kind);
 }
 
 export function canAlwaysAllow(
