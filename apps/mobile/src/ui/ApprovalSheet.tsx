@@ -4,6 +4,7 @@ import type { ScrollViewInstance } from "react-native";
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { answerFrom, type Form, fieldsOf } from "../state/answer-form.ts";
 import { palette, tokens } from "../theme/tokens.ts";
+import { reveal } from "../util/diff.ts";
 import { AgentBadge } from "./AgentBadge.tsx";
 import { AnswerFields } from "./AnswerFields.tsx";
 import { Button } from "./Button.tsx";
@@ -18,6 +19,7 @@ import {
   riskText,
   sortedRisks,
 } from "./copy.ts";
+import { FileChanges } from "./FileChanges.tsx";
 import { HoldButton } from "./HoldButton.tsx";
 import { useScreenInsets } from "./use-screen-insets.ts";
 
@@ -73,11 +75,7 @@ export function ApprovalSheet({
   const risks = sortedRisks(approval);
   const highRisk = isHighRisk(approval);
   const agent = agentMeta(approval.agent).label;
-  const files = approval.files?.map(
-    ({ path, additions = 0, deletions = 0 }) => `${path} (+${additions} −${deletions})`,
-  );
   const facts = [
-    { label: "Files", value: files?.join("\n"), mono: true },
     { label: "Folder", value: approval.cwd, mono: true },
     { label: "Why", value: approval.reason ?? approval.message, mono: false },
   ].filter((fact) => fact.value);
@@ -96,7 +94,7 @@ export function ApprovalSheet({
         </Text>
       </View>
       <Text accessibilityRole="header" style={[styles.title, { color: colors["text.primary"] }]}>
-        {approval.title}
+        {reveal(approval.title)}
       </Text>
 
       <ScrollView
@@ -115,7 +113,7 @@ export function ApprovalSheet({
               selectable
               style={[typography("code"), styles.commandText, { color: colors["text.primary"] }]}
             >
-              {approval.command}
+              {reveal(approval.command)}
             </Text>
           </ScrollView>
         ) : null}
@@ -143,6 +141,8 @@ export function ApprovalSheet({
             );
           })}
         </View>
+
+        {approval.files?.length ? <FileChanges files={approval.files} mode={mode} /> : null}
 
         <AnswerFields
           fields={fields}

@@ -201,10 +201,12 @@ class FakeSession implements AttachedSession {
         return this.stream("assistant_text", rest || "I thought about it.", signal);
       case "run":
         return this.command("the command", signal);
+      case "risky":
+        return this.pretend("rm -rf build", signal);
       case "two":
         return this.both(this.command("the first", signal), this.command("the second", signal));
       case "edit":
-        return this.edit(signal);
+        return this.edit(words.includes("more"), signal);
       case "ask":
         return this.question(words[0] ?? "", signal);
       case "slow":
@@ -242,12 +244,24 @@ class FakeSession implements AttachedSession {
     });
   }
 
-  private async edit(signal: AbortSignal): Promise<void> {
+  /** Asks for something dangerous, and never does it. */
+  private async pretend(command: string, signal: AbortSignal): Promise<void> {
+    const tool = { callId: randomId(), name: "bash", title: command };
+    const approval = { kind: "command", title: "Delete the build folder", command } as const;
+    await this.gated(tool, approval, signal, async () => ({
+      tool: { ...tool, resultPreview: "Deleted (not really: this is the fake agent)" },
+    }));
+  }
+
+  private async edit(isLong: boolean, signal: AbortSignal): Promise<void> {
     const path = "hello.ts";
     const tool = { callId: randomId(), name: "edit", title: path };
     const counts = { path, additions: 1, deletions: 1 };
     const patch = '@@ -1 +1 @@\n-console.log("hi");\n+console.log("hello");\n';
-    const files = [{ ...counts, diff: patch }];
+    const added = Array.from({ length: 250 }, (_, n) => `+  "greeting ${n + 1}",\n`).join("");
+    const more = `@@ -3,2 +3,252 @@\n export const all = [\n${added} ];\n`;
+    const second = { path: "src/greetings.ts", additions: 250, deletions: 0, diff: more };
+    const files = [{ ...counts, diff: patch }, ...(isLong ? [second] : [])];
     const approval = { kind: "file_change", title: `Edit ${path}`, files } as const;
     await this.gated(tool, approval, signal, async () => {
       this.item({

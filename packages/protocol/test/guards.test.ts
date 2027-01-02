@@ -480,6 +480,8 @@ describe("guard edge cases (full branch coverage)", () => {
     expect(isApproval({ ...approval, files: "nope" })).toBe(false);
     expect(isApproval({ ...approval, files: [null] })).toBe(false);
     expect(isApproval({ ...approval, files: [{ path: 1 }] })).toBe(false);
+    expect(isApproval({ ...approval, files: [{ path: "a", diff: 1 }] })).toBe(false);
+    expect(isApproval({ ...approval, files: [{ path: "a", diff: "+x" }] })).toBe(true);
     expect(isApproval({ ...approval, permissions: "nope" })).toBe(false);
     expect(isApproval({ ...approval, permissions: [null] })).toBe(false);
     expect(isApproval({ ...approval, permissions: [{ resource: "x" }] })).toBe(false);

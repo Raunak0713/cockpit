@@ -87,6 +87,30 @@ describe("the fake agent's own ways", () => {
     expect(texts(id, "assistant_text")).toEqual([answer, "You did not answer."]);
   });
 
+  test("risky asks for something dangerous, and never does it", async () => {
+    const { create, pending, approvals, settled, items, cwd } = start();
+    const build = join(cwd, "build");
+    mkdirSync(build);
+    const { id } = await create("risky");
+    const [question] = await pending(id);
+    expect(question).toMatchObject({ command: "rm -rf build", destructive: true });
+    await approvals.resolve(question?.id ?? "", { decision: "allow_once" }, "d_1");
+    expect(await settled(id)).toBe("idle");
+    expect(existsSync(build)).toBe(true);
+    const card = items(id).find((item) => item.kind === "tool_call");
+    expect(card?.tool?.resultPreview).toContain("not really");
+  });
+
+  test("edit more asks about a long change to a second file", async () => {
+    const { create, pending, sessions } = start();
+    const { id } = await create("edit more");
+    const [question] = await pending(id);
+    const added = question?.files?.[1]?.diff?.match(/^\+/gm);
+    expect(added?.length).toBe(250);
+    expect(question?.files?.map(({ additions }) => additions)).toEqual([1, 250]);
+    await sessions.stop(id);
+  });
+
   test("long makes 500 items", async () => {
     const { create, settled, texts } = start();
     const { id } = await create("long");

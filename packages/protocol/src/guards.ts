@@ -334,7 +334,7 @@ export function isApproval(v: unknown): v is Approval {
   if (v.files !== undefined) {
     if (!Array.isArray(v.files)) return false;
     for (const f of v.files) {
-      if (!isRecord(f) || !isString(f.path)) return false;
+      if (!isRecord(f) || !isString(f.path) || !isOptionalString(f.diff)) return false;
     }
   }
   if (v.permissions !== undefined) {

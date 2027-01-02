@@ -303,6 +303,32 @@ describe("approval screen", () => {
     expect(seen).toContain("a.ts (+2 −1)");
     expect(seen).toContain("b.ts (+0 −0)");
   });
+
+  test("a change to files shows the lines, before the answer", () => {
+    const files = [
+      { path: "a.ts", diff: "@@ -7 +8 @@\n-old\n+new" },
+      { path: "a.ts", diff: "+x\u202ey" },
+    ];
+    const markup = show({ ...mockApproval, kind: "file_change", files });
+    for (const part of ["Line 8", "− old", "+ new", "+ x\\u{202e}y"]) {
+      expect(text(markup)).toContain(part);
+    }
+    expect(text(markup).indexOf("+ new")).toBeLessThan(text(markup).indexOf("Allow once"));
+    expect(labels(markup)).toContain("Removed old");
+    expect(text(show({ ...mockApproval, files: [{ path: "a.ts" }] }))).toContain("didn't say");
+  });
+
+  test("a very long change says how much more there is", () => {
+    const diff = (count: number) => "+line\n".repeat(count);
+    const names = (count: number) =>
+      labels(show({ ...mockApproval, files: [{ path: "a.ts", diff: diff(count) }] }));
+    expect(names(201)).toContain("Show all 201 lines");
+    expect(names(200)).not.toContain("Show all 200 lines");
+  });
+
+  test("hidden characters in a command can be seen", () => {
+    expect(text(show({ ...mockApproval, command: "rm a\u200bb" }))).toContain("rm a\\u{200b}b");
+  });
 });
 
 describe("pairing", () => {

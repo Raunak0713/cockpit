@@ -218,6 +218,12 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "app/util-diff",
+      file: "apps/mobile/src/util/diff.ts",
+      test: ["apps/mobile/src/util/diff.test.ts"],
+      threshold: 80,
+    },
+    {
       name: "app/state-answer-form",
       file: "apps/mobile/src/state/answer-form.ts",
       test: ["apps/mobile/src/state/answer-form.test.ts"],
