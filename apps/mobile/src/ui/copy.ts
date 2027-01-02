@@ -144,14 +144,14 @@ export function sessionLine(
   return session.repo ? `${session.repo.name} · ${doing}` : doing;
 }
 
-export function sessionContext(session: Session): string {
+/** Where a chat works. Its model is shown where it can be changed. */
+export function chatContext({ title, repo, cwd, contextPct }: Session): string {
+  const folder = repo?.name ?? cwd.split("/").findLast(Boolean) ?? cwd;
   return [
-    session.repo?.name,
-    session.repo?.branch,
-    session.modelDisplay ?? session.model,
-    typeof session.contextPct === "number"
-      ? `${Math.round(session.contextPct)}% context`
-      : undefined,
+    // An empty chat is named after its folder already.
+    folder === title ? undefined : folder,
+    repo?.branch,
+    typeof contextPct === "number" ? `${Math.round(contextPct)}% context` : undefined,
   ]
     .filter((part) => part !== undefined)
     .join(" · ");
@@ -220,3 +220,9 @@ export const isShown = ({ kind, text = "Done", notice }: TimelineItem): boolean 
 /** A level is called what the agent calls it. */
 export const levelName = (level: string): string =>
   `${level.charAt(0).toUpperCase()}${level.slice(1)}`;
+
+/** What answers in a chat. Without thinking there is no effort to speak of. */
+export function modelText({ model, modelDisplay, thinking }: Session): string {
+  const effort = thinking && thinking !== "off" ? levelName(thinking) : undefined;
+  return [modelDisplay ?? model ?? "Pick a model", effort].filter(Boolean).join(" · ");
+}

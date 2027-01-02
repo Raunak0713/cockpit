@@ -25,13 +25,14 @@ import { Composer } from "./Composer.tsx";
 import { typography, withAlpha } from "./colors.ts";
 import {
   askText,
+  chatContext,
   connectionText,
   isHighRisk,
   isShown,
+  modelText,
   needsValue,
   openLabel,
   riskText,
-  sessionContext,
   sortedRisks,
 } from "./copy.ts";
 import { Icon } from "./Icon.tsx";
@@ -77,6 +78,7 @@ export function SessionScreen({ id }: { id: string }) {
       onDraft={(text) => void live.drafts.set(id, text)}
       onStop={() => void live.stop(id)}
       onAutoEdits={(isOn) => void live.setAutoEdits(id, isOn)}
+      onModel={() => router.push(`/model/${id}`)}
       onOlder={() => void live.readOlder()}
       onTryAgain={() => live.tryAgain()}
       onSendAgain={(message) => live.sendAgain(message)}
@@ -104,6 +106,7 @@ export interface ConversationProps {
   onDraft: (text: string) => void;
   onStop: () => void;
   onAutoEdits: (isOn: boolean) => void;
+  onModel: () => void;
   onOlder: () => void;
   onTryAgain: () => void;
   onSendAgain: (clientMsgId: string) => void;
@@ -174,6 +177,7 @@ function Conversation({
     };
   }, [snapAfterLayout]);
 
+  const context = chatContext(session);
   const isAuto = session.approvalMode === "auto_edits";
   const isAway = awayFrom !== null;
   const newest = items.at(-1)?.id ?? "";
@@ -202,12 +206,14 @@ function Conversation({
           >
             {session.title || "Untitled session"}
           </Text>
-          <Text
-            numberOfLines={1}
-            style={[typography("caption"), styles.context, { color: colors["text.secondary"] }]}
-          >
-            {sessionContext(session) || session.cwd}
-          </Text>
+          {context ? (
+            <Text
+              numberOfLines={1}
+              style={[typography("caption"), styles.context, { color: colors["text.secondary"] }]}
+            >
+              {context}
+            </Text>
+          ) : null}
         </View>
         {/* Waiting and running already have their own line above the message box. */}
         {session.status === "needs_you" || (running && session.lastLine) ? null : (
@@ -315,10 +321,6 @@ function Conversation({
                 disabled={reading.isLoadingOlder}
                 onPress={on.onOlder}
               />
-            ) : items.length + outbox.length === 0 ? (
-              <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
-                Nothing was said here yet
-              </Text>
             ) : null}
           </View>
         </ScrollView>
@@ -380,6 +382,11 @@ function Conversation({
         stopping={stop?.isSending}
         compact={keyboardOpen}
         draft={draft}
+        model={session.agent === "pi" ? modelText(session) : undefined}
+        onModel={() => {
+          Keyboard.dismiss();
+          on.onModel();
+        }}
         onDraft={on.onDraft}
         onSend={(text, when) => {
           on.onSend(text, running ? when : "auto");

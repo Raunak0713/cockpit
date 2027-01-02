@@ -13,6 +13,8 @@ import {
   isStopResponse,
   type ResolveApprovalInput,
   type Rule,
+  type Session,
+  type SetModelRequest,
 } from "@cockpit/protocol";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { type Api, ApiError } from "../net/api.ts";
@@ -88,6 +90,8 @@ export interface LiveState {
   stops: Record<string, Answer>;
   /** Chats in which auto edits are being turned on or off here, and why that did not work. */
   modes: Record<string, Answer>;
+  /** Chats whose model or effort is being changed here, and why that did not work. */
+  switches: Record<string, Answer>;
   /** What a new chat can be made of. Null until somebody wants to know. */
   choices: Choices | null;
   /** The new chat that is being started, or why that did not work. */
@@ -111,7 +115,7 @@ export interface LiveOptions {
 const NOTHING: LiveState = {
   ...{ phase: "opening", macName: "", status: "connecting", hasLoaded: false },
   ...{ app: initialState(), answers: {}, reading: null, outbox: [], stops: {} },
-  modes: {},
+  ...{ modes: {}, switches: {} },
   ...{ choices: null, starting: null, rules: null },
 };
 
@@ -450,28 +454,50 @@ export class Live {
   }
 
   /** Turning it on takes the owner of the phone. The screens show it once the Mac says so. */
-  async setAutoEdits(sessionId: string, isOn: boolean): Promise<void> {
+  setAutoEdits(sessionId: string, isOn: boolean): Promise<void> {
+    return this.change("modes", sessionId, async ({ api }, path, session) => {
+      if (isOn) {
+        const question = `Let the agent edit files in "${session.title}" without asking?`;
+        const problem = await checkPerson(this.options.askPerson, question);
+        if (problem) return problem;
+        // Meanwhile this phone may have been paired with another Mac.
+        if (this.link?.api !== api) return null;
+      }
+      const approvalMode = isOn ? "auto_edits" : "ask";
+      await api.post(`${path}/mode`, { approvalMode }, isSessionResponse);
+      return null;
+    });
+  }
+
+  /** From the next answer on. The screens show what the agent made of it. */
+  setModel(sessionId: string, wanted: SetModelRequest): Promise<void> {
+    return this.change("switches", sessionId, async ({ api }, path) => {
+      await api.post(`${path}/model`, wanted, isSessionResponse);
+      return null;
+    });
+  }
+
+  /** One at a time for each chat. `work` returns why it did not happen, or null. */
+  private async change(
+    what: "modes" | "switches",
+    sessionId: string,
+    work: (link: Link, path: string, session: Session) => Promise<string | null>,
+  ): Promise<void> {
     const { link } = this;
-    const { modes, app } = this.store.getState();
-    const session = app.sessions[sessionId];
-    if (!link || !session || modes[sessionId]?.isSending) return;
-    const show = (mode: Answer | null) => {
+    const before = this.store.getState();
+    const session = before.app.sessions[sessionId];
+    if (!link || !session || before[what][sessionId]?.isSending) return;
+    const show = (answer: Answer | null) => {
       if (this.link !== link) return;
-      const { [sessionId]: _before, ...others } = this.store.getState().modes;
-      this.store.setState({ modes: mode ? { ...others, [sessionId]: mode } : others });
+      const { [sessionId]: _before, ...others } = this.store.getState()[what];
+      const next = answer ? { ...others, [sessionId]: answer } : others;
+      this.store.setState(what === "modes" ? { modes: next } : { switches: next });
     };
     show({ isSending: true });
-    if (isOn) {
-      const question = `Let the agent edit files in "${session.title}" without asking?`;
-      const problem = await checkPerson(this.options.askPerson, question);
-      if (problem) return show({ isSending: false, problem });
-      if (this.link !== link) return;
-    }
     try {
-      const path = `/v1/sessions/${encodeURIComponent(sessionId)}/mode`;
-      const body = { approvalMode: isOn ? "auto_edits" : "ask" };
-      await link.api.post(path, body, isSessionResponse);
-      show(null);
+      const path = `/v1/sessions/${encodeURIComponent(sessionId)}`;
+      const problem = await work(link, path, session);
+      show(problem ? { isSending: false, problem } : null);
     } catch (error) {
       show({ isSending: false, problem: problemOf(error) });
     }

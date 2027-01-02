@@ -7,6 +7,7 @@ import { AgentBadge } from "./AgentBadge.tsx";
 import { Button } from "./Button.tsx";
 import { CockpitMark } from "./CockpitMark.tsx";
 import { CodeBlock } from "./CodeBlock.tsx";
+import { Composer } from "./Composer.tsx";
 import { typography } from "./colors.ts";
 import { NeedsYouCard } from "./NeedsYouCard.tsx";
 import { SectionHeader } from "./SectionHeader.tsx";
@@ -237,6 +238,10 @@ export function DesignLab() {
         />
         <ToolCard item={SAMPLE_TOOL} mode={theme} />
         <CodeBlock mode={theme} code={"bun run migrate\nbun test --bail"} />
+
+        <SectionHeader label="Message box" mode={theme} />
+        <Composer agent="pi" model="DeepSeek V4.1 Flash (Free) · High" compact mode={theme} />
+        <Composer agent="pi" model="Opus · Max" draft="And now the tests" running mode={theme} />
 
         <SectionHeader label="Loading" mode={theme} />
         <SessionRowSkeleton mode={theme} />

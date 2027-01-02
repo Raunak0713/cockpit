@@ -8,18 +8,19 @@ import {
   allowIsReady,
   askText,
   canAlwaysAllow,
+  chatContext,
   connectionText,
   formatDuration,
   inboxHeadline,
   inboxTop,
   isHighRisk,
+  modelText,
   needsValue,
   openLabel,
   outboxText,
   outcomeText,
   plural,
   riskText,
-  sessionContext,
   sessionLine,
   sortedRisks,
   startLabel,
@@ -225,14 +226,21 @@ describe("session text", () => {
   });
 
   test("the header line leaves out what is not known", () => {
-    expect(sessionContext(session)).toBe("crypt · main");
-    expect(sessionContext({ ...session, model: "m", contextPct: 12.4 })).toBe(
-      "crypt · main · m · 12% context",
+    expect(chatContext(session)).toBe("crypt · main");
+    expect(chatContext({ ...session, model: "m", contextPct: 12.4 })).toBe(
+      "crypt · main · 12% context",
     );
-    expect(sessionContext({ ...session, model: "m", modelDisplay: "Model M" })).toBe(
-      "crypt · main · Model M",
+    expect(chatContext({ ...session, repo: undefined, cwd: "/code/shop/" })).toBe("shop");
+    expect(chatContext({ ...session, repo: undefined, cwd: "/" })).toBe("/");
+    expect(chatContext({ ...session, repo: undefined, title: "shop", cwd: "/shop" })).toBe("");
+  });
+
+  test("the model goes by its name, with the effort if it thinks", () => {
+    expect(modelText(session)).toBe("Pick a model");
+    expect(modelText({ ...session, model: "m", thinking: "off" })).toBe("m");
+    expect(modelText({ ...session, model: "m", modelDisplay: "Model M", thinking: "max" })).toBe(
+      "Model M · Max",
     );
-    expect(sessionContext({ ...session, repo: undefined })).toBe("");
   });
 
   test("the start button says what will start", () => {

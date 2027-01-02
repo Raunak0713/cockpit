@@ -16,6 +16,7 @@ import {
 import type { OutMessage } from "../state/outbox.ts";
 import { applyEvents, initialState, pendingApprovalForSession } from "../state/reducer.ts";
 import { type InboxState, inboxState } from "../state/selectors.ts";
+import type { ModelViewProps } from "./ModelScreen.tsx";
 import type { NewSessionViewProps } from "./NewSessionScreen.tsx";
 import type { RulesViewProps } from "./RulesScreen.tsx";
 import type { SessionViewProps } from "./SessionScreen.tsx";
@@ -72,6 +73,7 @@ const { MessageBubble } = await import("./MessageBubble.tsx");
 const { NeedsYouCard } = await import("./NeedsYouCard.tsx");
 const { ChoicePicker } = await import("./ChoicePicker.tsx");
 const { NewSessionScreen, NewSessionView } = await import("./NewSessionScreen.tsx");
+const { ModelScreen, ModelView } = await import("./ModelScreen.tsx");
 const { RulesScreen, RulesView } = await import("./RulesScreen.tsx");
 const { PairScreen, PairStepView } = await import("./PairScreen.tsx");
 const { SessionRow } = await import("./SessionRow.tsx");
@@ -121,6 +123,7 @@ const inbox = (extra: Partial<InboxState> = {}, now = 0): string => {
           stops: {},
           choices: null,
           modes: {},
+          switches: {},
           rules: null,
           starting: null,
         }),
@@ -145,7 +148,7 @@ const conversation = (id: string, extra: Partial<SessionViewProps> = {}): string
       hasLoaded
       {...{ onBack: nothing, onReview: nothing, onAnswer: nothing, onSend: nothing }}
       {...{ onDraft: nothing, onStop: nothing, onOlder: nothing, onTryAgain: nothing }}
-      {...{ onSendAgain: nothing, onDiscard: nothing, onAutoEdits: nothing }}
+      {...{ onSendAgain: nothing, onDiscard: nothing, onAutoEdits: nothing, onModel: nothing }}
       {...extra}
     />,
   );
@@ -453,6 +456,13 @@ describe("session parts", () => {
     expect(html(<Composer agent="pi" draft="half a" />)).toContain("half a");
   });
 
+  test("regression: the text in the message box sat too low", () => {
+    // iOS puts all the extra height of a line above its text.
+    const [box = ""] = html(<Composer agent="pi" />).match(/<textarea[^>]*>/) ?? [];
+    expect(box).toContain("Message pi");
+    expect(box).not.toContain("line-height");
+  });
+
   test("status is always written in words", () => {
     for (const [status, word] of [
       ["running", "Running"],
@@ -570,7 +580,7 @@ describe("screens", () => {
 
   test("the session shows its request and context once", () => {
     const seen = text(conversation("s_pi_migrate"));
-    expect(seen).toContain("crypt · main · Claude Fable 5 · 12% context");
+    expect(seen).toContain("crypt · main · 12% context");
     expect(seen.split("Run migrations?").length - 1).toBe(1);
   });
 
@@ -578,7 +588,7 @@ describe("screens", () => {
     const real = { ...session, repo: undefined, title: "Fix the shop", cwd: "/work/shop" };
     const asking = { ...real, status: "needs_you", pendingApprovalId: "a_1" } as const;
     const quiet = conversation("s_pi_migrate", { session: real, approval: null });
-    for (const part of ["Fix the shop", "/work/shop", "Editing src/auth.ts…"]) {
+    for (const part of ["Fix the shop", "|shop|", "Editing src/auth.ts…"]) {
       expect(text(quiet)).toContain(part);
     }
     expect(labels(quiet)).not.toContain(`Review: ${mockApproval.title}`);
@@ -626,7 +636,49 @@ describe("screens", () => {
     expect(labels(codex)).not.toContain("Edit files without asking");
   });
 
-  test("a conversation says when it loads, failed, goes on or is empty", () => {
+  test("the model and its effort are next to the send button, where they can change", () => {
+    const pi = applyEvents(initialState(), buildMockSessionEvents("s_pi_migrate")).sessions
+      .s_pi_migrate;
+    if (!pi) throw new Error("no sample session");
+    const used = { ...pi, model: "a/big", modelDisplay: "Big", thinking: "max" };
+    const chat = conversation(pi.id, { session: used });
+    expect(labels(chat)).toContain("Change model and effort: Big · Max");
+    expect(text(chat).split("Big").length - 1).toBe(1);
+    const codex = conversation(pi.id, { session: { ...used, agent: "codex" } });
+    expect(text(codex)).not.toContain("Big");
+
+    const big = {
+      ...{ id: "a/big", name: "Big", provider: "a", isFree: false },
+      levels: ["low", "max"],
+    };
+    const small = {
+      ...{ id: "hub/small", name: "Small", provider: "hub" },
+      isFree: true,
+      levels: [],
+    };
+    const show = (extra: Partial<ModelViewProps> = {}) =>
+      html(
+        <ModelView
+          session={used}
+          choices={{ state: "ready", folders: [], models: [big, small] }}
+          {...{ onClose: nothing, onChange: nothing, onTryAgain: nothing, ...extra }}
+        />,
+      );
+    expect(labels(show())).toEqual(
+      expect.arrayContaining(["Low effort", "Max effort", "Change model: Big"]),
+    );
+    expect(show().split('aria-checked="true"').length - 1).toBe(1);
+    expect(labels(show({ session: { ...used, model: "hub/small" } }))).not.toContain("Max effort");
+    expect(text(show({ change: { isSending: true } }))).toContain("Changing…");
+    const refused = show({ change: { isSending: false, problem: "pi said no" } });
+    expect(text(refused)).toContain("pi said no");
+    const failed = { state: "failed" as const, problem: "No pi.", folders: [], models: [] };
+    expect(text(show({ choices: failed }))).toContain("No pi.");
+    expect(labels(show({ choices: failed }))).toContain("Try again");
+    expect(labels(html(<ModelScreen id="s" />))).toContain("Close");
+  });
+
+  test("a conversation says when it loads, failed or goes on, and nothing when it is empty", () => {
     const reading = { sessionId: "s", hasOlder: false, isLoadingOlder: false };
     const show = (extra: Partial<SessionViewProps>) =>
       conversation("s_pi_migrate", { items: [], ...extra });
@@ -634,7 +686,9 @@ describe("screens", () => {
     expect(labels(show({ reading: { ...reading, state: "loading" } }))).toContain("Loading");
     expect(labels(show({ reading: { ...reading, state: "failed" } }))).toContain("Try again");
     const ready = { ...reading, state: "ready" } as const;
-    expect(text(show({ reading: ready }))).toContain("Nothing was said here yet");
+    const empty = show({ reading: ready });
+    expect(text(empty)).not.toContain("Nothing was said");
+    expect(labels(empty)).not.toContain("Loading");
     const older = labels(show({ reading: { ...ready, hasOlder: true } }));
     expect(older).toContain("Show older messages");
     const busy = { ...ready, hasOlder: true, isLoadingOlder: true };
@@ -832,5 +886,6 @@ describe("screens", () => {
 
   test("the design lab draws every part", () => {
     expect(text(html(<DesignLab />))).toContain("Review first");
+    expect(labels(html(<DesignLab />))).toContain("Change model and effort: Opus · Max");
   });
 });

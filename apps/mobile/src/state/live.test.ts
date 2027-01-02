@@ -52,6 +52,7 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
     me: () => Response.json({}),
     messages: async (): Promise<Response> => Response.json({ status: "sent" }),
     stop: async (): Promise<Response> => Response.json({ clearedQueue: [] }),
+    model: async (): Promise<Response> => Response.json({ session: session() }),
     mode: async (): Promise<Response> => Response.json({ session: session() }),
     rules: async (): Promise<Response> => Response.json({ rules: [RULE] }),
     unrule: async (): Promise<Response> => new Response(null, { status: 204 }),
@@ -85,6 +86,7 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
           calls.push({ path, body: body ? JSON.parse(String(body)) : undefined });
           if (path === "/v1/snapshot") return Response.json(SNAPSHOT);
           if (path === "/v1/me") return replies.me();
+          if (path.endsWith("/model")) return replies.model();
           if (path.endsWith("/mode")) return replies.mode();
           if (path === "/v1/rules") return replies.rules();
           if (path.startsWith("/v1/rules/")) return replies.unrule();
@@ -858,4 +860,20 @@ describe("auto edits", () => {
     expect(calls.filter(({ path }) => path === PATH)).toEqual([]);
     expect(now().modes).toEqual({});
   });
+});
+
+test("a model is changed once at a time, without asking who it is, and a problem is shown", async () => {
+  const { live, load, calls, asked, now, replies } = start();
+  await live.setModel("s_1", { model: "hub/free" });
+  await load();
+  calls.length = 0;
+  const wanted = { model: "hub/free", thinking: "low" };
+  const both = [live.setModel("s_1", wanted), live.setModel("s_1", { thinking: "max" })];
+  expect([now().switches, now().modes]).toEqual([{ s_1: { isSending: true } }, {}]);
+  await Promise.all(both);
+  expect(calls).toEqual([{ path: "/v1/sessions/s_1/model", body: wanted }]);
+  expect([asked, now().switches]).toEqual([[], {}]);
+  replies.model = async () => refusal("agent_unavailable", "pi said no.", 503);
+  await live.setModel("s_1", wanted);
+  expect(now().switches).toEqual({ s_1: { isSending: false, problem: "pi said no." } });
 });

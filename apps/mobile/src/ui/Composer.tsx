@@ -7,6 +7,9 @@ import { Icon } from "./Icon.tsx";
 import { PressableScale } from "./PressableScale.tsx";
 import { useScreenInsets } from "./use-screen-insets.ts";
 
+// iOS puts the extra height of a line above its text, so here the text would sit too low.
+const { lineHeight: _tooLow, ...inputType } = typography("body");
+
 export type SendWhen = "steer" | "follow_up";
 
 export interface ComposerProps {
@@ -19,6 +22,9 @@ export interface ComposerProps {
   draft?: string;
   onDraft?: (text: string) => void;
   mode?: "dark" | "light";
+  /** What answers here, such as "Opus · High". A tap changes it. */
+  model?: string;
+  onModel?: () => void;
   onSend?: (text: string, when: SendWhen) => void;
   onStop?: () => void;
   onFocus?: () => void;
@@ -39,6 +45,8 @@ export function Composer({
   draft = "",
   onDraft,
   mode = "dark",
+  model,
+  onModel,
   onSend,
   onStop,
   onFocus,
@@ -102,25 +110,47 @@ export function Composer({
             onBlur={onBlur}
             multiline
             numberOfLines={1}
-            style={[typography("body"), styles.input, { color: colors["text.primary"] }]}
+            style={[inputType, styles.input, { color: colors["text.primary"] }]}
           />
-          <PressableScale
-            accessibilityLabel="Send"
-            disabled={!canSend}
-            dimDisabled={false}
-            onPress={send}
-            outerStyle={styles.sendOuter}
-            style={[
-              styles.send,
-              { backgroundColor: canSend ? colors["text.primary"] : colors["bg.surface3"] },
-            ]}
-          >
-            <Icon
-              name="up"
-              color={canSend ? colors["bg.canvas"] : colors["text.tertiary"]}
-              size={17}
-            />
-          </PressableScale>
+          <View style={styles.tools}>
+            {model ? (
+              <PressableScale
+                accessibilityLabel={`Change model and effort: ${model}`}
+                onPress={onModel}
+                outerStyle={styles.modelOuter}
+                style={styles.model}
+              >
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    typography("caption"),
+                    styles.modelText,
+                    { color: colors["text.secondary"] },
+                  ]}
+                >
+                  {model}
+                </Text>
+                <Icon name="down" color={colors["text.secondary"]} size={11} />
+              </PressableScale>
+            ) : null}
+            <PressableScale
+              accessibilityLabel="Send"
+              disabled={!canSend}
+              dimDisabled={false}
+              onPress={send}
+              outerStyle={styles.sendOuter}
+              style={[
+                styles.send,
+                { backgroundColor: canSend ? colors["text.primary"] : colors["bg.surface3"] },
+              ]}
+            >
+              <Icon
+                name="up"
+                color={canSend ? colors["bg.canvas"] : colors["text.tertiary"]}
+                size={17}
+              />
+            </PressableScale>
+          </View>
         </View>
         {running ? (
           <PressableScale
@@ -161,18 +191,32 @@ const styles = StyleSheet.create({
   },
   field: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "flex-end",
-    minHeight: 48,
     borderRadius: tokens.radius.input,
-    paddingLeft: 18,
   },
   input: {
-    flex: 1,
-    minWidth: 0,
     maxHeight: 120,
-    paddingTop: 12,
-    paddingBottom: 12,
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 4,
+  },
+  tools: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+  },
+  modelOuter: {
+    flexShrink: 1,
+  },
+  model: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 44,
+    paddingLeft: 18,
+    paddingRight: 6,
+  },
+  modelText: {
+    flexShrink: 1,
   },
   sendOuter: {
     width: 48,

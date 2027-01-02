@@ -1706,6 +1706,8 @@ use it for a few days before M4.
   4. Hiding removes it from the inbox. New activity brings it back.
   5. Show queued messages as chips. Tapping one offers to clear the queue.
 - **Done when:** each control works, or is hidden when `capabilities` says no.
+- **So far:** the model and the thinking level (called effort) change from a button next to Send. Left: rename,
+  hide, and the queue.
 
 ### M4-06 Approval modes and rules
 
