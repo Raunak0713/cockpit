@@ -71,6 +71,8 @@ export function createApi(
     /** Tries twice, so only for requests that the daemon recognises when they come again. */
     post: <T>(path: string, body: unknown, isExpected: (reply: unknown) => reply is T) =>
       request(isExpected, "POST", path, body),
+    /** Returns nothing. One that is already gone is an error. */
+    remove: async (path: string): Promise<void> => void (await once("DELETE", path)),
     /** Whether the Mac still knows this phone. True too if it can't be asked. */
     isPaired: async (): Promise<boolean> => {
       try {

@@ -10,7 +10,7 @@ test("the owner may go on, and sees what is asked", async () => {
     asked.push(question);
     return { success: true };
   };
-  expect(await checkPerson(ask, "Delete the build folder")).toBeNull();
+  expect(await checkPerson(ask, 'Allow "Delete the build folder"?')).toBeNull();
   expect(asked).toEqual(['Allow "Delete the build folder"?']);
 });
 

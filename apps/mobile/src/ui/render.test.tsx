@@ -17,6 +17,7 @@ import type { OutMessage } from "../state/outbox.ts";
 import { applyEvents, initialState, pendingApprovalForSession } from "../state/reducer.ts";
 import { type InboxState, inboxState } from "../state/selectors.ts";
 import type { NewSessionViewProps } from "./NewSessionScreen.tsx";
+import type { RulesViewProps } from "./RulesScreen.tsx";
 import type { SessionViewProps } from "./SessionScreen.tsx";
 
 plugin({
@@ -71,6 +72,7 @@ const { MessageBubble } = await import("./MessageBubble.tsx");
 const { NeedsYouCard } = await import("./NeedsYouCard.tsx");
 const { ChoicePicker } = await import("./ChoicePicker.tsx");
 const { NewSessionScreen, NewSessionView } = await import("./NewSessionScreen.tsx");
+const { RulesScreen, RulesView } = await import("./RulesScreen.tsx");
 const { PairScreen, PairStepView } = await import("./PairScreen.tsx");
 const { SessionRow } = await import("./SessionRow.tsx");
 const { SessionScreen, SessionView } = await import("./SessionScreen.tsx");
@@ -118,6 +120,7 @@ const inbox = (extra: Partial<InboxState> = {}, now = 0): string => {
           outbox: [],
           stops: {},
           choices: null,
+          rules: null,
           starting: null,
         }),
         ...extra,
@@ -695,6 +698,29 @@ describe("screens", () => {
     expect(seen("assistant")).not.toContain("`");
     // What a person typed stays as they typed it.
     expect(seen("user")).toContain(said);
+  });
+
+  test("the list of what is always allowed shows each command and where it counts", () => {
+    const rule = { id: "r", agent: "pi" as const, cwd: "/code/shop", createdAt: 1 };
+    const show = (rules: RulesViewProps["rules"]) =>
+      html(
+        <RulesView
+          rules={rules}
+          onClose={() => undefined}
+          onRemove={() => undefined}
+          onTryAgain={() => undefined}
+        />,
+      );
+    const full = show({ state: "ready", list: [{ ...rule, command: "bun test\u202e" }] });
+    expect(text(full)).toContain("pi in /code/shop");
+    expect(text(full)).not.toContain("\u202e");
+    expect(labels(full).some((label) => label.startsWith("Remove bun test"))).toBe(true);
+    expect(text(show({ state: "ready", list: [] }))).toContain("Nothing yet");
+    const failed = show({ state: "failed", list: [], problem: "Can't reach your Mac." });
+    expect(text(failed)).toContain("Can't reach your Mac.");
+    expect(labels(failed)).toContain("Try again");
+    expect(labels(html(<RulesScreen />))).toContain("Loading");
+    expect(labels(inbox())).toContain("See what is always allowed");
   });
 
   describe("a new chat", () => {

@@ -254,6 +254,16 @@ export function InboxView({ state, now }: { state: InboxState; now: number }) {
                   : `No running or recent ${agentMeta(filter).label} sessions`}
               </Text>
             ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="See what is always allowed"
+              onPress={() => router.push("/rules")}
+              style={styles.rules}
+            >
+              <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
+                Always allowed commands
+              </Text>
+            </Pressable>
           </>
         ) : null}
       </ScrollView>
@@ -307,6 +317,12 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
+  },
+  rules: {
+    minHeight: 44,
+    marginTop: 16,
+    alignItems: "center",
+    justifyContent: "center",
   },
   help: {
     marginTop: 24,

@@ -20,6 +20,7 @@ test("text that streams in doesn't draw the inbox again, and a new title does", 
         outbox: [],
         stops: {},
         choices: null,
+        rules: null,
         starting: null,
       },
     });

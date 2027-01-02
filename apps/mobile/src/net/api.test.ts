@@ -89,3 +89,11 @@ test("only a clear no means that the phone is not paired", async () => {
   expect(answers).toEqual([true, false, true, true]);
   expect(calls.map(({ url }) => url)).toEqual(Array(4).fill(`${login.url}/v1/me`));
 });
+
+test("removes something once, and says so if it is already gone", async () => {
+  const { calls, api } = mac(new Response(null, { status: 204 }), refusal("not_found", 404));
+  expect(await api.remove("/v1/rules/r_1")).toBeUndefined();
+  expect(calls[0]?.init.method).toBe("DELETE");
+  expect(await failure(api.remove("/v1/rules/r_1"))).toEqual(["not_found", "It said not_found."]);
+  expect(calls.length).toBe(2);
+});

@@ -6,8 +6,8 @@ export type AskPerson = (question: string) => Promise<PersonResult>;
 const NO_LOCK = ["passcode_not_set", "not_enrolled", "not_available"];
 
 /** Makes sure that the owner of the phone holds it. Returns null, or why the answer must not be sent. */
-export async function checkPerson(ask: AskPerson, title: string): Promise<string | null> {
-  const result = await ask(`Allow "${title}"?`).catch(() => null);
+export async function checkPerson(ask: AskPerson, question: string): Promise<string | null> {
+  const result = await ask(question).catch(() => null);
   if (result?.success === true) return null;
   if (result && NO_LOCK.includes(result.error)) {
     return "Set a passcode on this phone first. Risky requests need it.";

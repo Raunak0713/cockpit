@@ -28,6 +28,7 @@ const closed = (seq: number, approvalId = "a_1"): DaemonEvent => ({
 const title = (seq: number, to: string): DaemonEvent => ({
   ...{ seq, type: "session_patch", sessionId: "s_1", patch: { title: to } },
 });
+const RULE = { id: "r_1", agent: "pi", cwd: "/work/fruit", command: "bun test", createdAt: 1 };
 const FOLDER = { path: "/work/fruit", name: "fruit" };
 const MODEL = { id: "hub/free", name: "Free", provider: "hub", isFree: true, thinks: true };
 const refusal = (code: string, message: string, status: number) =>
@@ -51,6 +52,8 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
     me: () => Response.json({}),
     messages: async (): Promise<Response> => Response.json({ status: "sent" }),
     stop: async (): Promise<Response> => Response.json({ clearedQueue: [] }),
+    rules: async (): Promise<Response> => Response.json({ rules: [RULE] }),
+    unrule: async (): Promise<Response> => new Response(null, { status: 204 }),
     folders: async (): Promise<Response> => Response.json({ folders: [FOLDER] }),
     models: async (): Promise<Response> => Response.json({ models: [MODEL] }),
     sessions: async (): Promise<Response> => Response.json({ session: session("s_new") }),
@@ -81,6 +84,8 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
           calls.push({ path, body: body ? JSON.parse(String(body)) : undefined });
           if (path === "/v1/snapshot") return Response.json(SNAPSHOT);
           if (path === "/v1/me") return replies.me();
+          if (path === "/v1/rules") return replies.rules();
+          if (path.startsWith("/v1/rules/")) return replies.unrule();
           if (path === "/v1/folders") return replies.folders();
           if (path === "/v1/agents/pi/models") return replies.models();
           if (path === "/v1/sessions") return replies.sessions();
@@ -629,6 +634,17 @@ describe("an answer", () => {
       expect([calls, now().answers]).toEqual([[], {}]);
     });
 
+    test("so does one that is for good, which names the whole command", async () => {
+      const { live, calls, asked, person, now } = await risky();
+      person.says = async () => ({ success: false, error: "user_cancel" });
+      await live.answer("a_1", { decision: "allow_always" });
+      expect(asked).toEqual(['Always allow "ls" in this project?']);
+      expect([calls.length, now().answers.a_1?.isSending]).toEqual([0, false]);
+      person.says = async () => ({ success: true });
+      await live.answer("a_1", { decision: "allow_always" });
+      expect(calls[0]?.body).toEqual({ decision: "allow_always" });
+    });
+
     test("needs nothing to be denied, and neither does an ordinary one", async () => {
       const { live, calls, asked } = await risky();
       await live.answer("a_2", { decision: "deny" });
@@ -739,5 +755,53 @@ describe("a new chat", () => {
     live.connect({ ...LOGIN, token: "new" });
     expect((await Promise.all(both))[1]).toBeNull();
     expect([now().choices, now().starting]).toEqual([null, null]);
+  });
+});
+
+describe("what is always allowed", () => {
+  const ready = async () => {
+    const all = start();
+    await all.load();
+    all.calls.length = 0;
+    return all;
+  };
+
+  test("is loaded, and says why if it can't be", async () => {
+    const { live, now, replies } = await ready();
+    const { rules } = replies;
+    replies.rules = async () => refusal("internal", "Broken.", 500);
+    const loading = live.loadRules();
+    expect(now().rules).toEqual({ state: "loading", list: [] });
+    await loading;
+    expect(now().rules).toEqual({ state: "failed", list: [], problem: "Broken." });
+    replies.rules = rules;
+    await live.loadRules();
+    expect(now().rules).toMatchObject({ state: "ready", list: [RULE] });
+  });
+
+  test("is only taken off the list once the Mac has removed it", async () => {
+    const { live, now, replies, calls } = await ready();
+    await live.loadRules();
+    const { unrule } = replies;
+    replies.unrule = async () => refusal("internal", "Broken.", 500);
+    await live.removeRule("r_1");
+    expect(now().rules).toMatchObject({ state: "ready", list: [RULE], problem: "Broken." });
+    replies.unrule = unrule;
+    await live.removeRule("r_1");
+    expect(now().rules).toEqual({ state: "ready", list: [] });
+    expect(calls.at(-1)?.path).toBe("/v1/rules/r_1");
+  });
+
+  test("one that is already gone is no problem, and nothing happens without a Mac", async () => {
+    const { live, now, replies } = await ready();
+    await live.loadRules();
+    replies.unrule = async () => refusal("not_found", "Gone.", 404);
+    await live.removeRule("r_1");
+    expect(now().rules).toEqual({ state: "ready", list: [] });
+    const lonely = start(null);
+    await lonely.live.start();
+    await lonely.live.loadRules();
+    await lonely.live.removeRule("r_1");
+    expect([lonely.calls, lonely.now().rules]).toEqual([[], null]);
   });
 });

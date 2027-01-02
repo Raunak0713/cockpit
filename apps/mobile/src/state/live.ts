@@ -7,10 +7,12 @@ import {
   isItemsPage,
   isModelsResponse,
   isRecord,
+  isRulesResponse,
   isSendMessageResponse,
   isSessionResponse,
   isStopResponse,
   type ResolveApprovalInput,
+  type Rule,
 } from "@cockpit/protocol";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { type Api, ApiError } from "../net/api.ts";
@@ -50,6 +52,14 @@ export interface NewChat {
   thinking?: Thinking;
 }
 
+/** The commands that are always allowed. */
+export interface Rules {
+  state: "loading" | "ready" | "failed";
+  /** Why the last thing did not work, for the person. */
+  problem?: string;
+  list: Rule[];
+}
+
 /** An answer that was given here. It goes away once the daemon confirms that the request is closed. */
 export interface Answer {
   isSending: boolean;
@@ -84,6 +94,8 @@ export interface LiveState {
   choices: Choices | null;
   /** The new chat that is being started, or why that did not work. */
   starting: Answer | null;
+  /** Null until somebody wants to see them. */
+  rules: Rules | null;
 }
 
 export interface LiveOptions {
@@ -101,7 +113,7 @@ export interface LiveOptions {
 const NOTHING: LiveState = {
   ...{ phase: "opening", macName: "", status: "connecting", hasLoaded: false },
   ...{ app: initialState(), answers: {}, reading: null, outbox: [], stops: {} },
-  ...{ choices: null, starting: null },
+  ...{ choices: null, starting: null, rules: null },
 };
 
 const problemOf = (error: unknown): string =>
@@ -293,8 +305,12 @@ export class Live {
     const approval = app.approvals[id];
     if (!link || answers[id]?.isSending || approval?.status !== "pending") return;
     this.note(id, { isSending: true });
-    if (input.decision.startsWith("allow") && isHighRisk(approval)) {
-      const problem = await checkPerson(this.options.askPerson, approval.title);
+    const isForGood = input.decision === "allow_always";
+    if (isForGood || (input.decision === "allow_once" && isHighRisk(approval))) {
+      const question = isForGood
+        ? `Always allow "${approval.command ?? approval.title}" in this project?`
+        : `Allow "${approval.title}"?`;
+      const problem = await checkPerson(this.options.askPerson, question);
       const isOpen = this.store.getState().app.approvals[id]?.status === "pending";
       if (this.link !== link || !isOpen) return;
       if (problem) return this.note(id, { isSending: false, problem });
@@ -373,6 +389,38 @@ export class Live {
       choices = { ...nothing, state: "failed", problem: problemOf(error) };
     }
     if (this.link === link) this.store.setState({ choices });
+  }
+
+  async loadRules(): Promise<void> {
+    const { link } = this;
+    if (!link) return;
+    const { rules: before } = this.store.getState();
+    if (before?.state !== "ready") this.store.setState({ rules: { state: "loading", list: [] } });
+    let rules: Rules;
+    try {
+      const { rules: list } = await link.api.get("/v1/rules", isRulesResponse);
+      rules = { state: "ready", list };
+    } catch (error) {
+      rules = { state: "failed", list: [], problem: problemOf(error) };
+    }
+    if (this.link === link) this.store.setState({ rules });
+  }
+
+  /** It stays in the list until the Mac has removed it. */
+  async removeRule(id: string): Promise<void> {
+    const { link } = this;
+    if (!link) return;
+    let problem: string | undefined;
+    try {
+      await link.api.remove(`/v1/rules/${encodeURIComponent(id)}`);
+    } catch (error) {
+      // Somebody else may have removed it already.
+      if (!(error instanceof ApiError && error.code === "not_found")) problem = problemOf(error);
+    }
+    const { rules } = this.store.getState();
+    if (this.link !== link || !rules) return;
+    const list = problem ? rules.list : rules.list.filter((rule) => rule.id !== id);
+    this.store.setState({ rules: { state: rules.state, list, ...(problem ? { problem } : {}) } });
   }
 
   /** Starts a chat and returns its ID, or null if that did not work. */
