@@ -1362,9 +1362,10 @@ fake agent you control. No phone and no AI cost.
   10. Vibrate lightly on success, and differently on failure.
 - **Tests:** each kind, each closed state, double tap, and a failed request.
 - **Done when:** all fake scenarios can be answered from the phone.
-- **Status:** choices, texts, long texts and several questions can be answered, and tried with a simulated
-  phone. Still to do: time left, "1 more waiting" and vibration. Expo Go can't use Face ID, so there it asks for the
-  passcode.
+- **Status:** every fake request can be answered on the iPhone: changed lines, choices, texts and several
+  questions. Risky ones ask for the passcode, because Expo Go can't use Face ID. Face ID should work once
+  Cockpit has its own build, without changes: `app.json` already asks for it. Try it in M8-07. Still to do:
+  time left, "1 more waiting" and vibration.
 
 ### M2-09 Component tests
 
@@ -2254,6 +2255,7 @@ adds agents and polish.
      receipts, and drop tokens that report `DeviceNotRegistered`.
   4. Don't put Allow on the notification. You should see the full command first. Deny is fine.
   5. Keep ntfy as a fallback.
+- **Also try here:** Face ID for a risky request. In Expo Go it is always the passcode.
 - **Done when:** A7 is true using Cockpit's own notifications.
 
 ---
