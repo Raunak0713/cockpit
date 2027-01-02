@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
 import pkg from "../package.json";
 import { banner, DAEMON_NAME, DAEMON_VERSION, main } from "../src/main.ts";
 
@@ -23,5 +24,15 @@ describe("daemon entry", () => {
       console.log = original;
     }
     expect(calls).toEqual([`${DAEMON_NAME} ${DAEMON_VERSION}`]);
+  });
+
+  test("regression: help prints only its own lines", () => {
+    const script = join(import.meta.dir, "../src/main.ts");
+    const { stdout, exitCode } = Bun.spawnSync([process.execPath, script, "help"]);
+    const [usage, blank, ...commands] = stdout.toString().trimEnd().split("\n");
+    expect([usage, blank, exitCode]).toEqual(["Usage: cockpitd <command>", "", 0]);
+    expect(commands.length).toBeGreaterThan(5);
+    expect(commands.filter((line) => !/^ {2}[a-z]+.* {2}[A-Z]/.test(line))).toEqual([]);
+    expect(new Set(commands).size).toBe(commands.length);
   });
 });

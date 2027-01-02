@@ -87,6 +87,42 @@ describe("cockpitd pair", () => {
     expect(await new Response(child.stderr).text()).toContain("needs a person at a terminal");
     expect(await child.exited).toBe(1);
   });
+
+  test("regression: a real terminal shows the QR code once, and nothing else with it", async () => {
+    const { env } = await start(["my-mac.example.ts.net"]);
+    const decoder = new TextDecoder();
+    let screen = "";
+    const shown = Promise.withResolvers<void>();
+    const child = Bun.spawn([process.execPath, join(import.meta.dir, "../src/main.ts"), "pair"], {
+      env: { PATH: process.env.PATH, ...env },
+      terminal: {
+        ...{ cols: 120, rows: 60 },
+        data: (_terminal, bytes) => {
+          screen += decoder.decode(bytes, { stream: true });
+          if (screen.includes("Press Ctrl+C to end.")) shown.resolve();
+        },
+      },
+    });
+    await Promise.race([shown.promise, child.exited]);
+    child.kill();
+    await child.exited;
+
+    const lines = screen.trimEnd().split("\r\n");
+    const end = lines.indexOf("Or type this by hand:");
+    expect(lines.slice(0, 2)).toEqual(["Scan this with Cockpit on your phone:", ""]);
+    const qr = lines.slice(2, end - 1);
+    expect(qr.length).toBeGreaterThan(10);
+    const blocks = (line: string) => line.replace(/[█▀▄ ]+/, "blocks");
+    expect(new Set(qr.map(blocks))).toEqual(new Set(["\u001b[97;40mblocks\u001b[0m"]));
+    // Rows of one QR code are equally long.
+    expect(new Set(qr.map((line) => line.length)).size).toBe(1);
+    expect(lines.slice(end + 1)).toEqual([
+      "  Address  my-mac.example.ts.net",
+      expect.stringMatching(/^ {2}Code {5}\d{3} \d{3}$/),
+      "",
+      "Waiting for your phone. Press Ctrl+C to end.",
+    ]);
+  });
 });
 
 describe("what goes wrong while it waits", () => {
