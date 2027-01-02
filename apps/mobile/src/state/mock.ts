@@ -394,3 +394,128 @@ export function buildMockLiveSessionEvents(): DaemonEvent[] {
     },
   ];
 }
+
+/** What a session screen opens with. Each session has its own agent, title and history. */
+export function buildMockSessionEvents(id: string): DaemonEvent[] {
+  if (id === piSession.id) return buildMockLiveSessionEvents();
+  if (id === claudeSession.id) {
+    return [
+      {
+        seq: 1,
+        type: "session_upsert",
+        session: { ...claudeSession, status: "running", lastLine: "Editing src/auth.ts…" },
+      },
+      {
+        seq: 2,
+        type: "item_start",
+        item: {
+          id: "i_user_claude",
+          sessionId: id,
+          seq: 2,
+          kind: "user_message",
+          createdAt: T0 + 2_100,
+          status: "done",
+          text: "Split the auth middleware into smaller steps",
+        },
+      },
+      {
+        seq: 3,
+        type: "item_start",
+        item: {
+          id: "i_text_claude",
+          sessionId: id,
+          seq: 3,
+          kind: "assistant_text",
+          createdAt: T0 + 2_200,
+          status: "done",
+          text: "Looking at the auth middleware now. I'll run its tests before I change anything.",
+        },
+      },
+      {
+        seq: 4,
+        type: "item_start",
+        item: {
+          id: "i_tool_claude",
+          sessionId: id,
+          seq: 4,
+          kind: "tool_call",
+          createdAt: T0 + 2_300,
+          status: "done",
+          durationMs: 1_200,
+          tool: {
+            callId: "call_claude",
+            name: "test",
+            rawName: "Bash",
+            title: "Ran bun test",
+            subtitle: "bun test --bail",
+            resultPreview: "12 passed",
+          },
+        },
+      },
+    ];
+  }
+  if (id === codexSession.id) {
+    return [
+      { seq: 1, type: "session_upsert", session: codexSession },
+      {
+        seq: 2,
+        type: "item_start",
+        item: {
+          id: "i_user_codex",
+          sessionId: id,
+          seq: 2,
+          kind: "user_message",
+          createdAt: T0 - 59_000,
+          status: "done",
+          text: "The refund test fails about one run in ten. Find out why and fix it",
+        },
+      },
+      {
+        seq: 3,
+        type: "item_start",
+        item: {
+          id: "i_text_codex",
+          sessionId: id,
+          seq: 3,
+          kind: "assistant_text",
+          createdAt: T0 - 58_000,
+          status: "done",
+          text: "The test read the clock twice, so it failed when a second passed in between. It now uses one fixed time.",
+        },
+      },
+      {
+        seq: 4,
+        type: "item_start",
+        item: {
+          id: "i_tool_codex",
+          sessionId: id,
+          seq: 4,
+          kind: "tool_call",
+          createdAt: T0 - 57_000,
+          status: "done",
+          durationMs: 64,
+          tool: { callId: "call_codex", name: "edit", title: "Edited 1 file" },
+          diff: {
+            files: [{ path: "src/refund.test.ts", additions: 6, deletions: 3 }],
+            additions: 6,
+            deletions: 3,
+          },
+        },
+      },
+      {
+        seq: 5,
+        type: "item_start",
+        item: {
+          id: "i_turn_codex",
+          sessionId: id,
+          seq: 5,
+          kind: "turn_summary",
+          createdAt: T0 - 30_000,
+          status: "done",
+          notice: { code: "completed", text: "Completed · 2m 14s · $0.14", severity: "info" },
+        },
+      },
+    ];
+  }
+  return [];
+}

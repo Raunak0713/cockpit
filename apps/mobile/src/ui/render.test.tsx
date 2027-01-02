@@ -27,6 +27,7 @@ mock.module("expo-router", () => ({
 }));
 
 const { renderToStaticMarkup } = await load("react-dom/server");
+const { AgentLogo, logoSource } = await import("./AgentLogo.tsx");
 const { ApprovalSheet } = await import("./ApprovalSheet.tsx");
 const { Button, buttonColors } = await import("./Button.tsx");
 const { Composer } = await import("./Composer.tsx");
@@ -111,6 +112,33 @@ describe("approval sheet", () => {
     expect(names).toContain("Hold to allow once");
     expect(names).not.toContain("Allow once");
     expect(names).toContain("Deny");
+  });
+});
+
+describe("agent logos", () => {
+  test("regression: pi uses the one-colour files from its press kit, unchanged", async () => {
+    // Checksums of pi-logo-monochrome-on-dark.png and -on-light.png from pi.dev/press-kit.
+    for (const [file, sum] of [
+      ["pi.png", "50a5117c56880913aa76a45b4485672de601a3af3438491cab336ed5009094de"],
+      ["pi-dark.png", "c2c8025fa8523dc0ffcf02ef67d4a7cc850ee5d48eefd1f84a055a12f8c7e4cc"],
+    ] as const) {
+      const bytes = await Bun.file(`${import.meta.dir}/../../assets/agents/${file}`).bytes();
+      expect(new Bun.CryptoHasher("sha256").update(bytes).digest("hex")).toBe(sum);
+    }
+  });
+
+  test("light screens get the dark logos", () => {
+    for (const agent of ["pi", "codex"] as const) {
+      expect(JSON.stringify(logoSource(agent, "light"))).toContain(`/${agent}-dark.png`);
+      expect(JSON.stringify(logoSource(agent, "dark"))).toContain(`/${agent}.png`);
+    }
+    expect(JSON.stringify(logoSource("claude", "light"))).toContain("/claude.png");
+  });
+
+  test("every logo takes the same space", () => {
+    expect(html(<AgentLogo agent="claude" size={20} />)).toContain("width:20px;height:20px");
+    const pi = html(<AgentLogo agent="pi" size={20} />);
+    expect(pi).toContain("width:16px;height:16px;margin-left:2px;margin-right:2px");
   });
 });
 
@@ -221,6 +249,26 @@ describe("screens", () => {
     const seen = text(html(<SessionScreen id="s_pi_migrate" />));
     expect(seen).toContain("crypt · main · Claude Fable 5 · 12% context");
     expect(seen.split("Run migrations?").length - 1).toBe(1);
+  });
+
+  test("regression: every session opens as its own agent", () => {
+    for (const [id, title, agent, message] of [
+      ["s_pi_migrate", "Migrate payments schema", "pi", "Message pi"],
+      ["s_claude_auth", "Refactoring the auth middleware", "claude", "Message Claude"],
+      ["s_codex_pay", "Fix flaky test in payments", "codex", "Message Codex"],
+    ] as const) {
+      const markup = html(<SessionScreen id={id} />);
+      expect(text(markup)).toContain(title);
+      expect(markup).toContain(`placeholder="${message}"`);
+      const logos = labels(markup).filter((label) => label.endsWith(" logo"));
+      expect(logos).toEqual([`${agent} logo`]);
+    }
+  });
+
+  test("regression: an unknown session never shows another one", () => {
+    const seen = text(html(<SessionScreen id="nope" />));
+    expect(seen).toContain("This session is gone");
+    expect(seen).not.toContain("Migrate payments schema");
   });
 
   test("a new session can't start without a task", () => {

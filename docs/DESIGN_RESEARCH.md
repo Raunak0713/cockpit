@@ -191,4 +191,5 @@ things, and `TRUSTED ONCE` before anything was trusted.
 10. **Soft on the eyes (owner's choice, January 2027).** This replaces the neon palette of both rounds.
     The background is a warm charcoal instead of near-black, text is cream instead of near-white, and
     every colour is a pastel: lime `#D8E8A6`, blue `#AFCBE6`, coral `#EE9F8E`. Each agent has a faint
-    tint behind its logo: rose for pi, lavender for Codex, peach for Claude. Rule 8 still applies.
+    tint behind its logo: rose for pi, lavender for Codex, peach for Claude. The pi logo is the
+    unchanged one-colour file from its press kit (pi.dev/press-kit). Rule 8 still applies.

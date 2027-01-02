@@ -12,7 +12,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { buildMockLiveSessionEvents } from "../state/mock.ts";
+import { buildMockSessionEvents } from "../state/mock.ts";
 import {
   applyEvent,
   applyEvents,
@@ -40,7 +40,7 @@ export function SessionScreen({ id }: { id: string }) {
   const router = useRouter();
   const colors = palette("dark");
   const insets = useScreenInsets();
-  const initial = useMemo(() => applyEvents(initialState(), buildMockLiveSessionEvents()), []);
+  const initial = useMemo(() => applyEvents(initialState(), buildMockSessionEvents(id)), [id]);
   const [state, setState] = useState(initial);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -72,7 +72,7 @@ export function SessionScreen({ id }: { id: string }) {
       for (const timer of snapTimers.current) clearTimeout(timer);
     };
   }, [snapAfterLayout]);
-  const session = state.sessions[id] ?? state.sessions.s_pi_migrate;
+  const session = state.sessions[id];
   if (!session) {
     return (
       <View style={[styles.screen, styles.center, { backgroundColor: colors["bg.canvas"] }]}>
