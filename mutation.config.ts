@@ -176,6 +176,18 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "daemon/pi-map",
+      file: "packages/daemon/src/adapters/pi-map.ts",
+      test: "packages/daemon/test/pi-map.test.ts",
+      threshold: 80,
+    },
+    {
+      name: "daemon/util-diff",
+      file: "packages/daemon/src/util/diff.ts",
+      test: "packages/daemon/test/util/diff.test.ts",
+      threshold: 80,
+    },
+    {
       name: "app/net-pair",
       file: "apps/mobile/src/net/pair.ts",
       test: "apps/mobile/src/net/pair.test.ts",

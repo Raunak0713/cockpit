@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@cockpit/protocol": "workspace:*",
+    "diff": "8.0.4",
     "uqr": "0.1.3"
   },
   "devDependencies": {

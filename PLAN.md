@@ -1505,7 +1505,7 @@ loses nothing.
 - **Depends on:** M0-07
 - **Files:** `src/adapters/pi-map.ts`, `src/util/diff.ts`, `test/pi-map.test.ts`, `test/diff.test.ts`
 - **Steps:**
-  1. Write it as `(state, record) → { state, outputs }` with no I/O.
+  1. Write it as a class that takes one record at a time and returns events, with no I/O.
   2. Follow the table in `docs/PROTOCOL.md` section 1.5, with these corrections:
 
      | pi sends | Do |
@@ -2622,7 +2622,7 @@ Tick a task in the same commit that finishes it.
 **M3 Real pi**
 - [ ] M3-01 pi connection
 - [ ] M3-02 The approval gate
-- [ ] M3-03 Translate pi's messages
+- [x] M3-03 Translate pi's messages
 - [ ] M3-04 Run pi through the daemon
 - [ ] M3-05 First real approval (your Mac and phone)
 - [ ] M3-06 Stop that always works
