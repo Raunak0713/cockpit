@@ -120,6 +120,8 @@ export class Connection {
       this.failures = 0;
     }, STEADY_MS);
     this.say({ type: "resume", lastSeq: this.options.lastSeq() });
+    // The answer to this tells that we have seen everything.
+    this.say({ type: "ping" });
     this.say({ type: "presence", foreground: this.inFront });
     this.show("live");
   }

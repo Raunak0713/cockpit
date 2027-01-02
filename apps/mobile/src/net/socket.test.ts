@@ -60,11 +60,12 @@ describe("a connection", () => {
     expect(seen).toEqual(["connecting", "live"]);
     expect(line().sent).toEqual([
       { type: "resume", lastSeq: 3 },
+      { type: "ping" },
       { type: "presence", foreground: true },
     ]);
     say(HELLO);
     say(BEAT);
-    expect(line().sent.length).toBe(2);
+    expect(line().sent.length).toBe(3);
     expect(frames.map(({ type }) => type)).toEqual(["hello", "hello", "heartbeat"]);
   });
 
@@ -238,7 +239,7 @@ describe("in the back and in front", () => {
     connection.setInFront(true);
     connection.setInFront(false);
     connection.setInFront(true);
-    expect(line().sent.slice(2)).toEqual([
+    expect(line().sent.slice(3)).toEqual([
       { type: "presence", foreground: false },
       { type: "presence", foreground: true },
       { type: "ping" },

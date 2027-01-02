@@ -206,6 +206,12 @@ const config: MutationConfig = {
       threshold: 80,
     },
     {
+      name: "app/net-sync",
+      file: "apps/mobile/src/net/sync.ts",
+      test: ["apps/mobile/src/net/sync.test.ts", "packages/daemon/test/app-sync.test.ts"],
+      threshold: 80,
+    },
+    {
       name: "app/state-reducer",
       file: "apps/mobile/src/state/reducer.ts",
       test: [
