@@ -1876,6 +1876,10 @@ use it for a few days before M4.
 - **Tests:** each rule with a fake clock and a fake server. One test checks that no command, path or
   repo name is ever in a message.
 - **Done when:** with the app fully closed, an approval buzzes and you can get from it to the approval.
+- **Status (2 January 2027):** built, and off until it is turned on in the app. Real pi and ntfy.sh were
+  tried on the Mac. ntfy's source shows that its iPhone app opens any link, but this is untried on the
+  iPhone, also from Expo Go. Steps 2 and 3 of M5-05 are built too, and step 4 uses the inbox as the first
+  screen. Left here: nothing but the try on the iPhone.
 
 ### M5-04 Notification settings
 

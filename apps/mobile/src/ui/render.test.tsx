@@ -6,7 +6,7 @@ import { plugin } from "bun";
 import type { ReactElement } from "react";
 import type { PairStep } from "../net/pair-steps.ts";
 import type { Form } from "../state/answer-form.ts";
-import type { Answer } from "../state/live.ts";
+import type { Answer, Found } from "../state/live.ts";
 import {
   buildMockEvents,
   buildMockSessionEvents,
@@ -67,7 +67,7 @@ mock.module("expo-camera", () => ({
 const { renderToStaticMarkup } = await load("react-dom/server");
 const { AgentLogo, logoSource } = await import("./AgentLogo.tsx");
 const { ApprovalSheet } = await import("./ApprovalSheet.tsx");
-const { ApprovalView } = await import("./ApprovalScreen.tsx");
+const { ApprovalScreen, ApprovalView } = await import("./ApprovalScreen.tsx");
 const { Button, buttonColors } = await import("./Button.tsx");
 const { Composer } = await import("./Composer.tsx");
 const { DiffCard, splitPath } = await import("./DiffCard.tsx");
@@ -291,11 +291,13 @@ describe("approval sheet", () => {
 });
 
 describe("approval screen", () => {
-  const show = (approval?: Approval, answer?: Answer) =>
+  const show = (approval?: Approval, answer?: Answer, found?: Found) =>
     html(
       <ApprovalView
         approval={approval}
         answer={answer}
+        found={found}
+        onOpenChat={() => undefined}
         onAnswer={() => undefined}
         onClose={() => undefined}
       />,
@@ -318,6 +320,23 @@ describe("approval screen", () => {
     expect(text(closed)).toContain("This was allowed");
     expect(text(show())).toContain("This request is no longer waiting");
     for (const markup of [closed, show()]) expect(labels(markup)).not.toContain("Deny");
+  });
+
+  test("a request from a notification is looked up before it is called closed", () => {
+    for (const found of [{}, { approval: mockApproval }]) {
+      const markup = show(undefined, undefined, found);
+      expect(text(markup)).toContain("Loading");
+      expect(text(markup)).not.toContain("no longer waiting");
+      expect(labels(markup)).not.toContain("Open the chat");
+    }
+    const resolution = { decision: "deny", by: "phone", at: 1 } as const;
+    const closed = { ...mockApproval, status: "resolved", resolution } as const;
+    const markup = show(undefined, undefined, { approval: closed });
+    expect(text(markup)).toContain("This was denied");
+    expect(labels(markup)).toContain("Open the chat");
+    const failed = show(undefined, undefined, { problem: "Can't reach your Mac." });
+    expect(text(failed)).toContain("Can't reach your Mac.");
+    expect(labels(html(<ApprovalScreen id="a_1" />))).toContain("Close");
   });
 
   test("a question that needs a choice gets one, or no answer", () => {

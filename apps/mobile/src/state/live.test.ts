@@ -61,6 +61,7 @@ function start(
   const replies = {
     resolve: async (): Promise<Response> =>
       Response.json({ approval: approval("a_1", { status: "resolved" }) }),
+    approval: async (): Promise<Response> => Response.json({ approval: approval("a_1") }),
     me: () => Response.json({}),
     messages: async (): Promise<Response> => Response.json({ status: "sent" }),
     stop: async (): Promise<Response> => Response.json({ clearedQueue: [] }),
@@ -113,6 +114,7 @@ function start(
           if (path === "/v1/sessions") return replies.sessions();
           if (path.endsWith("/messages")) return replies.messages();
           if (path.endsWith("/stop")) return replies.stop();
+          if (path === "/v1/approvals/a_1") return replies.approval();
           if (path.endsWith("/resolve")) return replies.resolve();
           return replies.items(path);
         },
@@ -823,6 +825,16 @@ describe("what is always allowed", () => {
     await lonely.live.removeRule("r_1");
     expect([lonely.calls, lonely.now().rules]).toEqual([[], null]);
   });
+});
+
+test("a request can be looked up, or it says why not", async () => {
+  const { live, load, replies, calls } = start();
+  expect(await live.findApproval("a_1")).toEqual({});
+  await load();
+  expect(await live.findApproval("a_1")).toEqual({ approval: approval("a_1") });
+  expect(calls.at(-1)?.path).toBe("/v1/approvals/a_1");
+  replies.approval = async () => refusal("not_found", "This is no longer available.", 404);
+  expect(await live.findApproval("a_1")).toEqual({ problem: "This is no longer available." });
 });
 
 describe("notifications", () => {

@@ -14,6 +14,9 @@ const SHEET = {
   contentStyle: { backgroundColor: "transparent" },
 } as const;
 
+/** So that the inbox lies under whatever a notification opens, and going back leads there. */
+export const unstable_settings = { initialRouteName: "index" };
+
 export default function RootLayout() {
   useEffect(() => followApp(live, AppState), []);
   return (

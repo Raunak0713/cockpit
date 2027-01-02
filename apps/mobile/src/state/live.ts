@@ -1,5 +1,6 @@
 // What the screens show about the Mac, and what they can do there. Spec: PLAN.md M2-05 and M2-06.
 import {
+  type Approval,
   type ApprovalResponse,
   isApproval,
   isFoldersResponse,
@@ -70,6 +71,12 @@ export interface Notifications {
   problem?: string;
   /** The last thing was a test, and it was handed over. */
   wasSent?: boolean;
+}
+
+/** What the Mac said about one request, or why it said nothing. */
+export interface Found {
+  approval?: Approval;
+  problem?: string;
 }
 
 /** An answer that was given here. It goes away once the daemon confirms that the request is closed. */
@@ -366,6 +373,18 @@ export class Live {
       this.forms.delete(id);
     } catch (error) {
       if (this.link === link) this.note(id, { isSending: false, problem: problemOf(error) });
+    }
+  }
+
+  /** Asks the Mac about a request that isn't waiting here, such as one from a notification. */
+  async findApproval(id: string): Promise<Found> {
+    const { link } = this;
+    if (!link) return {};
+    try {
+      const path = `/v1/approvals/${encodeURIComponent(id)}`;
+      return { approval: (await link.api.get(path, isApprovalResponse)).approval };
+    } catch (error) {
+      return { problem: problemOf(error) };
     }
   }
 
