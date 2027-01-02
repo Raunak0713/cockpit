@@ -95,7 +95,7 @@ const FOLLOWING = /^Following Cockpit/;
 const ALLOW = /cockpitd allow (\S+)/;
 
 describe("without a daemon", () => {
-  test.each(["status", "stop", "sessions", "tail", "audit", "allow a_1"])(
+  test.each(["status", "stop", "sessions", "tail", "audit", "allow a_1", "devices"])(
     "%s says that it is not running",
     async (command) => {
       const { code, out, err } = await terminal().run(...command.split(" "));
@@ -123,6 +123,10 @@ describe("without a daemon", () => {
     [["send", "s_1"], "send <session> <text>"],
     [["allow"], "allow <approval>"],
     [["deny"], "deny <approval> [reason]"],
+    [["devices", "remove"], "devices [remove <id>]"],
+    [["devices", "remove", "d_1", "d_2"], "devices [remove <id>]"],
+    [["devices", "list", "d_1"], "devices [remove <id>]"],
+    [["devices", "d_1"], "devices [remove <id>]"],
   ])("%p tells what is missing", async (args, usage) => {
     expect(await terminal().run(...args)).toEqual({
       ...{ code: 2, out: "", err: `Usage: cockpitd ${usage}` },

@@ -6,6 +6,7 @@ import {
   type Approval,
   type ApprovalResponse,
   type AuditResponse,
+  type DevicesResponse,
   isApiErrorBody,
   isInboxSnapshot,
   isServerFrame,
@@ -67,7 +68,7 @@ class Client {
     readonly token: string,
   ) {}
 
-  async call<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  async call<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
     const response = await fetch(`${this.base}${path}`, {
       method,
       headers: { Authorization: `Bearer ${this.token}` },
@@ -250,6 +251,31 @@ async function pair({ env, out, ask }: CliIo): Promise<number> {
   });
 }
 
+/** In this Mac's time, such as `2027-01-02 09:30`. */
+const localTime = (at: number): string =>
+  new Date(at).toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
+
+async function devices({ env, out }: CliIo, [action = "list", id, ...rest]: string[]) {
+  const isList = action === "list" && id === undefined;
+  const isRemove = action === "remove" && id !== undefined && rest.length === 0;
+  if (!isList && !isRemove) throw new UsageError("Usage: cockpitd devices [remove <id>]");
+  const client = connect(env);
+  const phones = (await client.call<DevicesResponse>("GET", "/v1/devices")).devices;
+  if (isRemove) {
+    const phone = phones.find((one) => one.id === id);
+    if (!phone) throw new CliError("No paired phone has that ID. See: bun run cockpitd devices");
+    await client.call("DELETE", `/v1/devices/${encodeURIComponent(phone.id)}`);
+    out(visible(`Removed "${phone.name}". It has to pair again to come back.`));
+    return 0;
+  }
+  if (phones.length === 0) out("No phones are paired.");
+  for (const { id, name, createdAt, lastSeenAt } of phones) {
+    const seen = lastSeenAt === undefined ? "never used" : `last used ${localTime(lastSeenAt)}`;
+    out(visible(`${id}  ${name}  paired ${localTime(createdAt)}, ${seen}`));
+  }
+  return 0;
+}
+
 interface Command {
   usage: string;
   help: string;
@@ -317,6 +343,10 @@ const COMMANDS: Record<string, Command> = {
       ),
   },
   pair: { usage: "pair", help: "Connect a phone", needs: 0, run: pair },
+  devices: {
+    ...{ usage: "devices [remove <id>]", help: "List paired phones, or remove one", needs: 0 },
+    run: devices,
+  },
   tail: { usage: "tail", help: "Follow what happens", needs: 0, run: tail },
   audit: {
     ...{ usage: "audit [count]", help: "Show the latest decisions", needs: 0 },

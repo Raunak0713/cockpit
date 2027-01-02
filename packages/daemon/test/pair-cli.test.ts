@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { PairExchangeResponse } from "@cockpit/protocol";
 import { runCli } from "../src/cli.ts";
 import { type Daemon, type Env, startDaemon } from "../src/daemon.ts";
 import { type PairIo, pairPhone } from "../src/pair-cli.ts";
@@ -45,7 +46,17 @@ async function start(names: string[]) {
     });
     return { code, lines, questions, phone: await phone };
   };
-  return { env, pair };
+  const run = async (...args: string[]) => {
+    const lines: string[] = [];
+    const print = (line: string) => void lines.push(line);
+    const code = await runCli(args, { env, out: print, err: print });
+    return { code, lines };
+  };
+  const visit = async (token: string) => {
+    const headers = { Authorization: `Bearer ${token}` };
+    return (await fetch(`http://127.0.0.1:${daemon.port}/v1/me`, { headers })).status;
+  };
+  return { env, pair, run, visit };
 }
 
 describe("cockpitd pair", () => {
@@ -122,6 +133,39 @@ describe("cockpitd pair", () => {
       "",
       "Waiting for your phone. Press Ctrl+C to end.",
     ]);
+  });
+});
+
+describe("cockpitd devices", () => {
+  test("lists the paired phones, and removes only the one that is named", async () => {
+    const { pair, run, visit } = await start(["my-mac.example.ts.net"]);
+    expect(await run("devices")).toEqual({ code: 0, lines: ["No phones are paired."] });
+    const logins: PairExchangeResponse[] = [];
+    for (const name of ["Old iPhone", "x\u001b[2J"]) {
+      logins.push((await (await pair(name, "y")).phone?.json()) as PairExchangeResponse);
+    }
+    const [old, mine] = logins;
+    if (!old || !mine) throw new Error("both phones should be paired");
+    expect(await visit(old.deviceToken)).toBe(200);
+
+    const time = "\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d";
+    const mineRow = expect.stringMatching(
+      new RegExp(`^${mine.device.id}  x\\\\u\\{1b\\}\\[2J  paired ${time}, never used$`),
+    );
+    const oldRow = expect.stringMatching(
+      new RegExp(`^${old.device.id}  Old iPhone  paired ${time}, last used ${time}$`),
+    );
+    expect(await run("devices")).toEqual({ code: 0, lines: [mineRow, oldRow] });
+
+    expect(await run("devices", "remove", old.device.id)).toEqual({
+      ...{ code: 0, lines: ['Removed "Old iPhone". It has to pair again to come back.'] },
+    });
+    expect(await run("devices", "list")).toEqual({ code: 0, lines: [mineRow] });
+    expect(await visit(old.deviceToken)).toBe(401);
+    expect(await visit(mine.deviceToken)).toBe(200);
+    expect(await run("devices", "remove", old.device.id)).toEqual({
+      ...{ code: 1, lines: ["No paired phone has that ID. See: bun run cockpitd devices"] },
+    });
   });
 });
 
