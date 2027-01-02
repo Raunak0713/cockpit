@@ -276,6 +276,9 @@ describe("tool summary", () => {
     });
     expect(toolSummary({ ...item, status: "streaming" }).meta).toBe("");
     expect(toolSummary({ ...item, durationMs: undefined }).meta).toBe("");
+    // Nobody needs to know that it took 24 milliseconds.
+    expect(toolSummary({ ...item, durationMs: 999 }).meta).toBe("");
+    expect(toolSummary({ ...item, durationMs: 1_000 }).meta).toBe("1s");
   });
 
   test("failure wins over time, from the item or from the tool", () => {

@@ -4,8 +4,8 @@ import { Text } from "react-native";
 import { palette } from "../theme/tokens.ts";
 import { typography } from "./colors.ts";
 import { MessageBubble } from "./MessageBubble.tsx";
+import { Step } from "./Step.tsx";
 import { ThinkingDisclosure } from "./ThinkingDisclosure.tsx";
-import { ToolCard } from "./ToolCard.tsx";
 
 function Problem({ text }: { text: string }) {
   const color = palette("dark")["danger.fg"];
@@ -38,10 +38,16 @@ export const TimelineEntry = memo(function TimelineEntry({
         />
       );
     case "thinking":
-      return <ThinkingDisclosure text={text} durationMs={item.durationMs} />;
+      return (
+        <ThinkingDisclosure
+          text={text}
+          durationMs={item.durationMs}
+          streaming={status === "streaming"}
+        />
+      );
     case "tool_call":
     case "diff":
-      return <ToolCard item={item} />;
+      return <Step item={item} />;
     case "error":
       return <Problem text={text || notice?.text || "Something went wrong"} />;
     case "notice":

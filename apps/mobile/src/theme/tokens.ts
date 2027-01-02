@@ -61,6 +61,7 @@ export interface DesignTokens {
     | "heading"
     | "body"
     | "bodyStrong"
+    | "step"
     | "caption"
     | "chip"
     | "button"
@@ -152,6 +153,7 @@ export const tokens: DesignTokens = {
     heading: { size: 18, line: 24, weight: "700", tracking: -0.3 },
     body: { size: 16, line: 24, weight: "400", tracking: -0.1 },
     bodyStrong: { size: 16, line: 22, weight: "600", tracking: -0.2 },
+    step: { size: 15, line: 20, weight: "400", tracking: -0.1 },
     caption: { size: 13.5, line: 18, weight: "400", tracking: 0 },
     chip: { size: 12, line: 16, weight: "500", tracking: 0, family: "mono" },
     button: { size: 16, line: 20, weight: "700", tracking: -0.1 },

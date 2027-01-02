@@ -25,10 +25,35 @@ export function FileChanges({ files, mode = "dark" }: { files: File[]; mode?: "d
 
 function FileChange({ file, mode }: { file: File; mode: "dark" | "light" }) {
   const colors = palette(mode);
-  const [showsAll, setShowsAll] = useState(false);
   const { path, additions = 0, deletions = 0, diff } = file;
-  const all = diff ? diffBlocks(diff) : [];
-  const count = countLines(all);
+  const blocks = diff ? diffBlocks(diff) : [];
+  return (
+    <View style={styles.file}>
+      <Text selectable style={[typography("codeSmall"), { color: colors["text.primary"] }]}>
+        {`${reveal(path)} (+${additions} −${deletions})`}
+      </Text>
+      {countLines(blocks) > 0 ? (
+        <DiffLines blocks={blocks} background={colors["bg.canvas"]} mode={mode} />
+      ) : (
+        <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
+          The agent didn't say which lines change
+        </Text>
+      )}
+    </View>
+  );
+}
+
+export interface DiffLinesProps {
+  blocks: DiffBlock[];
+  background: string;
+  mode?: "dark" | "light";
+}
+
+/** Changed lines, with their signs and colours. */
+export function DiffLines({ blocks, background, mode = "dark" }: DiffLinesProps) {
+  const colors = palette(mode);
+  const [showsAll, setShowsAll] = useState(false);
+  const count = countLines(blocks);
   const isCut = !showsAll && count > SHOWN_LINES;
   const look: Record<DiffBlock["type"], { color: string; backgroundColor?: string }> = {
     add: { color: colors["diff.add.fg"], backgroundColor: colors["diff.add.bg"] },
@@ -38,28 +63,19 @@ function FileChange({ file, mode }: { file: File; mode: "dark" | "light" }) {
   };
   return (
     <View style={styles.file}>
-      <Text selectable style={[typography("codeSmall"), { color: colors["text.primary"] }]}>
-        {`${reveal(path)} (+${additions} −${deletions})`}
-      </Text>
-      {count > 0 ? (
-        <View style={[styles.lines, { backgroundColor: colors["bg.canvas"] }]}>
-          {(isCut ? firstLines(all, SHOWN_LINES) : all).map(({ type, lines }, n) => (
-            <Text
-              // biome-ignore lint/suspicious/noArrayIndexKey: the lines of a request never change
-              key={n}
-              selectable
-              accessibilityLabel={`${SPOKEN[type]} ${lines.join("\n")}`.trim()}
-              style={[typography("codeSmall"), styles.block, look[type]]}
-            >
-              {lines.map((line) => SIGN[type] + line).join("\n")}
-            </Text>
-          ))}
-        </View>
-      ) : (
-        <Text style={[typography("caption"), { color: colors["text.tertiary"] }]}>
-          The agent didn't say which lines change
-        </Text>
-      )}
+      <View style={[styles.lines, { backgroundColor: background }]}>
+        {(isCut ? firstLines(blocks, SHOWN_LINES) : blocks).map(({ type, lines }, n) => (
+          <Text
+            // biome-ignore lint/suspicious/noArrayIndexKey: the lines of a change stay in order
+            key={n}
+            selectable
+            accessibilityLabel={`${SPOKEN[type]} ${lines.join("\n")}`.trim()}
+            style={[typography("codeSmall"), styles.block, look[type]]}
+          >
+            {lines.map((line) => SIGN[type] + line).join("\n")}
+          </Text>
+        ))}
+      </View>
       {isCut ? (
         <Button label={`Show all ${count} lines`} onPress={() => setShowsAll(true)} mode={mode} />
       ) : null}

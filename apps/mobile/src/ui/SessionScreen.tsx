@@ -1,6 +1,6 @@
 import type { Approval, ResolveApprovalInput, Session, TimelineItem } from "@cockpit/protocol";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ScrollViewInstance } from "react-native";
 import {
   Keyboard,
@@ -18,6 +18,7 @@ import type { Answer, Reading, Switch } from "../state/live.ts";
 import { asPicked } from "../state/new-chat.ts";
 import type { OutMessage } from "../state/outbox.ts";
 import { pendingApprovalForSession } from "../state/reducer.ts";
+import { isStep, joinEdits } from "../state/timeline.ts";
 import { palette, tokens } from "../theme/tokens.ts";
 import { ActivityBars } from "./ActivityBars.tsx";
 import { AgentBadge } from "./AgentBadge.tsx";
@@ -50,6 +51,7 @@ const AWAY_PX = 80;
 const OLDER_PX = 600;
 
 const colors = palette("dark");
+const NO_ITEMS: TimelineItem[] = [];
 
 export function SessionScreen({ id }: { id: string }) {
   const router = useRouter();
@@ -138,7 +140,7 @@ export function SessionView({ session, hasLoaded, ...rest }: SessionViewProps) {
 
 function Conversation({
   session,
-  items: all = [],
+  items: all = NO_ITEMS,
   outbox,
   reading,
   approval,
@@ -150,7 +152,7 @@ function Conversation({
   draft,
   ...on
 }: ConversationProps) {
-  const items = all.filter(isShown);
+  const items = useMemo(() => joinEdits(all.filter(isShown)), [all]);
   const insets = useScreenInsets();
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [inputFocused, setInputFocused] = useState(false);
@@ -306,7 +308,7 @@ function Conversation({
             </View>
           ))}
           {[...items].reverse().map((item) => (
-            <View key={item.id} style={[styles.entry, styles.flip]}>
+            <View key={item.id} style={[isStep(item) ? null : styles.entry, styles.flip]}>
               <TimelineEntry agent={session.agent} item={item} />
             </View>
           ))}

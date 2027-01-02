@@ -1,3 +1,5 @@
+import type { DiffHunk } from "@cockpit/protocol";
+
 export interface DiffBlock {
   type: "add" | "del" | "ctx" | "place";
   /** Without the signs in front of the lines. */
@@ -51,3 +53,17 @@ export function firstLines(blocks: DiffBlock[], count: number): DiffBlock[] {
 
 export const countLines = (blocks: DiffBlock[]): number =>
   blocks.reduce((sum, { lines }) => sum + lines.length, 0);
+
+/** The same for changes that come as single lines. */
+export function hunkBlocks(hunks: DiffHunk[]): DiffBlock[] {
+  return hunks.flatMap(({ newStart, lines }) => {
+    const place: DiffBlock = { type: "place", lines: [`Line ${newStart}`] };
+    const blocks: DiffBlock[] = [];
+    for (const { type, text } of lines) {
+      const last = blocks.at(-1);
+      if (last?.type === type) last.lines.push(reveal(text));
+      else blocks.push({ type, lines: [reveal(text)] });
+    }
+    return hunks.length > 1 ? [place, ...blocks] : blocks;
+  });
+}

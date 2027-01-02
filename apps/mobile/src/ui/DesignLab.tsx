@@ -15,8 +15,8 @@ import { SectionHeader } from "./SectionHeader.tsx";
 import { SessionRow } from "./SessionRow.tsx";
 import { SessionRowSkeleton } from "./Skeleton.tsx";
 import { StatusChip } from "./StatusChip.tsx";
+import { Step } from "./Step.tsx";
 import { ThinkingDisclosure } from "./ThinkingDisclosure.tsx";
-import { ToolCard } from "./ToolCard.tsx";
 
 const SAMPLE_SESSION: Session = {
   id: "s_demo",
@@ -237,7 +237,7 @@ export function DesignLab() {
           durationMs={6000}
           mode={theme}
         />
-        <ToolCard item={SAMPLE_TOOL} mode={theme} />
+        <Step item={SAMPLE_TOOL} mode={theme} />
         <CodeBlock mode={theme} code={"bun run migrate\nbun test --bail"} />
 
         <SectionHeader label="Message box" mode={theme} />

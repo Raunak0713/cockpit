@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import type { DiffHunk } from "@cockpit/protocol";
 import * as fc from "fast-check";
-import { countLines, diffBlocks, firstLines, reveal } from "./diff.ts";
+import { countLines, diffBlocks, firstLines, hunkBlocks, reveal } from "./diff.ts";
 
 const PATCH = `diff --git a/a.ts b/a.ts
 index 1..2 100644
@@ -68,4 +69,22 @@ test("hidden characters are spelled out, and ordinary text stays", () => {
   expect(reveal("a\tb\nünï 漢字")).toBe("a\tb\nünï 漢字");
   expect(reveal("x\u202egpj\u200b\r\u001b")).toBe("x\\u{202e}gpj\\u{200b}\\u{d}\\u{1b}");
   expect(diffBlocks("@@ -1 +1 @@\n+a\u202eb")[1]?.lines).toEqual(["a\\u{202e}b"]);
+});
+
+test("single lines become blocks, and several places say where they are", () => {
+  const hunk = (newStart: number, ...lines: DiffHunk["lines"]): DiffHunk => ({
+    ...{ oldStart: 1, oldLines: 1, newLines: 1, newStart, lines },
+  });
+  const first = hunk(1, { type: "add", text: "a" }, { type: "add", text: "b\u202e" });
+  const added = { type: "add" as const, lines: ["a", "b\\u{202e}"] };
+  expect(hunkBlocks([first])).toEqual([added]);
+  expect(
+    hunkBlocks([first, hunk(9, { type: "del", text: "c" }, { type: "ctx", text: "d" })]),
+  ).toEqual([
+    { type: "place", lines: ["Line 1"] },
+    added,
+    { type: "place", lines: ["Line 9"] },
+    { type: "del", lines: ["c"] },
+    { type: "ctx", lines: ["d"] },
+  ]);
 });

@@ -160,7 +160,7 @@ export function chatContext({ title, repo, cwd, contextPct }: Session): string {
 export interface ToolSummary {
   title: string;
   detail?: string;
-  /** Right edge: how long it took, or that it failed. */
+  /** Right edge: that it failed, or how long it took if it took long. */
   meta: string;
   failed: boolean;
   /** It ran to its end and worked. */
@@ -180,7 +180,8 @@ export function toolSummary(item: TimelineItem): ToolSummary {
   const { outcome, isError } = item.tool ?? {};
   const failed = !outcome && (item.status === "error" || isError === true);
   const isBusy = item.status === "streaming";
-  const time = typeof item.durationMs === "number" ? formatDuration(item.durationMs) : "";
+  // Below a second it says nothing that helps.
+  const time = (item.durationMs ?? 0) >= 1000 ? formatDuration(item.durationMs ?? 0) : "";
   return {
     title: item.tool?.title ?? changeTitle(item.diff),
     // The file list below a diff already says what the subtitle would.

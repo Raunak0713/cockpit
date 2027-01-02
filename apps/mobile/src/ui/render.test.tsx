@@ -79,10 +79,10 @@ const { RulesScreen, RulesView } = await import("./RulesScreen.tsx");
 const { PairScreen, PairStepView } = await import("./PairScreen.tsx");
 const { SessionRow } = await import("./SessionRow.tsx");
 const { SessionScreen, SessionView } = await import("./SessionScreen.tsx");
+const { Step } = await import("./Step.tsx");
 const { StatusChip } = await import("./StatusChip.tsx");
 const { TimelineEntry } = await import("./TimelineEntry.tsx");
 const { ThinkingDisclosure } = await import("./ThinkingDisclosure.tsx");
-const { ToolCard } = await import("./ToolCard.tsx");
 
 const html = (element: ReactElement): string => renderToStaticMarkup(element);
 const labels = (markup: string): string[] =>
@@ -483,7 +483,7 @@ describe("session parts", () => {
     }
   });
 
-  test("a tool step shows its result, and a failure shows all of it", () => {
+  test("a step is one line until you open it, and a failure shows its output at once", () => {
     const item: TimelineItem = {
       id: "i",
       sessionId: "s",
@@ -494,13 +494,60 @@ describe("session parts", () => {
       durationMs: 1_200,
       tool: { callId: "c", name: "test", title: "Ran bun test", resultPreview: "12 passed" },
     };
-    expect(text(html(<ToolCard item={item} />))).toContain("Ran bun test|1.2s|12 passed");
-    expect(text(html(<ToolCard item={{ ...item, status: "error" }} />))).toContain("Failed");
-    expect(text(html(<ToolCard item={{ ...item, status: "streaming" }} />))).not.toContain("1.2s");
-    const tool = { ...item.tool, callId: "c", name: "edit", title: "a.ts" };
-    const denied = { ...tool, resultPreview: "Denied", outcome: "denied" } as const;
-    // Said once, next to the title.
-    expect(text(html(<ToolCard item={{ ...item, tool: denied }} />))).toBe("|a.ts|Denied|");
+    const step = (extra: Partial<TimelineItem> = {}, startsOpen = false) =>
+      html(<Step item={{ ...item, ...extra }} startsOpen={startsOpen} />);
+    expect(text(step())).toBe("|Ran bun test|1.2s|");
+    expect(labels(step())).toEqual(["Ran bun test, 1.2s, show all of it"]);
+    expect(text(step({}, true))).toBe("|Ran bun test|1.2s|12 passed|");
+    expect(labels(step({}, true))).toEqual(["Ran bun test, 1.2s, show less"]);
+    const tool = { ...item.tool, callId: "c", name: "test", title: "Ran bun test" };
+    const long = { ...tool, output: "1 passed\n12 passed\n", subtitle: "--bail", truncated: true };
+    expect(text(step({ tool: long }, true))).toBe(
+      "|Ran bun test|1.2s|--bail|1 passed\n12 passed|Only a part of the output was kept.|",
+    );
+    expect(text(step({ status: "error" }))).toBe("|Ran bun test|Failed|12 passed|");
+    expect(text(step({ status: "streaming" }))).not.toContain("1.2s");
+    const denied = { ...tool, title: "a.ts", resultPreview: "Denied", outcome: "denied" } as const;
+    // Said once, next to the title, and there is nothing to open.
+    expect(text(step({ tool: denied }))).toBe("|a.ts|Denied|");
+    expect(labels(step({ tool: denied }))).toEqual(["a.ts, Denied"]);
+  });
+
+  test("an edit shows how much changed, and its lines once it is open", () => {
+    const lines = [
+      { type: "del", text: "Hi" },
+      { type: "add", text: "Hello" },
+    ] as const;
+    const hunks = [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: [...lines] }];
+    const file = { path: "src/a.ts", additions: 1, deletions: 1, hunks };
+    const item: TimelineItem = {
+      ...{ id: "i", sessionId: "s", seq: 1, kind: "tool_call", createdAt: 1, status: "done" },
+      tool: { callId: "c", name: "edit", title: "Edit src/a.ts", resultPreview: "Replaced 1" },
+      diff: { files: [file] },
+    };
+    const step = (files = [file], startsOpen = false) =>
+      html(<Step item={{ ...item, diff: { files } }} startsOpen={startsOpen} />);
+    expect(text(step())).toBe("|Edit src/a.ts|+1|−1|");
+    expect(labels(step())).toEqual(["Edit src/a.ts, 1 added, 1 removed, show all of it"]);
+    expect(text(step([file], true))).toBe("|Edit src/a.ts|+1|−1|− Hi|+ Hello|");
+    const both = labels(step([file, { ...file, path: "b.ts" }]));
+    expect(both).toContain("src/a.ts, 1 added, 1 removed");
+    expect(both).toContain("b.ts, 1 added, 1 removed");
+    // Without the lines there is nothing to open.
+    expect(labels(step([{ ...file, hunks: [] }]))).toEqual(["Edit src/a.ts, 1 added, 1 removed"]);
+  });
+
+  test("regression: an edit in a chat is not told twice", () => {
+    const base = { sessionId: "s_pi_migrate", createdAt: 1, status: "done" } as const;
+    const tool = { callId: "c", name: "edit", title: "Write billi.txt" } as const;
+    const files = [{ path: "billi.txt", additions: 2, deletions: 0 }];
+    const items: TimelineItem[] = [
+      { ...base, id: "i_1", seq: 1, kind: "tool_call", tool },
+      { ...base, id: "i_2", seq: 2, kind: "diff", diff: { files } },
+    ];
+    const seen = text(conversation("s_pi_migrate", { items }));
+    expect(seen).toContain("Write billi.txt|+2|");
+    expect(seen).not.toContain("Changed billi.txt");
   });
 
   test("a changed file leads with its name and hides empty counts", () => {
@@ -514,10 +561,11 @@ describe("session parts", () => {
   });
 
   test("thinking shows how long it took once it is known", () => {
-    expect(labels(html(<ThinkingDisclosure text="a" durationMs={6_000} />))).toContain(
-      "Thought for 6s",
-    );
-    expect(labels(html(<ThinkingDisclosure />))).toContain("Thinking");
+    const show = (props: Parameters<typeof ThinkingDisclosure>[0]) =>
+      labels(html(<ThinkingDisclosure {...props} />));
+    expect(show({ text: "a", durationMs: 6_000 })).toEqual(["Thought for 6s, show all of it"]);
+    expect(show({})).toEqual(["Thought"]);
+    expect(show({ streaming: true })).toEqual(["Thinking"]);
   });
 });
 
