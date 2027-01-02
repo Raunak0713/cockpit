@@ -149,10 +149,10 @@ async function startLong(extra?: Partial<PiAdapterOptions>) {
 }
 
 test("a model is only called free if its provider says so", () => {
-  const model = { provider: "hub", id: "big", name: "Big", reasoning: true };
-  const read = (extra: object) => readModel({ ...model, ...extra });
+  const model = { provider: "hub", id: "big", name: "Big" };
+  const read = (extra: object) => readModel({ ...model, ...extra }, ["low", "max"]);
   expect(read({ cost: { input: 0.3, output: 1.2 } })).toEqual({
-    ...{ id: "hub/big", name: "Big", provider: "hub", isFree: false, thinks: true },
+    ...{ id: "hub/big", name: "Big", provider: "hub", isFree: false, levels: ["low", "max"] },
     price: { input: 0.3, output: 1.2 },
   });
   for (const cost of [undefined, { input: 0, output: 0 }, { input: "1", output: 2 }]) {
@@ -321,15 +321,60 @@ describe("pi's own ways", () => {
   );
 
   test("lists the models of this pi", async () => {
-    const { models, thinkingLevels } = await makeAdapter().models();
+    const { models } = await makeAdapter().models();
     expect(models).toEqual([
       {
         ...{ id: "local/stand-in", name: "Stand-in", provider: "local" },
-        ...{ isFree: false, thinks: false },
+        ...{ isFree: false, levels: [] },
+      },
+      {
+        ...{ id: "local/thinker", name: "Thinker", provider: "local" },
+        ...{ isFree: false, levels: ["low", "high", "max"] },
       },
     ]);
-    expect(thinkingLevels.length).toBeGreaterThan(0);
     expect(await makeAdapter().history()).toEqual([]);
+  });
+
+  test("a chat changes its model and level, also after it was closed, and keeps them", async () => {
+    const { create, sessions, hub, send, settled } = start();
+    const { id } = await create();
+    const model = "local/thinker";
+    const changed = await sessions.setModel(id, { model, thinking: "max" });
+    expect(changed).toMatchObject({ model, modelDisplay: "Thinker", thinking: "max" });
+    await sessions.detach(id);
+    expect(await sessions.setModel(id, { thinking: "low" })).toMatchObject({
+      model,
+      thinking: "low",
+    });
+    await sessions.detach(id);
+    await send(id, "say hello");
+    await settled(id);
+    expect(hub.getSession(id)).toMatchObject({ model, thinking: "low", status: "idle" });
+    await expect(sessions.setModel(id, { model: "nobody/none" })).rejects.toThrow("pi said no");
+    expect(hub.getSession(id)).toMatchObject({ model, status: "idle" });
+  });
+
+  test("a model that can't be asked for its levels does not hide the others", async () => {
+    const list = ["a", "b"].map((id) => ({ provider: "hub", id, name: id, reasoning: true }));
+    const code = `
+      let now = "";
+      onCommand(({ id, type, modelId }) => {
+        if (type === "get_available_models") {
+          return say({ type: "response", id, success: true, data: { models: ${JSON.stringify(list)} } });
+        }
+        if (type === "set_model" && modelId === "a") {
+          return say({ type: "response", id, success: false, error: "No API key" });
+        }
+        if (type === "get_available_thinking_levels") {
+          return say({ type: "response", id, success: true, data: { levels: ["high", 1] } });
+        }
+        reply(id);
+      });`;
+    const { models } = await makeAdapter({}, { binary: pretendPi(folders.make(), code) }).models();
+    expect(models.map(({ id, levels }) => [id, levels])).toEqual([
+      ["hub/a", []],
+      ["hub/b", ["high"]],
+    ]);
   });
 
   test("health explains a pi that is missing or broken", async () => {

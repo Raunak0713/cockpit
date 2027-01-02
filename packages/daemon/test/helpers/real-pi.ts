@@ -80,7 +80,11 @@ export function startModel(replies: Reply[] | ((request: string) => Reply)) {
 export function piHome(root: string, modelUrl: string): Record<string, string> {
   const agent = join(root, "pi-agent");
   mkdirSync(agent, { recursive: true });
-  const models = [{ id: "stand-in", name: "Stand-in" }];
+  const thinkingLevelMap = { off: null, minimal: null, medium: null, max: "max" };
+  const models = [
+    { id: "stand-in", name: "Stand-in" },
+    { id: "thinker", name: "Thinker", reasoning: true, thinkingLevelMap },
+  ];
   const provider = { baseUrl: modelUrl, api: "openai-completions", apiKey: "none", models };
   writeFileSync(join(agent, "models.json"), JSON.stringify({ providers: { local: provider } }));
   return {

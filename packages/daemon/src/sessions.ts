@@ -14,6 +14,7 @@ import {
   type ResolveApprovalInput,
   type SendMessageInput,
   type Session,
+  type SetModelRequest,
 } from "@cockpit/protocol";
 import type { AdapterRegistry } from "./adapters/registry.ts";
 import type { AdapterSink, AgentEvent, AttachedSession, SendResult } from "./adapters/types.ts";
@@ -240,6 +241,20 @@ export class SessionManager {
     this.get(id);
     if (!this.hub.emit({ type: "session_patch", sessionId: id, patch: { approvalMode } })) {
       throw new CockpitError("internal", "This could not be saved.");
+    }
+    return this.get(id);
+  }
+
+  /** A closed session is opened first. What the agent made of it is in the result. */
+  async setModel(id: string, wanted: SetModelRequest): Promise<Session> {
+    const { model, thinking } = wanted;
+    this.get(id);
+    const entry = await this.open(id);
+    try {
+      const agent = await entry.ready;
+      await agent.configure({ ...(model ? { model } : {}), ...(thinking ? { thinking } : {}) });
+    } finally {
+      this.done(entry);
     }
     return this.get(id);
   }

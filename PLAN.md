@@ -1656,8 +1656,9 @@ use it for a few days before M4.
 - **Done when:** a double tap on Start creates one session.
 - **So far:** steps 1, 6 and 7 work, with pi only. Each model shows its provider and price. The model of
   the last chat in the folder is picked at first, or that of the last chat anywhere. A first chat has to
-  pick one, because most models cost money. Left: the context size, the thinking levels of each model,
-  and the other agents.
+  pick one, because most models cost money. Step 3 works too: pi only names the levels of the model in
+  use, so Cockpit lets a pi without a session use each one in turn and asks. That takes a few
+  milliseconds and saves nothing. Left: the context size and the other agents.
 
 ### M4-03 Resume and history
 

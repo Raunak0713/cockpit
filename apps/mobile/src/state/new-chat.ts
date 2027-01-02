@@ -8,9 +8,6 @@ export interface Choices {
   models: ModelChoice[];
 }
 
-export const THINKING = ["low", "medium", "high"] as const;
-export type Thinking = (typeof THINKING)[number];
-
 const newestFirst = (sessions: Session[]): Session[] =>
   [...sessions].sort((a, b) => b.updatedAt - a.updatedAt);
 
@@ -34,6 +31,12 @@ export function lastModel(
   return [...chats.filter(({ cwd }) => cwd === folder), ...chats].flatMap(
     ({ model = "" }) => known.get(model) ?? [],
   )[0];
+}
+
+/** What this model was last told. Nothing if it can't do that (any more), and then the Mac picks. */
+export function lastLevel({ id, levels }: ModelChoice, sessions: Session[]): string | undefined {
+  const used = newestFirst(sessions).find(({ model }) => model === id)?.thinking;
+  return levels.find((level) => level === used);
 }
 
 /** Free ones first. The rest stays in pi's order, which is by provider. */

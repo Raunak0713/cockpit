@@ -17,7 +17,6 @@ export type Disposition = SendMessageInput["disposition"];
 
 export interface ModelCatalog {
   models: ModelChoice[];
-  thinkingLevels: string[];
 }
 
 /** A session that the agent has on disk. */

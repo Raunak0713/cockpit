@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { ModelChoice } from "@cockpit/protocol";
 import { session } from "../../../../packages/daemon/test/helpers/samples.ts";
-import { lastModel, matches, priceText, sortFolders, sortModels } from "./new-chat.ts";
+import { lastLevel, lastModel, matches, priceText, sortFolders, sortModels } from "./new-chat.ts";
 
 const model = (id: string, extra: Partial<ModelChoice> = {}): ModelChoice => ({
-  ...{ id, name: id, provider: "hub", isFree: false, thinks: true },
+  ...{ id, name: id, provider: "hub", isFree: false, levels: ["low", "high"] },
   ...extra,
 });
 const chat = (updatedAt: number, cwd: string, used?: string) => ({
@@ -28,6 +28,17 @@ describe("what is offered first", () => {
     const elsewhere = [chat(1, "/a", "paid"), chat(2, "/b", "cheap")];
     expect(lastModel(models, elsewhere, "/a")?.id).toBe("paid");
     expect(lastModel(models, elsewhere, "/c")?.id).toBe("cheap");
+  });
+
+  test("the level that the model had last, if it still has it", () => {
+    const chats = [
+      { ...chat(1, "/a", "m"), thinking: "high" },
+      { ...chat(2, "/b", "m"), thinking: "low" },
+      { ...chat(3, "/b", "other"), thinking: "high" },
+    ];
+    expect(lastLevel(model("m"), chats)).toBe("low");
+    expect(lastLevel(model("m", { levels: ["max"] }), chats)).toBeUndefined();
+    expect(lastLevel(model("new"), chats)).toBeUndefined();
   });
 
   test("free models, and then the rest as they come", () => {

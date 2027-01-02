@@ -1,32 +1,24 @@
 import type { Session } from "@cockpit/protocol";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { live, useLive } from "../state/app-live.ts";
 import type { Answer, NewChat } from "../state/live.ts";
 import {
   type Choices,
+  lastLevel,
   lastModel,
   priceText,
   sortFolders,
   sortModels,
-  THINKING,
-  type Thinking,
 } from "../state/new-chat.ts";
-import { palette, tokens } from "../theme/tokens.ts";
+import { palette } from "../theme/tokens.ts";
 import { Button } from "./Button.tsx";
 import { ChoicePicker } from "./ChoicePicker.tsx";
 import { typography } from "./colors.ts";
 import { startLabel } from "./copy.ts";
 import { Icon } from "./Icon.tsx";
+import { LevelPicker } from "./LevelPicker.tsx";
 import { PressableScale } from "./PressableScale.tsx";
 import { SectionHeader } from "./SectionHeader.tsx";
 import { Skeleton } from "./Skeleton.tsx";
@@ -68,7 +60,7 @@ export function NewSessionView({ choices, starting, sessions, ...on }: NewSessio
   const colors = palette("dark");
   const [path, setPath] = useState<string>();
   const [modelId, setModelId] = useState<string>();
-  const [thinking, setThinking] = useState<Thinking>("high");
+  const [wanted, setLevel] = useState<string>();
 
   const chats = Object.values(sessions);
   const { folders = [], models = [], state = "loading", problem } = choices ?? {};
@@ -76,6 +68,7 @@ export function NewSessionView({ choices, starting, sessions, ...on }: NewSessio
   const isRecent = chats.some(({ cwd }) => cwd === sorted[0]?.path);
   const folder = sorted.find((each) => each.path === path) ?? (isRecent ? sorted[0] : undefined);
   const model = models.find(({ id }) => id === modelId) ?? lastModel(models, chats, folder?.path);
+  const level = model?.levels.find((each) => each === wanted) ?? (model && lastLevel(model, chats));
   const isSending = starting?.isSending === true;
   const missing =
     state !== "ready"
@@ -89,8 +82,7 @@ export function NewSessionView({ choices, starting, sessions, ...on }: NewSessio
 
   const start = () => {
     if (!folder || !model) return;
-    const level = model.thinks ? { thinking } : {};
-    on.onStart({ cwd: folder.path, model: model.id, ...level });
+    on.onStart({ cwd: folder.path, model: model.id, ...(level ? { thinking: level } : {}) });
   };
 
   return (
@@ -157,41 +149,10 @@ export function NewSessionView({ choices, starting, sessions, ...on }: NewSessio
           </>
         ) : null}
 
-        {model?.thinks ? (
+        {model && model.levels.length > 1 ? (
           <>
-            <SectionHeader label="Thinking" />
-            <View
-              accessibilityRole="radiogroup"
-              style={[styles.segments, { backgroundColor: colors["bg.surface"] }]}
-            >
-              {THINKING.map((level) => {
-                const selected = level === thinking;
-                const name = `${level.charAt(0).toUpperCase()}${level.slice(1)}`;
-                return (
-                  <Pressable
-                    key={level}
-                    accessibilityRole="radio"
-                    accessibilityLabel={`${name} thinking`}
-                    accessibilityState={{ checked: selected }}
-                    onPress={() => setThinking(level)}
-                    style={[
-                      styles.segment,
-                      { backgroundColor: selected ? colors["bg.surface3"] : "transparent" },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        typography("caption"),
-                        styles.strong,
-                        { color: selected ? colors["text.primary"] : colors["text.secondary"] },
-                      ]}
-                    >
-                      {name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <SectionHeader label="Effort" />
+            <LevelPicker levels={model.levels} selected={level} onSelect={setLevel} />
           </>
         ) : null}
       </ScrollView>
@@ -246,21 +207,6 @@ const styles = StyleSheet.create({
   },
   grow: {
     flex: 1,
-  },
-  strong: {
-    fontWeight: "600",
-  },
-  segments: {
-    flexDirection: "row",
-    borderRadius: tokens.radius.card,
-    padding: 3,
-  },
-  segment: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: tokens.radius.card - 3,
   },
   footer: {
     paddingHorizontal: 16,

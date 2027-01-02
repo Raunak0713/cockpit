@@ -21,7 +21,7 @@ import { Connection, type ConnectionStatus, type Line } from "../net/socket.ts";
 import { Sync } from "../net/sync.ts";
 import { type Schedule, withTimer } from "../util/schedule.ts";
 import type { Form } from "./answer-form.ts";
-import type { Choices, Thinking } from "./new-chat.ts";
+import type { Choices } from "./new-chat.ts";
 import {
   afterError,
   afterReply,
@@ -45,7 +45,7 @@ export const RESEND_MS = 5_000;
 export interface NewChat {
   cwd: string;
   model: string;
-  thinking?: Thinking;
+  thinking?: string;
 }
 
 /** The commands that are always allowed. */

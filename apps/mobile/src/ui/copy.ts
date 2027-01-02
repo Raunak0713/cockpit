@@ -216,3 +216,7 @@ export function startLabel(agent: AgentKind, repo: string): string {
 /** A run that simply ended needs no line of its own: the agent's last message says enough. */
 export const isShown = ({ kind, text = "Done", notice }: TimelineItem): boolean =>
   kind !== "turn_summary" || notice !== undefined || text !== "Done";
+
+/** A level is called what the agent calls it. */
+export const levelName = (level: string): string =>
+  `${level.charAt(0).toUpperCase()}${level.slice(1)}`;

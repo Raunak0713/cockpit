@@ -745,10 +745,13 @@ describe("screens", () => {
     ];
     const price = { input: 5, output: 25 };
     const models = [
-      { ...{ id: "a/big", name: "Big", provider: "a", isFree: false, thinks: true }, price },
-      { ...{ id: "hub/small", name: "Small", provider: "hub" }, isFree: true, thinks: false },
+      {
+        ...{ id: "a/big", name: "Big", provider: "a", isFree: false, levels: ["low", "max"] },
+        price,
+      },
+      { ...{ id: "hub/small", name: "Small", provider: "hub" }, isFree: true, levels: [] },
     ];
-    const last = { ...session, cwd: "/code/shop", model: "a/big" };
+    const last = { ...session, cwd: "/code/shop", model: "a/big", thinking: "max" };
     const form = (extra: Partial<NewSessionViewProps> = {}) =>
       html(
         <NewSessionView
@@ -774,7 +777,9 @@ describe("screens", () => {
       const markup = form();
       expect(labels(markup)).toContain("Change folder: shop");
       expect(labels(markup)).toContain("Change model: Big");
-      expect(labels(markup)).toContain("High thinking");
+      expect(labels(markup)).toEqual(expect.arrayContaining(["Low effort", "Max effort"]));
+      expect(labels(markup)).not.toContain("High effort");
+      expect(markup.split('aria-checked="true"').length - 1).toBe(1);
       expect(text(markup)).toContain("Big from a. $5 in, $25 out per million tokens");
       expect(text(markup)).toContain("Start pi in shop");
     });
@@ -784,15 +789,15 @@ describe("screens", () => {
       expect(text(first)).toContain("Pick a folder to start");
       expect(labels(first)).toContain("alpha, /code/alpha");
       expect(labels(first)).toContain("Small, hub · Free");
-      expect(labels(first)).not.toContain("High thinking");
+      expect(labels(first)).not.toContain("Max effort");
       const old = form({ sessions: { s: { ...last, model: "gone" } } });
       expect(text(old)).toContain("Pick a model to start");
     });
 
-    test("has no thinking choice for a model that can't", () => {
+    test("has no choice of effort for a model that can't", () => {
       const markup = form({ sessions: { s: { ...last, model: "hub/small" } } });
       expect(text(markup)).toContain("Small from hub. Free.");
-      expect(labels(markup)).not.toContain("High thinking");
+      expect(labels(markup)).not.toContain("Max effort");
     });
 
     test("says that it waits, and what went wrong", () => {

@@ -30,7 +30,7 @@ const title = (seq: number, to: string): DaemonEvent => ({
 });
 const RULE = { id: "r_1", agent: "pi", cwd: "/work/fruit", command: "bun test", createdAt: 1 };
 const FOLDER = { path: "/work/fruit", name: "fruit" };
-const MODEL = { id: "hub/free", name: "Free", provider: "hub", isFree: true, thinks: true };
+const MODEL = { id: "hub/free", name: "Free", provider: "hub", isFree: true, levels: ["low"] };
 const refusal = (code: string, message: string, status: number) =>
   Response.json({ error: { code, message } }, { status });
 

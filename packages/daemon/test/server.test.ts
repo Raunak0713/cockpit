@@ -563,3 +563,14 @@ test("auto edits are turned on and off for one chat, and that is written down", 
   const gone = await call("POST /v1/sessions/s_x/mode", { approvalMode: "auto_edits" });
   expectError(gone, "not_found");
 });
+
+test("the model and the level of one chat can change, and nonsense is refused", async () => {
+  const { call, create, hub } = start();
+  const { id } = await create();
+  const path = `POST /v1/sessions/${id}/model`;
+  const reply = await call(path, { model: "fake-large", thinking: "high" });
+  expect(reply.body).toMatchObject({ session: { id, model: "fake-large", thinking: "high" } });
+  expect(hub.getSession(id)).toMatchObject({ model: "fake-large", thinking: "high" });
+  expectError(await call(path, {}), "bad_request");
+  expectError(await call("POST /v1/sessions/s_x/model", { model: "a" }), "not_found");
+});

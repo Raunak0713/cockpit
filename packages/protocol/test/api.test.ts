@@ -14,6 +14,7 @@ import {
   isRulesResponse,
   isSendMessageResponse,
   isSessionResponse,
+  isSetModelRequest,
   isSetModeRequest,
   isStopResponse,
   MAX_DEVICE_NAME_CHARS,
@@ -211,12 +212,19 @@ describe("answers to a message and a stop", () => {
   });
 
   test("isModelsResponse takes models with or without a price", () => {
-    const model = { id: "hub/big", name: "Big", provider: "hub", isFree: false, thinks: true };
+    const model = { id: "hub/big", name: "Big", provider: "hub", isFree: false, levels: ["low"] };
     const price = { input: 0, output: 1.5 };
     const models = (...all: unknown[]) => isModelsResponse({ models: all });
     expect([models(), models(model, { ...model, price })]).toEqual([true, true]);
     const wrong = [
-      ...[{ id: "" }, { name: 1 }, { provider: "" }, { isFree: 1 }, { thinks: undefined }],
+      ...[
+        { id: "" },
+        { name: 1 },
+        { provider: "" },
+        { isFree: 1 },
+        { levels: undefined },
+        { levels: [1] },
+      ],
       ...[{ price: 1 }, { price: { input: 1 } }, { price: { input: -1, output: 1 } }],
       { price: { input: 1, output: "1" } },
     ];
@@ -251,6 +259,15 @@ describe("answers to a message and a stop", () => {
     }
     for (const bad of [null, {}, { approvalMode: "all" }])
       expect(isSetModeRequest(bad)).toBe(false);
+  });
+
+  test("isSetModelRequest takes a model, a level or both", () => {
+    for (const good of [{ model: "a/b" }, { thinking: "low" }, { model: "a/b", thinking: "low" }]) {
+      expect(isSetModelRequest(good)).toBe(true);
+    }
+    for (const bad of [null, {}, { model: "" }, { thinking: 1 }, { model: "a/b", thinking: "" }]) {
+      expect(isSetModelRequest(bad)).toBe(false);
+    }
   });
 
   test("isStopResponse takes a list of texts", () => {

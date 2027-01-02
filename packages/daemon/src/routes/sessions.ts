@@ -4,6 +4,7 @@ import {
   isCreateSessionInput,
   isRecord,
   isSendMessageInput,
+  isSetModelRequest,
   isSetModeRequest,
   type SendMessageResponse,
   type Session,
@@ -107,6 +108,16 @@ export const sessionRoutes: Route[] = [
       const action = `mode.${approvalMode}`;
       store.addAudit({ at: Date.now(), action, sessionId: id, deviceId: device.id });
       return { session };
+    },
+  },
+  {
+    method: "POST",
+    path: "/v1/sessions/:id/model",
+    handle: async ({ sessions, id, body }): Promise<SessionResponse> => {
+      if (!isSetModelRequest(body)) {
+        throw new CockpitError("bad_request", "Say which model or level to use.");
+      }
+      return { session: await sessions.setModel(id, body) };
     },
   },
   {

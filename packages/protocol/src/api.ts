@@ -111,6 +111,12 @@ export interface SetModeRequest {
   approvalMode: ApprovalMode;
 }
 
+/** `POST /v1/sessions/:id/model`. Changes what is given, for this session only. */
+export interface SetModelRequest {
+  model?: string;
+  thinking?: string;
+}
+
 /** `POST /v1/sessions/:id/stop`. The messages that were still queued, so the text isn't lost. */
 export interface StopResponse {
   clearedQueue: string[];
@@ -143,8 +149,8 @@ export interface ModelChoice {
   isFree: boolean;
   /** In dollars for a million tokens. */
   price?: { input: number; output: number };
-  /** Whether it can be told how much to think. */
-  thinks: boolean;
+  /** How much it can be told to think, in the words of the agent. Empty if that is not known. */
+  levels: string[];
 }
 
 /** `GET /v1/agents/:id/models` */
@@ -240,6 +246,12 @@ export function isSetModeRequest(v: unknown): v is SetModeRequest {
   return isRecord(v) && isApprovalMode(v.approvalMode);
 }
 
+export function isSetModelRequest(v: unknown): v is SetModelRequest {
+  if (!isRecord(v)) return false;
+  const given = [v.model, v.thinking].filter((each) => each !== undefined);
+  return given.length > 0 && given.every(isNonEmptyString);
+}
+
 export function isStopResponse(v: unknown): v is StopResponse {
   return isRecord(v) && Array.isArray(v.clearedQueue) && v.clearedQueue.every(isString);
 }
@@ -260,7 +272,8 @@ const isPrice = (v: unknown): boolean =>
 
 function isModelChoice(v: unknown): v is ModelChoice {
   if (!isRecord(v) || ![v.id, v.name, v.provider].every(isNonEmptyString)) return false;
-  return isBoolean(v.isFree) && isBoolean(v.thinks) && (v.price === undefined || isPrice(v.price));
+  if (!isBoolean(v.isFree) || !Array.isArray(v.levels)) return false;
+  return v.levels.every(isNonEmptyString) && (v.price === undefined || isPrice(v.price));
 }
 
 export function isModelsResponse(v: unknown): v is ModelsResponse {

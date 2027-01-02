@@ -67,14 +67,34 @@ const refused = (error: PiRefusedError) =>
   new CockpitError("agent_unavailable", `pi said no: ${error.message.slice(0, 300)}`);
 
 /** pi says 0 for a price that it doesn't know, so 0 alone does not mean free. */
-export function readModel({ provider, id, name, cost, reasoning }: PiRecord): ModelChoice {
+export function readModel(model: PiRecord, levels: string[] = []): ModelChoice {
+  const { provider, id, name, cost } = model;
   const { input, output } = isRecord(cost) ? cost : {};
   const isKnown = typeof input === "number" && typeof output === "number" && input + output > 0;
   return {
     ...{ id: `${provider}/${id}`, name: String(name || id), provider: String(provider) },
-    ...{ isFree: String(id).endsWith(":free"), thinks: reasoning === true },
+    ...{ isFree: String(id).endsWith(":free"), levels },
     ...(isKnown ? { price: { input, output } } : {}),
   };
+}
+
+/** pi only tells this about the model in use. Nothing is saved, so the person's own default stays. */
+async function levelsOf(
+  pi: PiConnection,
+  { provider, id, reasoning }: PiRecord,
+): Promise<string[]> {
+  if (reasoning !== true) return [];
+  try {
+    await pi.ask({ type: "set_model", provider: String(provider), modelId: String(id) });
+    const found = await pi.ask({ type: "get_available_thinking_levels" });
+    return isRecord(found) && Array.isArray(found.levels)
+      ? found.levels.filter((level) => typeof level === "string")
+      : [];
+  } catch (error) {
+    // One model without a login must not hide all the others.
+    if (error instanceof PiRefusedError) return [];
+    throw error;
+  }
 }
 
 class PiSession implements AttachedSession {
@@ -393,13 +413,11 @@ export class PiAdapter implements AgentAdapter {
     const { pi } = await this.connect({ cwd, args, onRecord: nothing, onLost: nothing });
     try {
       const found = await pi.ask({ type: "get_available_models" });
-      const levels = await pi.ask({ type: "get_available_thinking_levels" });
-      const models = isRecord(found) && Array.isArray(found.models) ? found.models : [];
-      const thinking = isRecord(levels) && Array.isArray(levels.levels) ? levels.levels : [];
-      return {
-        models: models.filter(isRecord).map(readModel),
-        thinkingLevels: thinking.map(String),
-      };
+      const list = isRecord(found) && Array.isArray(found.models) ? found.models : [];
+      const models: ModelChoice[] = [];
+      for (const model of list.filter(isRecord))
+        models.push(readModel(model, await levelsOf(pi, model)));
+      return { models };
     } finally {
       await pi.close();
     }
