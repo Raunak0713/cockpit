@@ -417,4 +417,16 @@ describe("one connection, without a network", () => {
     hub.emit({ type: "item_start", item: { ...news, id: "i_2" } });
     expect(hub.getSession("s_1")?.unread).toBe(true);
   });
+
+  test("somebody is watching while at least one phone has the app open", () => {
+    const { hub, sockets, connect } = setup();
+    const [one, two] = [connect("c_1"), connect("c_2")];
+    expect(hub.isWatched).toBe(false);
+    one.say({ type: "presence", foreground: true });
+    two.say({ type: "presence", foreground: true, sessionId: "s_1" });
+    one.say({ type: "presence", foreground: false });
+    expect(hub.isWatched).toBe(true);
+    sockets.handler.close?.(two.socket as never, 1006, "");
+    expect(hub.isWatched).toBe(false);
+  });
 });

@@ -102,6 +102,8 @@ export class Hub {
   private readonly live = new Map<string, TimelineItem>();
   /** Which session each connected phone has on screen. */
   private readonly onScreen = new Map<string, string>();
+  /** The connected phones that have the app open. */
+  private readonly inFront = new Set<string>();
 
   /** Text that waits to be joined, by session. */
   private readonly waiting = new Map<string, { text: TextEvent; cancel: () => void }>();
@@ -206,6 +208,17 @@ export class Hub {
     }
     this.onScreen.set(phone, sessionId);
     this.markRead(sessionId);
+  }
+
+  /** Call when a phone opens the app, leaves it or disconnects. */
+  setInFront(phone: string, isInFront: boolean): void {
+    if (isInFront) this.inFront.add(phone);
+    else this.inFront.delete(phone);
+  }
+
+  /** Whether somebody has the app open, so that they see what happens without being told. */
+  get isWatched(): boolean {
+    return this.inFront.size > 0;
   }
 
   markRead(sessionId: string): void {

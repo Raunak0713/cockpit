@@ -108,6 +108,7 @@ export class Sockets {
     else {
       const session = frame.foreground ? frame.sessionId : undefined;
       this.hub.setOnScreen(socket.data.id, session ?? null);
+      this.hub.setInFront(socket.data.id, frame.foreground);
     }
   }
 
@@ -191,6 +192,7 @@ export class Sockets {
   private forget(socket: Socket): void {
     this.open.delete(socket);
     this.hub.setOnScreen(socket.data.id, null);
+    this.hub.setInFront(socket.data.id, false);
   }
 }
 
