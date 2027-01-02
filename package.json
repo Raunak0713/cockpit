@@ -26,6 +26,7 @@
     "scrub:fixtures": "bun run scripts/scrub-fixtures.ts --write",
     "daemon": "bun run packages/daemon/src/main.ts start",
     "cockpitd": "bun run packages/daemon/src/main.ts",
+    "e2e": "bun run scripts/e2e-local.ts",
     "mobile": "bun run --cwd apps/mobile start"
   },
   "devDependencies": {

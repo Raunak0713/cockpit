@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cockpit gate. Fast by default; `--full` adds chaos/perf/live smoke.
+# Cockpit gate. Fast by default; `--full` adds e2e/chaos/perf/live smoke.
 # Rule (owner directive): no commit unless this exits 0. Never bypass the hook.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -38,6 +38,9 @@ step "build:check" "bun build daemon entry"
 bun run build:check
 
 if [ "$FULL" = "1" ]; then
+  step "e2e" "the whole daemon, start to finish"
+  bun run e2e
+
   if [ -d packages/daemon/test/chaos ]; then
     step "chaos" "resilience suite"
     bun test packages/daemon/test/chaos --bail

@@ -18,15 +18,28 @@ needs you. Local-first, private overlay only, exactly three agents.
 
 ## Status
 
-Early. The shared types, the daemon's utilities, the commit gate and the app's screens exist. The
-app still shows sample data: the daemon does not run yet and no agent is connected. Progress is
-tracked in [`PLAN.md`](./PLAN.md#25-progress-tracker).
+Early. The Mac daemon runs, with a fake agent for trying it out. The app still shows sample data: it
+is not connected to the daemon yet, and neither is a real agent. Progress is tracked in
+[`PLAN.md`](./PLAN.md#25-progress-tracker).
 
 ## Quick start
 
 ```sh
 bun install
 bun run gate          # every commit must pass this
+bun run e2e           # tries the whole daemon, start to finish
+```
+
+Try the daemon with the fake agent, which only writes to one small file:
+
+```sh
+mkdir -p /tmp/demo
+COCKPIT_FAKE_AGENT=1 bun run daemon
+
+# in a second terminal
+bun run cockpitd new pi /tmp/demo "run the tests"
+bun run cockpitd tail          # shows a question, and how to answer it
+bun run cockpitd stop
 ```
 
 _Mac daemon (`cockpitd`) + Expo mobile app are built milestone by milestone; see [`PLAN.md`](./PLAN.md)._

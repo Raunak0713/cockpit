@@ -2584,7 +2584,7 @@ Tick a task in the same commit that finishes it.
 - [x] M1-07 WebSocket
 - [x] M1-08 Startup, shutdown and crash recovery
 - [x] M1-09 Command line tool
-- [ ] M1-10 End-to-end script
+- [x] M1-10 End-to-end script
 
 **M2 The phone goes live**
 - [ ] M2-01 Prove the network path (your Mac and phone)
