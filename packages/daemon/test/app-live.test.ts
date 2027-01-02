@@ -38,6 +38,7 @@ test("the app shows a new session, answers and writes to it, and notices that it
   let answersGetLost = false;
   const live = new Live({
     vault: nothing,
+    askPerson: async () => ({ success: true }),
     api: (to) =>
       createApi(to, {
         fetch: async (address, init) => {

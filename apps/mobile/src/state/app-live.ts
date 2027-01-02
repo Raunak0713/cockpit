@@ -1,4 +1,5 @@
 import { randomUUID } from "expo-crypto";
+import { authenticateAsync } from "expo-local-authentication";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { createApi } from "../net/api.ts";
@@ -11,6 +12,8 @@ export const live = new Live({
   vault: keychain,
   api: (login) => createApi(login),
   openLine: (login) => openLine(login),
+  // Where Face ID is not possible, as in Expo Go, this asks for the passcode.
+  askPerson: (promptMessage) => authenticateAsync({ promptMessage }),
   // Hermes has no crypto of its own.
   newId: () => `cm_${randomUUID()}`,
 });

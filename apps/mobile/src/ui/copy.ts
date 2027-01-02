@@ -1,6 +1,7 @@
 import type { AgentKind, Approval, Session, TimelineItem } from "@cockpit/protocol";
 import type { ConnectionStatus } from "../net/socket.ts";
 import type { OutMessage } from "../state/outbox.ts";
+import { isHighRisk, type Risk, sortedRisks } from "../state/risk.ts";
 import { agentMeta } from "./colors.ts";
 
 /** A stray tap must not approve something, so Allow ignores taps this long after the sheet opens. */
@@ -67,7 +68,7 @@ export function inboxTop(
   return { title: "Connecting", detail: `Looking for ${macName}` };
 }
 
-export type Risk = Approval["risk"][number];
+export { isHighRisk, type Risk, sortedRisks };
 
 const RISK_TEXT: Record<Risk, string> = {
   runs_command: "Runs a command on your Mac",
@@ -78,29 +79,8 @@ const RISK_TEXT: Record<Risk, string> = {
   opaque: "Cockpit can't tell what this does",
 };
 
-/** Most serious first, so the line you read first is the one that matters. */
-const RISK_ORDER: Risk[] = [
-  "destructive",
-  "opaque",
-  "outside_repo",
-  "network",
-  "writes_files",
-  "runs_command",
-];
-
 export function riskText(risk: Risk): string {
   return RISK_TEXT[risk];
-}
-
-export function sortedRisks(approval: Pick<Approval, "risk" | "destructive">): Risk[] {
-  const risks = new Set(approval.risk);
-  if (approval.destructive) risks.add("destructive");
-  return RISK_ORDER.filter((risk) => risks.has(risk));
-}
-
-export function isHighRisk(approval: Pick<Approval, "risk" | "destructive">): boolean {
-  const risks = sortedRisks(approval);
-  return risks.includes("destructive") || risks.includes("opaque");
 }
 
 /** Some requests ask for a choice or a text, so a plain yes doesn't answer them. */

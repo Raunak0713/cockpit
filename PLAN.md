@@ -1363,7 +1363,8 @@ fake agent you control. No phone and no AI cost.
 - **Tests:** each kind, each closed state, double tap, and a failed request.
 - **Done when:** all fake scenarios can be answered from the phone.
 - **Status:** choices, texts, long texts and several questions can be answered, and tried with a simulated
-  phone. Still to do: time left, Face ID for risky requests, "1 more waiting" and vibration.
+  phone. Still to do: time left, "1 more waiting" and vibration. Expo Go can't use Face ID, so there it asks for the
+  passcode.
 
 ### M2-09 Component tests
 

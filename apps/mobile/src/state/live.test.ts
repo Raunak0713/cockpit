@@ -6,6 +6,7 @@ import { createApi } from "../net/api.ts";
 import { LOGIN_KEY, type Login, type Vault } from "../net/login.ts";
 import type { Line } from "../net/socket.ts";
 import { Live, PAGE_ITEMS, RESEND_MS, SHOW_EVERY_MS } from "./live.ts";
+import type { PersonResult } from "./person.ts";
 
 const agent = { available: true };
 const agents = { pi: agent, codex: agent, claude: agent };
@@ -20,8 +21,8 @@ const HELLO: ServerFrame = {
 const SNAPSHOT: InboxSnapshot = {
   ...{ daemonId: "d_1", seq: 10, agents, sessions: [session()], approvals: [approval("a_1")] },
 };
-const closed = (seq: number): DaemonEvent => ({
-  ...{ seq, type: "approval_resolved", approvalId: "a_1", sessionId: "s_1" },
+const closed = (seq: number, approvalId = "a_1"): DaemonEvent => ({
+  ...{ seq, type: "approval_resolved", approvalId, sessionId: "s_1" },
   resolution: { decision: "deny", by: "phone", at: 1 },
 });
 const title = (seq: number, to: string): DaemonEvent => ({
@@ -55,8 +56,14 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
     },
   };
   let ids = 0;
+  const asked: string[] = [];
+  const person = { says: async (): Promise<PersonResult> => ({ success: true }) };
   const live = new Live({
     vault,
+    askPerson: (question) => {
+      asked.push(question);
+      return person.says();
+    },
     newId: () => {
       ids += 1;
       return `cm_${ids}`;
@@ -106,7 +113,7 @@ function start(saved: Login | null = LOGIN, broken: Partial<Vault> = {}) {
     await settle();
   };
   const now = () => live.store.getState();
-  return { clock, kept, lines, line, calls, replies, live, say, settle, load, now };
+  return { asked, person, clock, kept, lines, line, calls, replies, live, say, settle, load, now };
 }
 
 describe("opening the app", () => {
@@ -550,6 +557,62 @@ describe("an answer", () => {
     fail(refusal("conflict", "Already answered.", 409));
     await sent;
     expect(now().answers).toEqual({});
+  });
+
+  describe("to a risky request", () => {
+    const risky = async () => {
+      const all = start();
+      await all.load();
+      all.say({
+        ...{ seq: 11, type: "approval_request" },
+        approval: approval("a_2", { title: "Delete it", risk: ["destructive"] }),
+      });
+      await all.settle();
+      all.calls.length = 0;
+      return all;
+    };
+
+    test("is sent once the phone knows who it is", async () => {
+      const { live, calls, asked } = await risky();
+      await live.answer("a_2", ONCE);
+      expect(asked).toEqual(['Allow "Delete it"?']);
+      expect(calls).toEqual([{ path: "/v1/approvals/a_2/resolve", body: ONCE }]);
+    });
+
+    test("is never sent when that fails, and can be given again", async () => {
+      const { live, calls, person, now } = await risky();
+      person.says = async () => ({ success: false, error: "user_cancel" });
+      await live.answer("a_2", ONCE);
+      expect(calls).toEqual([]);
+      expect(now().answers.a_2).toMatchObject({
+        ...{ isSending: false, problem: expect.stringContaining("Nothing was allowed") },
+      });
+      person.says = async () => ({ success: true });
+      await live.answer("a_2", ONCE);
+      expect(calls.length).toBe(1);
+    });
+
+    test("is not sent if the request was closed meanwhile", async () => {
+      const { live, calls, person, say, settle, now } = await risky();
+      let confirm = (_: PersonResult): void => undefined;
+      person.says = () =>
+        new Promise((resolve) => {
+          confirm = resolve;
+        });
+      const sent = live.answer("a_2", ONCE);
+      say(closed(12, "a_2"));
+      await settle();
+      confirm({ success: true });
+      await sent;
+      expect([calls, now().answers]).toEqual([[], {}]);
+    });
+
+    test("needs nothing to be denied, and neither does an ordinary one", async () => {
+      const { live, calls, asked } = await risky();
+      await live.answer("a_2", { decision: "deny" });
+      await live.answer("a_1", ONCE);
+      expect([asked, calls.length]).toEqual([[], 2]);
+    });
   });
 
   test("is not sent for an unknown request, or without a Mac", async () => {

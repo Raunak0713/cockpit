@@ -25,7 +25,9 @@ import {
   withCleared,
   withoutShown,
 } from "./outbox.ts";
+import { type AskPerson, checkPerson } from "./person.ts";
 import { type AppState, initialState } from "./reducer.ts";
+import { isHighRisk } from "./risk.ts";
 
 /** Changes that come in quick succession are shown together, about once per frame. */
 export const SHOW_EVERY_MS = 16;
@@ -72,6 +74,8 @@ export interface LiveOptions {
   openLine: (login: Login) => Line;
   /** For a message. No two may ever be the same. */
   newId: () => string;
+  /** Asks the phone for a face or the passcode. */
+  askPerson: AskPerson;
   schedule?: Schedule;
   random?: () => number;
 }
@@ -261,8 +265,15 @@ export class Live {
   async answer(id: string, input: ResolveApprovalInput): Promise<void> {
     const { link } = this;
     const { answers, app } = this.store.getState();
-    if (!link || answers[id]?.isSending || app.approvals[id]?.status !== "pending") return;
+    const approval = app.approvals[id];
+    if (!link || answers[id]?.isSending || approval?.status !== "pending") return;
     this.note(id, { isSending: true });
+    if (input.decision.startsWith("allow") && isHighRisk(approval)) {
+      const problem = await checkPerson(this.options.askPerson, approval.title);
+      const isOpen = this.store.getState().app.approvals[id]?.status === "pending";
+      if (this.link !== link || !isOpen) return;
+      if (problem) return this.note(id, { isSending: false, problem });
+    }
     try {
       const path = `/v1/approvals/${encodeURIComponent(id)}/resolve`;
       await link.api.post(path, input, isApprovalResponse);

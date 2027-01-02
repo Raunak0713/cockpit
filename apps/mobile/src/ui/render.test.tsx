@@ -46,6 +46,9 @@ mock.module("expo-secure-store", () => ({
   setItemAsync: async () => undefined,
   deleteItemAsync: async () => undefined,
 }));
+mock.module("expo-local-authentication", () => ({
+  authenticateAsync: async () => ({ success: true }),
+}));
 mock.module("expo-crypto", () => ({ randomUUID: () => crypto.randomUUID() }));
 /** What iOS says about the camera. Null means that it has not answered yet. */
 let camera: { granted: boolean; canAskAgain: boolean } | null = null;
