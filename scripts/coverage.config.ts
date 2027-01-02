@@ -107,6 +107,14 @@ export const THRESHOLDS: ThresholdRow[] = [
     functions: 90,
   },
   {
+    name: "app/net",
+    existsPaths: ["apps/mobile/src/net"],
+    match: under("apps/mobile/src/net/"),
+    lines: 90,
+    branches: 85,
+    functions: 90,
+  },
+  {
     name: "app/util",
     existsPaths: ["apps/mobile/src/util"],
     match: under("apps/mobile/src/util/"),

@@ -7,6 +7,7 @@ import {
   isInboxSnapshot,
   isItemsPage,
   isPairExchangeRequest,
+  isPairExchangeResponse,
   isResolveApprovalInput,
   MAX_DEVICE_NAME_CHARS,
 } from "../src/api.ts";
@@ -68,6 +69,24 @@ describe("isPairExchangeRequest", () => {
   ])("refuses %p", (bad) => {
     expect(isPairExchangeRequest(bad)).toBe(false);
   });
+});
+
+test("isPairExchangeResponse needs every field", () => {
+  const device = { id: "d_1", name: "My iPhone" };
+  const daemon = { id: "d_2", name: "Mac", version: "1" };
+  const good = { deviceToken: "t", device, daemon };
+  expect(isPairExchangeResponse(good)).toBe(true);
+  for (const bad of [
+    null,
+    { device, daemon },
+    { ...good, deviceToken: "" },
+    { ...good, device: null },
+    { ...good, daemon: null },
+    { ...good, device: { id: "d_1" } },
+    { ...good, daemon: { ...daemon, id: 1 } },
+  ]) {
+    expect(isPairExchangeResponse(bad)).toBe(false);
+  }
 });
 
 describe("isResolveApprovalInput", () => {

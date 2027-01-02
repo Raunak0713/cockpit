@@ -143,6 +143,13 @@ export function isPairExchangeRequest(v: unknown): v is PairExchangeRequest {
   return v.token === undefined && isNonEmptyString(v.code);
 }
 
+export function isPairExchangeResponse(v: unknown): v is PairExchangeResponse {
+  if (!isRecord(v) || !isRecord(v.device) || !isRecord(v.daemon)) return false;
+  const { device, daemon } = v;
+  const texts = [v.deviceToken, device.id, device.name, daemon.id, daemon.name, daemon.version];
+  return texts.every(isNonEmptyString);
+}
+
 export function isResolveApprovalInput(v: unknown): v is ResolveApprovalInput {
   if (!isRecord(v)) return false;
   if (!isString(v.decision) || !PHONE_DECISIONS.includes(v.decision)) return false;
