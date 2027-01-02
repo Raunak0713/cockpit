@@ -1,6 +1,5 @@
 // The promise behind sync: whatever a phone misses, it ends up with the daemon's state. PLAN.md 7.2.
-import { afterAll, expect, test } from "bun:test";
-import { join } from "node:path";
+import { expect, test } from "bun:test";
 import type { DaemonEvent } from "@cockpit/protocol";
 import * as fc from "fast-check";
 import { type AppState, applyEvent, initialState } from "../../../apps/mobile/src/state/reducer.ts";
@@ -8,10 +7,7 @@ import { Hub } from "../src/hub.ts";
 import { Store } from "../src/store.ts";
 import { fakeClock } from "./helpers/clock.ts";
 import { view } from "./helpers/phone.ts";
-import { approval, item, quietLog, session, tempFolders } from "./helpers/samples.ts";
-
-const folders = tempFolders();
-afterAll(folders.clean);
+import { approval, item, quietLog, session } from "./helpers/samples.ts";
 
 /** A phone that follows the rules in PLAN.md 7.2, and uses the app's own reducer. */
 class Phone {
@@ -75,7 +71,8 @@ const step = fc.oneof(
 
 test("property: any mix of events, disconnects, resumes and restarts ends in the same state", () => {
   const { log } = quietLog();
-  const store = new Store({ path: join(folders.make(), "state.db"), log });
+  // A restart opens the store again, never the file, so this needs no disk. store.test.ts covers that.
+  const store = new Store({ path: null, log });
   let run = 0;
   let resyncs = 0;
   let replays = 0;

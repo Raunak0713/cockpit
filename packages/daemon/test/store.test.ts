@@ -436,3 +436,12 @@ test("finds the items that were never finished, and only those of one session", 
   raw("UPDATE items SET data = '{\"status\":' WHERE id = 'broken'");
   expect(store.streamingItems("s_1").map((i) => i.id)).toEqual(["i_1", "i_2"]);
 });
+
+test("a database in memory works, and leaves no file", () => {
+  const before = readdirSync(".");
+  const store = new Store({ path: null, log: quietLog().log });
+  store.upsertSession(session());
+  expect(store.listSessions().map(({ id }) => id)).toEqual(["s_1"]);
+  store.close();
+  expect(readdirSync(".")).toEqual(before);
+});

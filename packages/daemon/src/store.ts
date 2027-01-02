@@ -62,7 +62,8 @@ export interface SeenRequest {
 }
 
 export interface StoreOptions {
-  path: string;
+  /** Null keeps everything in memory, for tests. */
+  path: string | null;
   log: Logger;
   migrations?: readonly string[];
 }
@@ -76,18 +77,20 @@ export class Store {
   constructor(options: StoreOptions) {
     const { path } = options;
     this.log = options.log;
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    // Created by us, so that it is never readable by others, not even for a moment. SQLite gives its
-    // helper files the same mode.
-    closeSync(openSync(path, "a", 0o600));
-    chmodSync(path, 0o600);
-    this.db = new Database(path, { strict: true });
+    if (path !== null) {
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+      // Created by us, so that it is never readable by others, not even for a moment. SQLite gives its
+      // helper files the same mode.
+      closeSync(openSync(path, "a", 0o600));
+      chmodSync(path, 0o600);
+    }
+    this.db = new Database(path ?? undefined, { strict: true });
     try {
       this.db.run("PRAGMA busy_timeout = 5000");
       this.db.run("PRAGMA journal_mode = WAL");
       this.db.run("PRAGMA synchronous = NORMAL");
       this.db.run("PRAGMA foreign_keys = ON");
-      migrate(this.db, path, options.migrations ?? MIGRATIONS);
+      migrate(this.db, path ?? "", options.migrations ?? MIGRATIONS);
       this.daemonId = this.getKv("daemon_id") ?? newDaemonId();
       this.setKv("daemon_id", this.daemonId);
     } catch (error) {
