@@ -301,6 +301,24 @@ describe("a timeline", () => {
     expect(texts()).toEqual(["new"]);
   });
 
+  test("regression: opened while the line broke twice, it waits for the load that counts", async () => {
+    const { sync, next, asked, texts } = start();
+    sync.take(hello());
+    sync.take(resync);
+    const opened = sync.openSession("s_1");
+    sync.lineLost();
+    sync.take(hello());
+    sync.take(resync);
+    await next("inbox").fail();
+    // A page from now would miss what the second load already counts as known.
+    expect(asked.map(({ what }) => what)).toEqual(["inbox"]);
+    sync.take(say(11, "One"));
+    await next("inbox").answer(inbox(11, "s_1"));
+    await next("s_1").answer(page(11, "One"));
+    await opened;
+    expect([texts(), sync.state.lastSeq]).toEqual([["One"], 11]);
+  });
+
   test("goes away with its session, also while it is loading", async () => {
     const { sync, load, open, next, texts } = start();
     await load(10);

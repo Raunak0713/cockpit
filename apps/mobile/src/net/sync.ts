@@ -94,7 +94,12 @@ export class Sync {
   /** Loads the newest part of a timeline, and follows it from then on. */
   async openSession(id: string): Promise<void> {
     for (;;) {
-      await this.reloading;
+      // If the line breaks, another load can start while the one before it is still ending.
+      let reload: Promise<void>;
+      do {
+        reload = this.reloading;
+        await reload;
+      } while (reload !== this.reloading);
       const { epoch } = this;
       const missed: DaemonEvent[] = [];
       this.opening.set(id, missed);
