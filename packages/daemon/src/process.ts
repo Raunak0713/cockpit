@@ -21,6 +21,8 @@ export interface ProcessOptions {
   /** Where the child is noted down, in case the daemon crashes. */
   children?: Pick<Children, "add" | "remove">;
   onRecord: (record: unknown) => void;
+  /** Called for each unreadable line, with how many came in a row. */
+  onBadLines?: (inARow: number) => void;
   /** Called exactly once, after the last record. */
   onExit: (exit: ProcessExit) => void;
   /** How long to wait after closing its input, and then after SIGTERM. */
@@ -59,12 +61,18 @@ export function startProcess(options: ProcessOptions): ManagedProcess {
   const { children } = options;
   children?.add(child.pid);
   let hasTalked = false;
+  let lastBad = 0;
+  let badInARow = 0;
 
   const reader = new JsonlStreamReader();
   const deliver = ({ records, issues }: ReturnType<typeof reader.feed>): void => {
     // The text itself is left out, because it could hold anything.
-    for (const { kind, line } of issues)
+    for (const { kind, line } of issues) {
       log.warn("skipped a bad line from the agent", { kind, line });
+      badInARow = line === lastBad + 1 ? badInARow + 1 : 1;
+      lastBad = line;
+      options.onBadLines?.(badInARow);
+    }
     if (!hasTalked && records.length > 0) {
       hasTalked = true;
       children?.add(child.pid);

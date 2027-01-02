@@ -1398,7 +1398,7 @@ loses nothing.
 - **Goal:** start, talk to and close a real pi process.
 - **Size:** M
 - **Depends on:** M1-05, M0-07
-- **Files:** `src/adapters/pi.ts`
+- **Files:** `src/adapters/pi-connection.ts`, `test/pi-connection.test.ts`
 - **Steps:**
   1. Start one pi per session:
 
@@ -1414,10 +1414,11 @@ loses nothing.
   4. Match answers to commands by ID. Use 10 seconds for quick commands and no limit for `abort`.
   5. Refuse config `extraArgs` that would turn off the gate, such as `--no-extensions`.
   6. Never send pi's RPC `bash` command. It runs without passing the gate.
-  7. If pi exits, cancel approvals, mark the session as an error, and offer to reopen it.
+  7. If pi exits, fail every open command and report it once. M3-04 passes that on, so that approvals
+     are cancelled and the session shows an error and can be reopened.
   8. If pi prints three broken lines in a row, stop it and report a version mismatch.
-- **Tests:** a `fake-pi` script that replays the recordings, plus slow start, crash, garbage and
-  missing program.
+- **Tests:** the real pi with a stand-in model, plus small scripts that play a broken pi: slow start,
+  crash, garbage, silence and a missing program.
 - **Done when:** a test script gets a real answer from pi through this connection.
 
 ### M3-02 The approval gate
@@ -2620,7 +2621,7 @@ Tick a task in the same commit that finishes it.
 - [ ] M2-09 Component tests
 
 **M3 Real pi**
-- [ ] M3-01 pi connection
+- [x] M3-01 pi connection
 - [ ] M3-02 The approval gate
 - [x] M3-03 Translate pi's messages
 - [ ] M3-04 Run pi through the daemon

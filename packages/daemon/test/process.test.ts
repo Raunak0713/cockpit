@@ -120,6 +120,13 @@ describe("startProcess", () => {
     expect(lines.join("")).not.toContain("half");
   });
 
+  test("counts the broken lines that come in a row, however they arrive", async () => {
+    const counts: number[] = [];
+    const { child } = start("garbled", { onBadLines: (inARow) => void counts.push(inARow) });
+    await child.exited;
+    expect(counts).toEqual([1, 2, 1, 1, 2, 3]);
+  });
+
   test("sends SIGTERM when closing the input is not enough", async () => {
     const { child, ready, messages } = start("deaf", { closeMs: 50 });
     await ready;

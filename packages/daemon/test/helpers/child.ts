@@ -13,6 +13,8 @@ if (mode === "stubborn" || mode === "deaf") {
   process.exit(7);
 } else if (mode === "half") {
   process.stdout.write('{"whole":1}\nnot json\n{"half":');
+} else if (mode === "garbled") {
+  process.stdout.write("a\nb\n{}\nc\n{}\nd\ne\nf\n");
 } else if (mode === "flood") {
   for (let i = 0; i < 20_000; i++) process.stdout.write(`{"i":${i}}\n`);
 } else if (mode === "orphan") {
